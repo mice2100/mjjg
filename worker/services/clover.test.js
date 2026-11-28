@@ -1,7 +1,13 @@
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkoutLines, createCheckout, findPaidOrders, parseCloverEvent, verifyCloverSignature } from './clover.js';
+import { checkoutLines, cloverTaxRate, createCheckout, findPaidOrders, parseCloverEvent, resetCloverTaxRate, verifyCloverSignature } from './clover.js';
+
+// Fake Clover: tax rate lookups answer `rates`; everything else goes to `onCheckout`.
+const fakeClover = (onCheckout, rates = []) => async (url, init) => {
+  if (String(url).includes('/tax_rates')) return new Response(JSON.stringify({ elements: rates }), { status: 200 });
+  return onCheckout(url, init);
+};
 
 async function sign(secret, t, body) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -28,10 +34,11 @@ test('parseCloverEvent accepts any key casing', () => {
 
 test('createCheckout: an order without line prices goes as one line for the exact total', async () => {
   let sent;
-  const fetchImpl = async (url, init) => {
+  resetCloverTaxRate();
+  const fetchImpl = fakeClover(async (url, init) => {
     sent = { url, init, body: JSON.parse(init.body) };
     return new Response(JSON.stringify({ href: 'https://pay/x', checkoutSessionId: 'sess-9' }), { status: 200 });
-  };
+  });
   const env = { CLOVER_ENV: 'sandbox', CLOVER_PRIVATE_KEY: 'pk', CLOVER_MERCHANT_ID: 'MID' };
   const order = {
     id: 'WEB-1001', total_cents: 5123, customer_name: 'Mary Ann Lee', customer_email: 'm@x.ca', customer_phone: '3065550123',
@@ -50,10 +57,11 @@ test('createCheckout: an order without line prices goes as one line for the exac
 
 test('createCheckout omits plain-http redirect URLs, which Clover rejects', async () => {
   let sent;
-  const fetchImpl = async (url, init) => {
+  resetCloverTaxRate();
+  const fetchImpl = fakeClover(async (url, init) => {
     sent = JSON.parse(init.body);
     return new Response(JSON.stringify({ href: 'https://pay/x', checkoutSessionId: 'sess-1' }), { status: 200 });
-  };
+  });
   const env = { CLOVER_PRIVATE_KEY: 'pk', CLOVER_MERCHANT_ID: 'MID' };
   const order = { id: 'WEB-1', total_cents: 100, customer_name: 'A', items: [] };
   const origWarn = console.warn;
@@ -93,7 +101,7 @@ test('findPaidOrders maps successful payments to our order ids', async () => {
   assert.match(decodeURIComponent(calledUrl), /filter=createdTime>=1792440000000/);
 });
 
-test('checkout lines: order number, dishes with choices, tax, delivery, tip; they add up to the total', () => {
+test('checkout lines: dishes with choices (order number first), delivery, tip; tax as a line without a Clover rate', () => {
   const order = {
     id: 'WEB-7', discount_cents: 0, tax_cents: 493, delivery_fee_cents: 800, delivery_place: 'apartment', tip_cents: 224,
     items: [
@@ -103,26 +111,43 @@ test('checkout lines: order number, dishes with choices, tax, delivery, tip; the
   };
   order.total_cents = 1695 + 2 * 1395 + 493 + 800 + 224;
   assert.deepEqual(checkoutLines(order), [
-    { name: 'Jade Garden order WEB-7', price: 0, unitQty: 1 },
-    { name: 'B8 Ginger Beef', price: 1695, unitQty: 1, note: 'Hot' },
+    { name: 'B8 Ginger Beef', price: 1695, unitQty: 1, note: 'Order WEB-7 · Hot' },
     { name: 'F3 Chicken Fried Rice', price: 1395, unitQty: 2 },
     { name: 'GST + PST (11%)', price: 493, unitQty: 1 },
     { name: 'Delivery (apartment / hotel)', price: 800, unitQty: 1 },
     { name: 'Tip', price: 224, unitQty: 1 },
   ]);
+  // With the restaurant's Clover tax rate: no tax line; the dishes carry our exact tax, split by value.
+  const rate = { id: 'TAX1', name: 'GST + PST', rate: 1100000 };
+  const taxed = checkoutLines(order, rate);
+  assert.deepEqual(taxed.map((l) => l.name), ['B8 Ginger Beef', 'F3 Chicken Fried Rice', 'Delivery (apartment / hotel)', 'Tip']);
+  assert.deepEqual(taxed[0].taxRates, [{ id: 'TAX1', name: 'GST + PST', rate: 1100000, taxAmount: 186 }]);
+  assert.equal(taxed[1].taxRates[0].taxAmount, 493 - 186);
+  assert.equal(taxed[2].taxRates, undefined); // delivery and tip are not taxed
   // A coupon (Clover takes no minus lines) or a total that does not add up: one line.
-  assert.equal(checkoutLines({ ...order, discount_cents: 100, total_cents: order.total_cents - 100 }).length, 1);
+  assert.equal(checkoutLines({ ...order, discount_cents: 100, total_cents: order.total_cents - 100 }, rate).length, 1);
   assert.deepEqual(checkoutLines({ ...order, total_cents: order.total_cents + 1 })[0].price, order.total_cents + 1);
+});
+
+test('cloverTaxRate finds the 11% rate, or none', async () => {
+  resetCloverTaxRate();
+  const env = { CLOVER_PRIVATE_KEY: 'pk', CLOVER_MERCHANT_ID: 'MID' };
+  assert.deepEqual(await cloverTaxRate(env, fakeClover(null, [{ id: 'A', name: 'PST', rate: 600000 }, { id: 'B', name: 'GST+PST', rate: 1100000 }])),
+    { id: 'B', name: 'GST+PST', rate: 1100000 });
+  resetCloverTaxRate();
+  assert.equal(await cloverTaxRate(env, fakeClover(null, [{ id: 'A', rate: 500000 }])), null);
+  resetCloverTaxRate();
 });
 
 test('createCheckout retries as one line when Clover refuses the list', async () => {
   const bodies = [];
-  const fetchImpl = async (url, init) => {
+  resetCloverTaxRate();
+  const fetchImpl = fakeClover(async (url, init) => {
     bodies.push(JSON.parse(init.body));
     return bodies.length === 1
       ? new Response('{"message":"bad line"}', { status: 400 })
       : new Response(JSON.stringify({ href: 'https://pay/y', checkoutSessionId: 'sess-2' }), { status: 200 });
-  };
+  });
   const env = { CLOVER_PRIVATE_KEY: 'pk', CLOVER_MERCHANT_ID: 'MID' };
   const order = { id: 'WEB-8', total_cents: 1882, discount_cents: 0, tax_cents: 187, delivery_fee_cents: 0, tip_cents: 0, customer_name: 'A',
     items: [{ name: 'B8 Ginger Beef', qty: 1, price_cents: 1695 }] };
@@ -134,6 +159,14 @@ test('createCheckout retries as one line when Clover refuses the list', async ()
   } finally {
     console.warn = origWarn;
   }
-  assert.equal(bodies[0].shoppingCart.lineItems.length, 3);
+  assert.equal(bodies[0].shoppingCart.lineItems.length, 2);
   assert.deepEqual(bodies[1].shoppingCart.lineItems, [{ name: 'Jade Garden order WEB-8', price: 1882, unitQty: 1, note: '1× B8 Ginger Beef' }]);
+});
+
+test('findPaidOrders also finds the order number in the first dish note', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ elements: [
+    { id: 'pay1', result: 'SUCCESS', amount: 4285, order: { lineItems: { elements: [{ name: 'B8 Ginger Beef', note: 'Order WEB-7 · Hot' }, { name: 'Tip' }] } } },
+  ] }), { status: 200 });
+  const paid = await findPaidOrders({ CLOVER_PRIVATE_KEY: 'pk', CLOVER_MERCHANT_ID: 'MID' }, 0, fetchImpl);
+  assert.deepEqual(paid.get('WEB-7'), { paymentId: 'pay1', amountCents: 4285 });
 });

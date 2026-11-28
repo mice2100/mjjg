@@ -25,34 +25,67 @@ function splitName(full) {
 }
 
 /**
- * What the customer sees on Clover's page: first the order number ("Jade Garden order WEB-1005",
- * which findPaidOrders() reads back), then one line per dish (choices in the note), then
- * GST + PST, delivery and tip. The lines add up to the exact server total; Clover only sums
- * them (no Clover tax rates, Clover's tip screen off). Orders with a coupon, or lines that would
- * not add up, go as ONE line for the total, because Clover takes no minus lines.
+ * What the customer sees on Clover's page: one line per dish (choices in the note; the first
+ * note starts with "Order WEB-1006", which findPaidOrders() reads back), then delivery and tip.
+ * Tax: with the restaurant's 11% Clover tax rate (`taxRate`), each dish carries it with our exact
+ * share of the tax, so Clover shows tax on its own; without one, a "GST + PST" line. The lines
+ * add up to the exact server total, or the order goes as ONE line (coupons too: Clover takes no
+ * minus lines).
  */
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
-export function checkoutLines(order) {
-  const one = [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: order.total_cents, unitQty: 1,
-    note: cut(order.items.map((l) => `${l.qty}× ${l.name}`).join(', '), 250) }];
-  if (order.discount_cents > 0 || !order.items.every((l) => Number.isInteger(l.price_cents) && l.price_cents > 0)) return one;
-  const lines = [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: 0, unitQty: 1 }];
-  for (const l of order.items) {
-    const note = (l.mods || []).map((m) => m.n).join(', ');
-    lines.push({ name: cut(l.name, 120), price: l.price_cents, unitQty: l.qty, ...(note ? { note: cut(note, 250) } : {}) });
-  }
-  if (order.tax_cents > 0) lines.push({ name: 'GST + PST (11%)', price: order.tax_cents, unitQty: 1 });
+const oneLine = (order) => [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: order.total_cents, unitQty: 1,
+  note: cut(order.items.map((l) => `${l.qty}× ${l.name}`).join(', '), 250) }];
+export const ORDER_NOTE = 'Order ';
+export function checkoutLines(order, taxRate = null) {
+  if (order.discount_cents > 0 || !order.items.length || !order.items.every((l) => Number.isInteger(l.price_cents) && l.price_cents > 0)) return oneLine(order);
+  const food = order.items.reduce((s, l) => s + l.price_cents * l.qty, 0);
+  let taxLeft = order.tax_cents;
+  const lines = order.items.map((l, i) => {
+    const notes = [i === 0 ? `${ORDER_NOTE}${order.id}` : '', ...(l.mods || []).map((m) => m.n)].filter(Boolean).join(' · ');
+    const line = { name: cut(l.name, 120), price: l.price_cents, unitQty: l.qty, ...(notes ? { note: cut(notes, 250) } : {}) };
+    if (taxRate && order.tax_cents > 0) {
+      // Our tax split over the dishes by value; the last dish takes the rounding cent.
+      const share = i === order.items.length - 1 ? taxLeft : Math.round((order.tax_cents * l.price_cents * l.qty) / food);
+      taxLeft -= share;
+      line.taxRates = [{ id: taxRate.id, name: taxRate.name, rate: taxRate.rate, taxAmount: share }];
+    }
+    return line;
+  });
+  if (!taxRate && order.tax_cents > 0) lines.push({ name: 'GST + PST (11%)', price: order.tax_cents, unitQty: 1 });
   if (order.delivery_fee_cents > 0) lines.push({ name: order.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', price: order.delivery_fee_cents, unitQty: 1 });
   if (order.tip_cents > 0) lines.push({ name: 'Tip', price: order.tip_cents, unitQty: 1 });
-  const sum = lines.reduce((s, l) => s + l.price * l.unitQty, 0);
-  return sum === order.total_cents ? lines : one;
+  const sum = lines.reduce((s, l) => s + l.price * l.unitQty + (l.taxRates ? l.taxRates[0].taxAmount : 0), 0);
+  return sum === order.total_cents ? lines : oneLine(order);
 }
+
+// The restaurant's 11% tax rate in Clover (GST 5% + PST 6%), looked up once per Worker instance.
+// null when Clover has none: the checkout then lists tax as a line.
+const TAX_RATE_11 = 1100000; // Clover: 10% = 1000000
+let taxRateCache = null;
+export async function cloverTaxRate(env, fetchImpl = fetch) {
+  if (taxRateCache && taxRateCache.at > Date.now() - 3600 * 1000) return taxRateCache.rate;
+  let rate = null;
+  try {
+    const res = await fetchImpl(`${apiBase(env)}/v3/merchants/${encodeURIComponent(env.CLOVER_MERCHANT_ID)}/tax_rates`, {
+      headers: { accept: 'application/json', authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}` },
+    });
+    if (res.ok) {
+      const found = ((await res.json()).elements || []).find((t) => Number(t.rate) === TAX_RATE_11);
+      if (found) rate = { id: found.id, name: found.name || 'GST + PST', rate: TAX_RATE_11 };
+    } else console.warn('Clover tax rates lookup failed:', res.status);
+  } catch (e) {
+    console.warn('Clover tax rates lookup failed:', e.message);
+  }
+  taxRateCache = { at: Date.now(), rate };
+  return rate;
+}
+export const resetCloverTaxRate = () => { taxRateCache = null; };
 
 /** Creates a checkout session for one order. Returns { href, checkoutSessionId }. */
 export async function createCheckout(env, { order, successUrl, failureUrl, fetchImpl = fetch }) {
   const body = {
     customer: { ...splitName(order.customer_name), email: order.customer_email, phoneNumber: order.customer_phone },
-    shoppingCart: { lineItems: checkoutLines(order) },
+    shoppingCart: { lineItems: checkoutLines(order, await cloverTaxRate(env, fetchImpl)) },
   };
   // Clover rejects non-https redirect URLs (400). Plain-http local dev omits them, so the
   // customer stays on Clover's receipt page; use an https tunnel to test the return trip.
@@ -86,8 +119,7 @@ export async function createCheckout(env, { order, successUrl, failureUrl, fetch
   // Safety net: if Clover refuses the itemised list (400), pay with the single total line.
   if (res.status === 400 && body.shoppingCart.lineItems.length > 1) {
     console.warn('Clover refused the itemised checkout, retrying as one line:', text.slice(0, 300));
-    body.shoppingCart.lineItems = [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: order.total_cents, unitQty: 1,
-      note: cut(order.items.map((l) => `${l.qty}× ${l.name}`).join(', '), 250) }];
+    body.shoppingCart.lineItems = oneLine(order);
     ({ res, text, data } = await send());
   }
   if (!res.ok || !data?.href || !data?.checkoutSessionId) {
@@ -115,8 +147,11 @@ export async function findPaidOrders(env, sinceMs, fetchImpl = fetch) {
   for (const payment of data.elements || []) {
     if (payment.result !== 'SUCCESS') continue;
     for (const line of payment.order?.lineItems?.elements || []) {
+      const note = String(line.note || '').match(new RegExp(`^${ORDER_NOTE}(\\S+)`));
       if (String(line.name || '').startsWith(LINE_ITEM_PREFIX)) {
         paid.set(line.name.slice(LINE_ITEM_PREFIX.length), { paymentId: payment.id, amountCents: payment.amount });
+      } else if (note) {
+        paid.set(note[1], { paymentId: payment.id, amountCents: payment.amount });
       }
     }
   }
