@@ -275,8 +275,9 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .checkout .back, .linklike { background: none; border: none; padding: 0; color: var(--jade-800); font-weight: 700; cursor: pointer; justify-self: start; text-decoration: underline; }
   .signin-nudge { font-size: 14px; color: var(--muted); }
   .pay-note { font-size: 13px; color: var(--muted); }
-  .tips { border: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .tips legend { padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 15px; }
+  .tips { border: none; margin: 0; padding: 0; min-width: 0; }
+  .tips legend { display: block; width: 100%; float: left; padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 15px; }
+  .tips legend + * { clear: both; }
   .tip-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .tip-grid button { display: grid; gap: 2px; justify-items: center; align-content: center; min-height: 52px; padding: 6px 2px; border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font-weight: 700; font-size: 14px; cursor: pointer; }
   .tip-grid button small { font-weight: 500; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1em; }
