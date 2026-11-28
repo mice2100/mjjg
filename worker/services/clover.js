@@ -25,25 +25,34 @@ function splitName(full) {
 }
 
 /**
- * Creates a checkout session for one order. The whole order is sent as ONE line item for
- * the exact server-computed total (tax, discount and tip included), so Clover cannot
- * recompute a different amount. Clover's own tip screen stays off: the tip is already in.
- * Returns { href, checkoutSessionId }.
+ * What the customer sees on Clover's page: first the order number ("Jade Garden order WEB-1005",
+ * which findPaidOrders() reads back), then one line per dish (choices in the note), then
+ * GST + PST, delivery and tip. The lines add up to the exact server total; Clover only sums
+ * them (no Clover tax rates, Clover's tip screen off). Orders with a coupon, or lines that would
+ * not add up, go as ONE line for the total, because Clover takes no minus lines.
  */
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
+export function checkoutLines(order) {
+  const one = [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: order.total_cents, unitQty: 1,
+    note: cut(order.items.map((l) => `${l.qty}× ${l.name}`).join(', '), 250) }];
+  if (order.discount_cents > 0 || !order.items.every((l) => Number.isInteger(l.price_cents) && l.price_cents > 0)) return one;
+  const lines = [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: 0, unitQty: 1 }];
+  for (const l of order.items) {
+    const note = (l.mods || []).map((m) => m.n).join(', ');
+    lines.push({ name: cut(l.name, 120), price: l.price_cents, unitQty: l.qty, ...(note ? { note: cut(note, 250) } : {}) });
+  }
+  if (order.tax_cents > 0) lines.push({ name: 'GST + PST (11%)', price: order.tax_cents, unitQty: 1 });
+  if (order.delivery_fee_cents > 0) lines.push({ name: order.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', price: order.delivery_fee_cents, unitQty: 1 });
+  if (order.tip_cents > 0) lines.push({ name: 'Tip', price: order.tip_cents, unitQty: 1 });
+  const sum = lines.reduce((s, l) => s + l.price * l.unitQty, 0);
+  return sum === order.total_cents ? lines : one;
+}
+
+/** Creates a checkout session for one order. Returns { href, checkoutSessionId }. */
 export async function createCheckout(env, { order, successUrl, failureUrl, fetchImpl = fetch }) {
-  const summary = order.items.map((l) => `${l.qty}× ${l.name}`).join(', ');
   const body = {
     customer: { ...splitName(order.customer_name), email: order.customer_email, phoneNumber: order.customer_phone },
-    shoppingCart: {
-      lineItems: [
-        {
-          name: `${LINE_ITEM_PREFIX}${order.id}`,
-          price: order.total_cents,
-          unitQty: 1,
-          note: summary.length > 250 ? `${summary.slice(0, 247)}...` : summary,
-        },
-      ],
-    },
+    shoppingCart: { lineItems: checkoutLines(order) },
   };
   // Clover rejects non-https redirect URLs (400). Plain-http local dev omits them, so the
   // customer stays on Clover's receipt page; use an https tunnel to test the return trip.
@@ -53,22 +62,33 @@ export async function createCheckout(env, { order, successUrl, failureUrl, fetch
     console.warn('Clover redirect URLs omitted: they must be https, got', successUrl);
   }
 
-  const res = await fetchImpl(`${apiBase(env)}/invoicingcheckoutservice/v1/checkouts`, {
-    method: 'POST',
-    headers: {
-      accept: 'application/json',
-      'content-type': 'application/json',
-      authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}`,
-      'X-Clover-Merchant-Id': env.CLOVER_MERCHANT_ID,
-    },
-    body: JSON.stringify(body),
-  });
-  const text = await res.text();
-  let data = null;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    /* Clover answers some errors in plain text, e.g. "UNAUTHORIZED" */
+  const send = async () => {
+    const res = await fetchImpl(`${apiBase(env)}/invoicingcheckoutservice/v1/checkouts`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}`,
+        'X-Clover-Merchant-Id': env.CLOVER_MERCHANT_ID,
+      },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      /* Clover answers some errors in plain text, e.g. "UNAUTHORIZED" */
+    }
+    return { res, text, data };
+  };
+  let { res, text, data } = await send();
+  // Safety net: if Clover refuses the itemised list (400), pay with the single total line.
+  if (res.status === 400 && body.shoppingCart.lineItems.length > 1) {
+    console.warn('Clover refused the itemised checkout, retrying as one line:', text.slice(0, 300));
+    body.shoppingCart.lineItems = [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: order.total_cents, unitQty: 1,
+      note: cut(order.items.map((l) => `${l.qty}× ${l.name}`).join(', '), 250) }];
+    ({ res, text, data } = await send());
   }
   if (!res.ok || !data?.href || !data?.checkoutSessionId) {
     console.error('Clover checkout failed:', res.status, text.slice(0, 300));

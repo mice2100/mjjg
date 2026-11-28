@@ -1,7 +1,7 @@
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCheckout, findPaidOrders, parseCloverEvent, verifyCloverSignature } from './clover.js';
+import { checkoutLines, createCheckout, findPaidOrders, parseCloverEvent, verifyCloverSignature } from './clover.js';
 
 async function sign(secret, t, body) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -26,7 +26,7 @@ test('parseCloverEvent accepts any key casing', () => {
   });
 });
 
-test('createCheckout sends the exact server total as one line item', async () => {
+test('createCheckout: an order without line prices goes as one line for the exact total', async () => {
   let sent;
   const fetchImpl = async (url, init) => {
     sent = { url, init, body: JSON.parse(init.body) };
@@ -91,4 +91,49 @@ test('findPaidOrders maps successful payments to our order ids', async () => {
   assert.deepEqual([...paid], [['WEB-1007', { paymentId: 'P1', amountCents: 1900 }]]);
   assert.match(calledUrl, /^https:\/\/apisandbox\.dev\.clover\.com\/v3\/merchants\/MID\/payments\?/);
   assert.match(decodeURIComponent(calledUrl), /filter=createdTime>=1792440000000/);
+});
+
+test('checkout lines: order number, dishes with choices, tax, delivery, tip; they add up to the total', () => {
+  const order = {
+    id: 'WEB-7', discount_cents: 0, tax_cents: 493, delivery_fee_cents: 800, delivery_place: 'apartment', tip_cents: 224,
+    items: [
+      { name: 'B8 Ginger Beef', qty: 1, price_cents: 1695, mods: [{ g: 'spice', n: 'Hot' }] },
+      { name: 'F3 Chicken Fried Rice', qty: 2, price_cents: 1395 },
+    ],
+  };
+  order.total_cents = 1695 + 2 * 1395 + 493 + 800 + 224;
+  assert.deepEqual(checkoutLines(order), [
+    { name: 'Jade Garden order WEB-7', price: 0, unitQty: 1 },
+    { name: 'B8 Ginger Beef', price: 1695, unitQty: 1, note: 'Hot' },
+    { name: 'F3 Chicken Fried Rice', price: 1395, unitQty: 2 },
+    { name: 'GST + PST (11%)', price: 493, unitQty: 1 },
+    { name: 'Delivery (apartment / hotel)', price: 800, unitQty: 1 },
+    { name: 'Tip', price: 224, unitQty: 1 },
+  ]);
+  // A coupon (Clover takes no minus lines) or a total that does not add up: one line.
+  assert.equal(checkoutLines({ ...order, discount_cents: 100, total_cents: order.total_cents - 100 }).length, 1);
+  assert.deepEqual(checkoutLines({ ...order, total_cents: order.total_cents + 1 })[0].price, order.total_cents + 1);
+});
+
+test('createCheckout retries as one line when Clover refuses the list', async () => {
+  const bodies = [];
+  const fetchImpl = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return bodies.length === 1
+      ? new Response('{"message":"bad line"}', { status: 400 })
+      : new Response(JSON.stringify({ href: 'https://pay/y', checkoutSessionId: 'sess-2' }), { status: 200 });
+  };
+  const env = { CLOVER_PRIVATE_KEY: 'pk', CLOVER_MERCHANT_ID: 'MID' };
+  const order = { id: 'WEB-8', total_cents: 1882, discount_cents: 0, tax_cents: 187, delivery_fee_cents: 0, tip_cents: 0, customer_name: 'A',
+    items: [{ name: 'B8 Ginger Beef', qty: 1, price_cents: 1695 }] };
+  const origWarn = console.warn;
+  console.warn = () => {};
+  try {
+    const out = await createCheckout(env, { order, successUrl: 'https://s', failureUrl: 'https://f', fetchImpl });
+    assert.equal(out.checkoutSessionId, 'sess-2');
+  } finally {
+    console.warn = origWarn;
+  }
+  assert.equal(bodies[0].shoppingCart.lineItems.length, 3);
+  assert.deepEqual(bodies[1].shoppingCart.lineItems, [{ name: 'Jade Garden order WEB-8', price: 1882, unitQty: 1, note: '1× B8 Ginger Beef' }]);
 });
