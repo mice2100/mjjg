@@ -264,6 +264,20 @@ async function updateRinging() {
   soundButton();
   return !a.paused;
 }
+// Muted, but an online order still has not been "Received" after 5 minutes: sound comes back on
+// and rings again (also 5 minutes after someone muted it, so muting buys at most 5 minutes).
+const REMIND_MS = 5 * 60 * 1000;
+function remindIfMuted() {
+  if (sound.on) return;
+  const late = unreceived().filter((o) => Date.now() - Date.parse(o.paid_at || o.created_at) >= REMIND_MS);
+  if (!late.length || (sound.mutedAt && Date.now() - sound.mutedAt < REMIND_MS)) return;
+  sound.on = true;
+  sound.mutedAt = 0;
+  try { localStorage.setItem('jg_sound_enabled', 'true'); } catch { /* private mode */ }
+  updateRinging();
+  toast(`${orderNo(late[0])} not received for 5 min · sound back on`);
+}
+
 // A few seconds of the ringtone (kitchen tickets from another iPad, the sound test).
 function ringBriefly(ms = 6000) {
   sound.briefUntil = Date.now() + ms;
@@ -291,6 +305,7 @@ function toast(msg) {
 function tick() {
   const d = new Date();
   $('clock').textContent = d.toLocaleDateString('en-CA', { timeZone: 'America/Regina', weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + fmtTime(d.toISOString());
+  remindIfMuted();
 }
 
 // ---------- modal sheet ----------

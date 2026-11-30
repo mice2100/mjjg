@@ -304,6 +304,7 @@ export function toStaffOrder(row, payments = []) {
     balance: row.payment_status === 'paid' ? 0 : toDollars(row.total_cents - payments.reduce((s, p) => s + p.amount_cents, 0)),
     closed_at: row.closed_at || null,
     received_at: row.received_at || null, // online orders: staff tapped "Received" (stops the ringtone)
+    paid_at: row.paid_at || null, // paid online: when it reached the kitchen (the 5-minute reminder counts from here)
     created_at: row.created_at,
     updated_at: row.updated_at,
     time: formatLocalTime(row.created_at),

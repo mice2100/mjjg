@@ -73,6 +73,7 @@ const A = {
     // The tap itself unlocks audio; when sound was blocked this button means "enable", not "mute".
     if (sound.on && sound.blocked) { updateRinging(); return; }
     sound.on = !sound.on;
+    sound.mutedAt = sound.on ? 0 : Date.now();
     localStorage.setItem('jg_sound_enabled', sound.on);
     if (sound.on) ringBriefly(3000); else updateRinging();
     toast(sound.on ? 'Sound on' : 'Sound off');
