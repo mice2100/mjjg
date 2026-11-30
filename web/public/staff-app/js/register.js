@@ -40,8 +40,8 @@ function orderCard(o) {
 // ---------- by day ----------
 // The Register shows one business day at a time (Moose Jaw time); the calendar picks the day.
 // Today: open orders, then today's closed ones, then orders from earlier days that are still
-// open (grey). Another day: that day's orders, all grey. Each day has its own totals (one
-// settlement per day). Pickup / Delivery / Dine-in / Online filter within the day.
+// open (grey). Another day: that day's orders, all grey. Pickup / Delivery / Dine-in / Online
+// filter within the day.
 const dayKey = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Regina' });
 const todayKey = () => dayKey(new Date().toISOString());
 const regDay = () => U.regDay || todayKey();
@@ -63,21 +63,6 @@ async function setRegDay(d) {
     if (regDay() === d) render();
   }
 }
-function daySummary(list) {
-  const live = list.filter((o) => o.status !== 'cancelled');
-  const sum = (f) => live.reduce((a, o) => a + cents(f(o)), 0);
-  const online = sum((o) => (o.payment_status === 'paid' ? o.total : 0));
-  const store = sum((o) => (o.payment_status === 'paid' ? 0 : o.paid));
-  const due = sum((o) => Math.max(0, o.balance));
-  const cancelled = list.length - live.length;
-  return `<div class="daysum">
-    <span><b class="num">${live.length}</b> order${live.length === 1 ? '' : 's'}${cancelled ? ` <span class="muted">· ${cancelled} cancelled</span>` : ''}</span>
-    <span>Sales <b class="num">${$c(sum((o) => o.total))}</b></span>
-    <span>Paid online <b class="num">${$c(online)}</b></span>
-    <span>Collected in store <b class="num">${$c(store)}</b></span>
-    <span class="${due ? 'st-danger' : ''}">Still due <b class="num">${$c(due)}</b></span></div>`;
-}
-
 function viewTables() {
   const c = U.ocat, day = regDay(), today = todayKey(), isToday = day === today;
   const byTime = (a, b) => (a.created_at < b.created_at ? -1 : 1);
@@ -115,7 +100,7 @@ function viewTables() {
     <div class="orders" data-keep="reglist">
       <div class="reghead"><h2>Register</h2>${picker}</div>
       <div class="dayline"><b>${isToday ? 'Today · ' : ''}${dateLabel}</b></div>
-      ${daySummary(inDay)}${held}
+      ${held}
       <nav class="otabs" aria-label="Order category">${tabs}</nav>
       ${body}
     </div>
