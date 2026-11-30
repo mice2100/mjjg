@@ -591,3 +591,16 @@ body.osk-right .osk-text{font-size:22px;white-space:pre-wrap;word-break:break-wo
 body.osk-right .osk-pad{width:auto;flex:1}
 body.osk-right .osk-numpad .osk-key{min-height:clamp(48px,10vh,70px)}
 body.osk-right .osk-side{width:110px}
+
+/* Register by day: calendar, the day's totals (one settlement per day), past days in grey. */
+.reghead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.regday{display:flex;align-items:center;gap:6px}
+.regday .dayinput{width:auto;min-height:40px;padding:6px 10px;font-size:15px}
+.regday .btn.sm.ghost{min-width:40px;font-size:20px;line-height:1}
+.dayline{font-size:15px;margin-top:2px}
+.daysum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);background:var(--sunk);border-radius:10px;padding:8px 12px;margin:6px 0 2px}
+.daysum b{color:var(--ink);font-size:14px}
+.daysum .st-danger b{color:var(--danger)}
+.ogrid.past .ocard{opacity:.6;filter:grayscale(1);background:var(--sunk)}
+.ogrid.past .ocard:hover,.ogrid.past .ocard.sel{opacity:1;filter:none}
+.osub.past{color:var(--muted)}

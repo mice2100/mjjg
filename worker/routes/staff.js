@@ -3,7 +3,7 @@
 
 import { HttpError, json, readJson } from '../lib/http.js';
 import { normalizePhone, toDollars } from '../lib/util.js';
-import { createOrder, listStaffOrderChanges, listStaffOrders, markReceived, setOrderStatus, toStaffOrder, withPayments } from '../services/orders.js';
+import { createOrder, listStaffOrderChanges, listStaffOrders, listStaffOrdersForDay, markReceived, setOrderStatus, toStaffOrder, withPayments } from '../services/orders.js';
 import { addPayment, createStaffOrder, listTickets, setTicketDone, updateStaffOrder } from '../services/staffOrders.js';
 import { deleteOptionGroup, listOptionGroups, listSoldOut, saveOptionGroup, setSoldOut } from '../services/options.js';
 import { lookupCustomerByPhone } from '../services/customers.js';
@@ -23,6 +23,12 @@ export async function getOrders(request, env) {
   }
   const [orders, tickets, soldOut] = await Promise.all([listStaffOrders(env.DB), listTickets(env.DB), listSoldOut(env.DB)]);
   return json({ success: true, orders, tickets, sold_out: soldOut, server_time: serverTime });
+}
+
+// Register calendar: every order of one day (?date=YYYY-MM-DD, Moose Jaw time).
+export async function getOrdersDay(request, env) {
+  const date = new URL(request.url).searchParams.get('date');
+  return json({ success: true, date, orders: await listStaffOrdersForDay(env.DB, date) });
 }
 
 const staffOrder = async (env, row) => (await withPayments(env.DB, [row]))[0];

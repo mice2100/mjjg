@@ -38,6 +38,7 @@ const ROUTES = [
   //   kitchen  /staff/   → /api/kitchen/*     pos  /pos/  → /api/pos/*     admin  /jadmin/ → /api/admin/*
   ...staffRoutes([
     ['GET', 'orders', staff.getOrders, ['kitchen', 'pos']], // orders + kitchen tickets + sold out
+    ['GET', 'orders/day', staff.getOrdersDay, ['kitchen', 'pos']], // Register calendar: one day's orders
     ['POST', 'orders', staff.postOrder, ['pos']],
     ['PUT', 'orders/:id', staff.putOrder, ['pos']],
     ['PATCH', 'orders/:id', staff.patchOrder, ['kitchen', 'pos']], // status, or {received:true}

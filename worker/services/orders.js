@@ -316,6 +316,22 @@ export function toStaffOrder(row, payments = []) {
 // so staff can look up recent completed orders under "All" / "Completed".
 const STAFF_HISTORY_DAYS = 7;
 
+// One business day (Moose Jaw time, which has no daylight saving: UTC-6) for the Register's
+// calendar. date = 'YYYY-MM-DD'.
+export async function listStaffOrdersForDay(db, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || Number.isNaN(Date.parse(`${date}T06:00:00Z`))) throw new HttpError(400, 'Invalid date');
+  const start = new Date(`${date}T06:00:00Z`);
+  const end = new Date(start.getTime() + 24 * 3600 * 1000);
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM orders WHERE payment_status NOT IN ('awaiting', 'expired') AND created_at >= ? AND created_at < ?
+       ORDER BY created_at LIMIT 1000`
+    )
+    .bind(start.toISOString(), end.toISOString())
+    .all();
+  return withPayments(db, results);
+}
+
 export async function listStaffOrders(db) {
   const since = new Date(Date.now() - STAFF_HISTORY_DAYS * 24 * 3600 * 1000).toISOString();
   const { results } = await db

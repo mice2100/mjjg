@@ -37,24 +37,90 @@ function orderCard(o) {
   </button>`;
 }
 
+// ---------- by day ----------
+// The Register shows one business day at a time (Moose Jaw time); the calendar picks the day.
+// Today: open orders, then today's closed ones, then orders from earlier days that are still
+// open (grey). Another day: that day's orders, all grey. Each day has its own totals (one
+// settlement per day). Pickup / Delivery / Dine-in / Online filter within the day.
+const dayKey = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Regina' });
+const todayKey = () => dayKey(new Date().toISOString());
+const regDay = () => U.regDay || todayKey();
+const LOADED_DAYS = new Set();
+async function setRegDay(d) {
+  const today = todayKey();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || d > today) d = today;
+  U.regDay = d === today ? null : d;
+  U.sel = null;
+  render();
+  // The app keeps the last week; older days come from the server once.
+  const weekAgo = dayKey(new Date(Date.now() - 6 * 86400000).toISOString());
+  if (d < weekAgo && !LOADED_DAYS.has(d)) {
+    try {
+      const data = await api('GET', `${API}/orders/day?date=${d}`);
+      (data.orders || []).forEach(upsertOrder);
+      LOADED_DAYS.add(d);
+    } catch (e) { toast(e.message); }
+    if (regDay() === d) render();
+  }
+}
+function daySummary(list) {
+  const live = list.filter((o) => o.status !== 'cancelled');
+  const sum = (f) => live.reduce((a, o) => a + cents(f(o)), 0);
+  const online = sum((o) => (o.payment_status === 'paid' ? o.total : 0));
+  const store = sum((o) => (o.payment_status === 'paid' ? 0 : o.paid));
+  const due = sum((o) => Math.max(0, o.balance));
+  const cancelled = list.length - live.length;
+  return `<div class="daysum">
+    <span><b class="num">${live.length}</b> order${live.length === 1 ? '' : 's'}${cancelled ? ` <span class="muted">· ${cancelled} cancelled</span>` : ''}</span>
+    <span>Sales <b class="num">${$c(sum((o) => o.total))}</b></span>
+    <span>Paid online <b class="num">${$c(online)}</b></span>
+    <span>Collected in store <b class="num">${$c(store)}</b></span>
+    <span class="${due ? 'st-danger' : ''}">Still due <b class="num">${$c(due)}</b></span></div>`;
+}
+
 function viewTables() {
-  const c = U.ocat;
-  const open = openList().filter((o) => inCat(o, c)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
-  const closed = S.orders.filter((o) => o.status !== 'pending' && inCat(o, c)).slice(0, 12);
-  const tabs = OCATS.map(([k, n]) => `<button class="otab ${c === k ? 'on' : ''}" data-act="ocat" data-c="${k}" aria-pressed="${c === k}">${n}<span>${openList().filter((o) => inCat(o, k)).length}</span></button>`).join('');
+  const c = U.ocat, day = regDay(), today = todayKey(), isToday = day === today;
+  const byTime = (a, b) => (a.created_at < b.created_at ? -1 : 1);
+  const ofDay = S.orders.filter((o) => dayKey(o.created_at) === day);
+  const inDay = ofDay.filter((o) => inCat(o, c));
+  const open = inDay.filter((o) => o.status === 'pending').sort(byTime);
+  const closed = inDay.filter((o) => o.status !== 'pending').sort((a, b) => -byTime(a, b));
+  // Today only: orders from earlier days nobody closed yet, under their date, in grey.
+  const earlier = isToday ? openList().filter((o) => inCat(o, c) && dayKey(o.created_at) < today).sort(byTime) : [];
+  const earlierDays = [...new Set(earlier.map((o) => dayKey(o.created_at)))];
+  const count = (k) => (isToday ? openList().filter((o) => inCat(o, k) && dayKey(o.created_at) === today).length : ofDay.filter((o) => inCat(o, k)).length);
+  const tabs = OCATS.map(([k, n]) => `<button class="otab ${c === k ? 'on' : ''}" data-act="ocat" data-c="${k}" aria-pressed="${c === k}">${n}<span>${count(k)}</span></button>`).join('');
   const held = U.draft && !U.draft.id && U.draft.lines.length ? `<div class="callout"><span>An unsaved ${TYPES[U.draft.type].toLowerCase()} order is on the Order screen.</span><button class="btn sm" data-act="view" data-v="register">Go to it</button></div>` : '';
-  // Cards on the left in order (oldest first), the chosen order on the right like a receipt.
   const sel = S.orders.find((o) => o.id === U.sel);
+  const dateLabel = new Date(`${day}T18:00:00Z`).toLocaleDateString('en-CA', { timeZone: 'America/Regina', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const picker = `<div class="regday">
+      <button class="btn sm ghost" data-act="regDayStep" data-d="-1" aria-label="Previous day">‹</button>
+      <input type="date" class="input dayinput" data-change="regday" value="${day}" max="${today}" aria-label="Pick a day">
+      <button class="btn sm ghost" data-act="regDayStep" data-d="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>›</button>
+      ${isToday ? '' : '<button class="btn sm" data-act="regDayStep" data-d="0">Today</button>'}
+    </div>`;
+  const grid = (list, past) => `<div class="ogrid ${past ? 'past' : ''}">${list.map(orderCard).join('')}</div>`;
+  let body;
+  if (isToday) {
+    body = (c === 'dinein'
+      ? floorHtml() + (open.some((o) => !o.table_id) ? `<h3 class="osub">Dine-in without a table</h3>${grid(open.filter((o) => !o.table_id))}` : '')
+      : (open.length ? grid(open) : '<div class="empty">No open orders here. Tap + to start one.</div>'))
+      + (closed.length ? `<h3 class="osub">Closed today</h3>${grid(closed)}` : '')
+      + earlierDays.map((d) => `<h3 class="osub past">${fmtDay(`${d}T18:00:00Z`)} · still open</h3>${grid(earlier.filter((o) => dayKey(o.created_at) === d), true)}`).join('');
+  } else {
+    const all = inDay.sort(byTime);
+    body = all.length ? grid(all, true) : `<div class="empty">No orders on this day${c === 'all' ? '' : ' in this category'}.</div>`;
+  }
   return `<div class="regsplit ${sel ? 'has-sel' : ''}">
     <div class="orders" data-keep="reglist">
-      <h2>Register</h2>${held}
+      <div class="reghead"><h2>Register</h2>${picker}</div>
+      <div class="dayline"><b>${isToday ? 'Today · ' : ''}${dateLabel}</b></div>
+      ${daySummary(inDay)}${held}
       <nav class="otabs" aria-label="Order category">${tabs}</nav>
-      ${c === 'dinein' ? floorHtml() + (open.some((o) => !o.table_id) ? `<h3 class="osub">Dine-in without a table</h3><div class="ogrid">${open.filter((o) => !o.table_id).map(orderCard).join('')}</div>` : '')
-        : `<div class="ogrid">${open.map(orderCard).join('') || '<div class="empty">No open orders here. Tap + to start one.</div>'}</div>`}
-      ${closed.length ? `<h3 class="osub">Recently closed</h3><div class="ogrid">${closed.map(orderCard).join('')}</div>` : ''}
+      ${body}
     </div>
     <aside class="panel regdetail" aria-label="Order details">${sel ? detailPanel(sel) : '<div class="empty" style="margin:auto"><b>No order selected</b><span>Tap an order on the left to see it here.</span></div>'}</aside>
-  </div>${can.order ? fanHtml() : ''}`;
+  </div>${can.order && isToday ? fanHtml() : ''}`;
 }
 
 function floorHtml() {

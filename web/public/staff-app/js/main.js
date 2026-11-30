@@ -158,6 +158,11 @@ const A = {
   },
   // register
   ocat: ({ c }) => { U.ocat = c; render(); },
+  regDayStep: ({ d }) => {
+    if (d === '0') { setRegDay(todayKey()); return; }
+    const t = new Date(`${regDay()}T18:00:00Z`).getTime() + Number(d) * 86400000;
+    setRegDay(dayKey(new Date(t).toISOString()));
+  },
   // On the Register tab (wide screens) an order opens on the right-hand side; elsewhere as a pop-up.
   viewOrder: ({ id }) => {
     U.confirmCancel = null;
@@ -312,6 +317,7 @@ document.addEventListener('input', (e) => {
   if (fn) fn(e.target.value, e.target);
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.change === 'regday') { setRegDay(e.target.value); return; }
   if (e.target.dataset.change === 'table') {
     U.draft.table = e.target.value || null;
     touch();
