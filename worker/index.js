@@ -7,6 +7,7 @@ import { requireStaff } from './auth/staff.js';
 import * as pub from './routes/public.js';
 import * as account from './routes/account.js';
 import * as staff from './routes/staff.js';
+import * as pin from './routes/pin.js';
 import { postCloverWebhook, postWooWebhook } from './routes/webhooks.js';
 import { syncWooOrders } from './services/woocommerce.js';
 import { expireAbandonedCheckouts, reconcileCloverPayments } from './services/orders.js';
@@ -33,6 +34,13 @@ const ROUTES = [
   ['POST', '/api/auth/:provider', account.postSignIn],
   ['GET', '/api/me', account.getMe],
   ['PATCH', '/api/me', account.patchMe],
+
+  // Store PIN sign-in for the POS and kitchen tablets (auth/pin.js); the PIN itself is set on the admin site.
+  ['POST', '/api/pin/login', pin.postPinLogin],
+  ['POST', '/api/pin/logout', pin.postPinLogout],
+  ['GET', '/api/admin/pin', pin.getPin, { staff: 'admin' }],
+  ['PUT', '/api/admin/pin', pin.putPin, { staff: 'admin' }],
+  ['POST', '/api/admin/pin/signout', pin.postPinSignout, { staff: 'admin' }],
 
   // Staff API: one Cloudflare Access application per role (worker/auth/staff.js).
   //   kitchen  /staff/   → /api/kitchen/*     pos  /pos/  → /api/pos/*     admin  /jadmin/ → /api/admin/*
@@ -68,7 +76,9 @@ export default {
         pathMatched = true;
         if (route.method !== request.method) continue;
         const staffUser = route.opts.staff ? await requireStaff(request, env, route.opts.staff) : null;
-        return await route.handler(request, env, match.pathname.groups, staffUser);
+        const res = await route.handler(request, env, match.pathname.groups, staffUser);
+        if (staffUser?.setCookie) res.headers.append('Set-Cookie', staffUser.setCookie); // PIN sign-in renewed
+        return res;
       }
       throw new HttpError(pathMatched ? 405 : 404, pathMatched ? 'Method not allowed' : 'Not found');
     } catch (err) {

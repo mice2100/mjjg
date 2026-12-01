@@ -163,6 +163,7 @@ async function api(method, path, body) {
     credentials: 'same-origin',
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.pin && ROLE !== 'admin') { showPinScreen(); throw new Error('Enter the store PIN to sign in.'); }
   if (res.status === 401) throw new Error('Staff sign-in expired. Reload the page to sign in again.');
   if (!res.ok) throw new Error(data.error || `Server error (${res.status})`);
   return data;

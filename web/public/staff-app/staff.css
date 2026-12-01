@@ -601,3 +601,22 @@ body.osk-right .osk-side{width:110px}
 .ogrid.past .ocard{opacity:.6;filter:grayscale(1);background:var(--sunk)}
 .ogrid.past .ocard:hover,.ogrid.past .ocard.sel{opacity:1;filter:none}
 .osub.past{color:var(--muted)}
+
+/* Store PIN sign-in (js/pin.js): covers the whole app until the tablet is signed in. */
+body.pin-locked{overflow:hidden}
+body.pin-locked .osk{display:none !important}
+.pinwrap{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.pinbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 24px;width:min(380px,100%);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.pinbrand{font-weight:800;font-size:20px;color:var(--accent)}
+.pinbrand small{display:block;font-weight:600;font-size:13px;color:var(--muted)}
+.pinbox h2{margin:14px 0 12px;font-size:20px}
+.pindots{display:flex;justify-content:center;gap:12px;min-height:18px}
+.pindot{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted)}
+.pindot.on{background:var(--ink);border-color:var(--ink)}
+.pinmsg{min-height:22px;margin:10px 0;color:var(--danger);font-weight:600;font-size:14px}
+.pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pinkey{min-height:64px;font-size:26px;font-weight:700;border:1px solid var(--line);border-radius:12px;background:var(--sunk);color:var(--ink)}
+.pinkey:active{background:var(--accent-soft)}
+.pinkey.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:18px}
+.pinkey:disabled{opacity:.5}
+.pinhelp{margin-top:14px;font-size:13px}

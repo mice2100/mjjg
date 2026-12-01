@@ -43,14 +43,14 @@ function renderModal() {
   const same = el.dataset.modal === U.modal, top = same ? [...el.querySelectorAll('.sbody')].map((b) => b.scrollTop) : [];
   el.dataset.modal = U.modal;
   el.hidden = false;
-  el.innerHTML = { item: itemModal, od: odModal, start: startModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal }[U.modal]();
+  el.innerHTML = { item: itemModal, od: odModal, start: startModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal }[U.modal]();
   if (U.modal === 'start') drawAc();
   el.querySelectorAll('.sbody').forEach((b, i) => { if (top[i]) b.scrollTop = top[i]; });
   restoreFocus(focus);
 }
 
 function closeModal() {
-  U.modal = null; U.mod = null; U.od = null; U.start = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null;
+  U.modal = null; U.mod = null; U.od = null; U.start = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null;
   renderModal();
 }
 
@@ -268,6 +268,9 @@ const A = {
     U.ce.text = ''; U.ce.dirty = true; renderModal();
   },
   ceSave: saveCombo,
+  pinEdit: () => { U.pinEdit = { err: '' }; U.modal = 'pin'; renderModal(); setTimeout(() => $('pin-new')?.focus(), 50); },
+  pinSave: savePin,
+  pinSignout: signoutTablets,
 };
 
 document.addEventListener('click', (e) => {
@@ -372,6 +375,7 @@ async function loadReference() {
   S.canEditOptions = settings.can_edit;
   S.combos = new Map(combos.combos.map((c) => [c.combo_id, c.components]));
   S.canEditCombos = Boolean(combos.can_edit);
+  await loadPinStatus(); // admin site only
 }
 
 async function init() {
