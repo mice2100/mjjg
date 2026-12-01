@@ -1,5 +1,5 @@
 // Store PIN: the sign-in screen on the POS and kitchen tablets, and the PIN settings on the admin site.
-// The server keeps a tablet signed in for 15 days and renews that while it is used (worker/auth/pin.js).
+// The server keeps a tablet signed in for 7 days, then asks for the PIN again (worker/auth/pin.js).
 'use strict';
 
 // ---------- sign-in screen (POS + kitchen) ----------
@@ -44,7 +44,7 @@ function drawPin() {
     <div class="pindots" aria-label="${PIN.digits.length} digits entered">${dots}</div>
     <div class="pinmsg" role="status">${esc(PIN.msg)}</div>
     <div class="pinpad">${keys.map((k) => `<button type="button" class="pinkey ${k === 'ok' ? 'ok' : ''}" data-pin="${k}" ${PIN.busy ? 'disabled' : ''} aria-label="${k === 'del' ? 'Delete' : label[k] || k}">${label[k] || k}</button>`).join('')}</div>
-    <div class="muted pinhelp">Ask a manager for the PIN. This tablet stays signed in for 15 days.</div>
+    <div class="muted pinhelp">Ask a manager for the PIN. This tablet stays signed in for 7 days.</div>
   </div>`;
 }
 

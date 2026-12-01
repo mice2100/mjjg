@@ -3,7 +3,7 @@
 // - The PIN (4 digits) is set by a manager on the admin site (/jadmin/, still behind Cloudflare
 //   Access). Only a PBKDF2 hash is stored, in D1 sync_state ('staff_pin').
 // - A correct PIN gives that browser an HttpOnly cookie (jg_staff, HS256 with SESSION_SECRET) valid
-//   for 15 days, renewed while the tablet is in use, so a tablet that is used daily never signs out.
+//   for 7 days (the owner's choice: enter the PIN once a week). Reloading the page keeps it.
 // - Changing the PIN or "Sign out all tablets" bumps a version number: every cookie stops working.
 // - Wrong PINs: 5 from one address lock that address for 15 minutes; 30 from anywhere within an hour
 //   lock PIN sign-in for everyone for an hour (managers can still use the admin site).
@@ -13,8 +13,7 @@ import { HttpError, getCookie, isDev } from '../lib/http.js';
 
 export const PIN_COOKIE = 'jg_staff';
 export const PIN_ROLES = ['kitchen', 'pos'];
-const MAX_AGE = 15 * 24 * 3600;
-const RENEW_AFTER = 24 * 3600; // re-issue the cookie once a day while in use
+const MAX_AGE = 7 * 24 * 3600;
 const ITERATIONS = 100000; // the Workers maximum for PBKDF2
 const IP_LIMIT = 5, IP_LOCK_MS = 15 * 60 * 1000;
 const ALL_LIMIT = 30, ALL_WINDOW_MS = 60 * 60 * 1000;
@@ -92,7 +91,7 @@ async function issueCookie(env, v) {
 }
 export const clearPinCookie = (env) => `${PIN_COOKIE}=; Max-Age=0; ${cookieAttrs(env)}`;
 
-// → null (no valid PIN sign-in) or { renew: <Set-Cookie value or null> }. Never throws for a bad cookie.
+// → null (no valid PIN sign-in) or { renew: null } (kept so a renewal could be added again). Never throws for a bad cookie.
 export async function checkPinCookie(request, env) {
   const token = getCookie(request, PIN_COOKIE);
   if (!token || !env.SESSION_SECRET) return null;
@@ -105,8 +104,7 @@ export async function checkPinCookie(request, env) {
   if (payload.scope !== 'staff-pin') return null;
   const rec = await pinRecord(env.DB);
   if (!rec?.hash || payload.v !== rec.v) return null;
-  const age = Date.now() / 1000 - (payload.iat || 0);
-  return { renew: age > RENEW_AFTER ? await issueCookie(env, rec.v) : null };
+  return { renew: null };
 }
 
 export const hasPin = async (db) => Boolean((await pinRecord(db))?.hash);
