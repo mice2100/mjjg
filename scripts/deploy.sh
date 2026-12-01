@@ -161,10 +161,11 @@ cmd_deploy() {
 
   # Smoke test the workers.dev host, every custom domain and DEPLOY_URL.
   local urls url
-  urls="$( { grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$TMP_DIR/deploy.log" | head -1
+  # Each part may find nothing (workers.dev is off); `|| true` keeps set -e / pipefail from ending the script.
+  urls="$( { grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$TMP_DIR/deploy.log" | head -1 || true
     node -e 'const t=require("fs").readFileSync("wrangler.jsonc","utf8");
       for (const m of t.matchAll(/"pattern":\s*"([^"/*]+)",\s*"custom_domain":\s*true/g)) console.log("https://"+m[1])'
-    [[ -n "${DEPLOY_URL:-}" ]] && echo "$DEPLOY_URL"; } | awk 'NF && !seen[$0]++')"
+    [[ -n "${DEPLOY_URL:-}" ]] && echo "$DEPLOY_URL" || true; } | awk 'NF && !seen[$0]++')"
   [[ -n "$urls" ]] || { warn "no URL to smoke test. Set DEPLOY_URL in .deploy.env"; return 0; }
   for url in $urls; do smoke_test "$url"; done
 }
@@ -182,8 +183,9 @@ smoke_test() {
     printf '  %-16s %s\n' "$path" "$code"
     [[ "$code" == 200 ]] || fail=1
   done
-  # Staff data must never be public: Access (302/403) or the Worker's own JWT check (401/403).
-  for path in /api/kitchen/orders /api/pos/customers/lookup /api/admin/combos /staff/ /pos/ /jadmin/; do
+  # Staff data must never be public: Access (302/403) or the Worker's own check (401/403).
+  # The /staff/ and /pos/ pages hold no data and may be public (store PIN sign-in, worker/auth/pin.js).
+  for path in /api/kitchen/orders /api/pos/customers/lookup /api/admin/combos /api/admin/pin /jadmin/; do
     code="$(curl -s -o /dev/null -w '%{http_code}' "$url$path" || true)"
     printf '  %-26s %s (must not be 200)\n' "$path" "$code"
     [[ "$code" == 200 ]] && fail=1
