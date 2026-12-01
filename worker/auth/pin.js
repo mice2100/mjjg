@@ -1,6 +1,6 @@
 // Store PIN sign-in for the POS (/pos/) and kitchen (/staff/) tablets, so staff need no email.
 //
-// - The PIN (6–8 digits) is set by a manager on the admin site (/jadmin/, still behind Cloudflare
+// - The PIN (4 digits) is set by a manager on the admin site (/jadmin/, still behind Cloudflare
 //   Access). Only a PBKDF2 hash is stored, in D1 sync_state ('staff_pin').
 // - A correct PIN gives that browser an HttpOnly cookie (jg_staff, HS256 with SESSION_SECRET) valid
 //   for 15 days, renewed while the tablet is in use, so a tablet that is used daily never signs out.
@@ -19,6 +19,8 @@ const ITERATIONS = 100000; // the Workers maximum for PBKDF2
 const IP_LIMIT = 5, IP_LOCK_MS = 15 * 60 * 1000;
 const ALL_LIMIT = 30, ALL_WINDOW_MS = 60 * 60 * 1000;
 const KEY = 'staff_pin';
+// Random, so a cookie from an old PIN can never match again (even if the record were re-created).
+const newVersion = () => hex(crypto.getRandomValues(new Uint8Array(8)));
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
@@ -59,18 +61,18 @@ export async function pinStatus(db) {
 }
 
 export async function setStaffPin(db, pin) {
-  if (typeof pin !== 'string' || !/^\d{6,8}$/.test(pin)) throw new HttpError(400, 'The PIN must be 6 to 8 digits');
+  if (typeof pin !== 'string' || !/^\d{4}$/.test(pin)) throw new HttpError(400, 'The PIN must be 4 digits');
   if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) throw new HttpError(400, 'Choose a PIN that is harder to guess');
   const old = await readState(db, KEY);
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-  await writeState(db, KEY, { hash: await hashPin(pin, salt), salt, v: (old?.v || 0) + 1, changed_at: new Date().toISOString() });
+  await writeState(db, KEY, { hash: await hashPin(pin, salt), salt, v: newVersion(), changed_at: new Date().toISOString() });
   resetPinCache();
 }
 
 export async function signOutAllTablets(db) {
   const old = await readState(db, KEY);
   if (!old?.hash) throw new HttpError(409, 'No PIN is set');
-  await writeState(db, KEY, { ...old, v: old.v + 1 });
+  await writeState(db, KEY, { ...old, v: newVersion() });
   resetPinCache();
 }
 

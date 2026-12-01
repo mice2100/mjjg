@@ -4,6 +4,7 @@
 
 // ---------- sign-in screen (POS + kitchen) ----------
 const PIN = { el: null, digits: '', busy: false, msg: '' };
+const PIN_LEN = 4; // same as worker/auth/pin.js
 
 function showPinScreen() {
   if (ROLE === 'admin' || PIN.el) return;
@@ -36,7 +37,7 @@ function pinKeydown(e) {
 function drawPin() {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
   const label = { del: '⌫', ok: 'Enter' };
-  const dots = Array.from({ length: Math.max(6, PIN.digits.length) }, (_, i) => `<span class="pindot ${i < PIN.digits.length ? 'on' : ''}"></span>`).join('');
+  const dots = Array.from({ length: PIN_LEN }, (_, i) => `<span class="pindot ${i < PIN.digits.length ? 'on' : ''}"></span>`).join('');
   PIN.el.innerHTML = `<div class="pinbox">
     <div class="pinbrand">Jade Garden <small>${esc(ROLE_TITLE[ROLE])}</small></div>
     <h2>Enter the store PIN</h2>
@@ -51,13 +52,14 @@ async function pinKey(k) {
   if (PIN.busy) return;
   if (k === 'del') PIN.digits = PIN.digits.slice(0, -1);
   else if (k === 'ok') return pinSubmit();
-  else if (PIN.digits.length < 8) PIN.digits += k;
+  else if (PIN.digits.length < PIN_LEN) PIN.digits += k;
   PIN.msg = '';
   drawPin();
+  if (PIN.digits.length === PIN_LEN) pinSubmit(); // the 4th digit signs in
 }
 
 async function pinSubmit() {
-  if (PIN.digits.length < 6) { PIN.msg = 'The PIN has 6 to 8 digits'; drawPin(); return; }
+  if (PIN.digits.length < PIN_LEN) { PIN.msg = `The PIN has ${PIN_LEN} digits`; drawPin(); return; }
   PIN.busy = true; PIN.msg = 'Checking…'; drawPin();
   try {
     const res = await fetch('/api/pin/login', {
@@ -92,8 +94,8 @@ function pinCard() {
 function pinModal() {
   const E = U.pinEdit;
   const body = `${E.err ? `<div class="callout">${esc(E.err)}</div>` : ''}
-    <div class="field"><label for="pin-new">New PIN (6 to 8 digits)</label><input id="pin-new" class="input" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" pattern="[0-9]*"></div>
-    <div class="field"><label for="pin-again">Type it again</label><input id="pin-again" class="input" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" pattern="[0-9]*"></div>
+    <div class="field"><label for="pin-new">New PIN (4 digits)</label><input id="pin-new" class="input" type="password" inputmode="numeric" autocomplete="new-password" maxlength="4" pattern="[0-9]*"></div>
+    <div class="field"><label for="pin-again">Type it again</label><input id="pin-again" class="input" type="password" inputmode="numeric" autocomplete="new-password" maxlength="4" pattern="[0-9]*"></div>
     <div class="muted">After a change, every POS and kitchen tablet asks for the new PIN once.</div>`;
   return sheet(S.pin?.set ? 'Change store PIN' : 'Set store PIN', 'POS and kitchen sign-in', body,
     `<button class="btn" data-act="close">Cancel</button><button class="btn accent" data-act="pinSave">Save PIN</button>`, true);
@@ -102,7 +104,7 @@ function pinModal() {
 async function savePin() {
   const a = $('pin-new').value.trim(), b = $('pin-again').value.trim();
   const E = U.pinEdit;
-  if (!/^\d{6,8}$/.test(a)) E.err = 'The PIN must be 6 to 8 digits.';
+  if (!/^\d{4}$/.test(a)) E.err = 'The PIN must be 4 digits.';
   else if (a !== b) E.err = 'The two PINs are not the same.';
   else {
     try {
