@@ -402,7 +402,9 @@ async function init() {
   if (!can.orders) return; // the admin site only edits menu settings
   await refresh({ full: true });
   setInterval(() => refresh(), POLL_MS);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { unlockAudio(); refresh(); } });
+  keepAwake();
+  // Back from a sleeping screen or another app: fetch new orders, then check the 5-minute reminder at once.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { unlockAudio(); keepAwake(); refresh().then(tick); } });
 }
 
 init();

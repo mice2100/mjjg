@@ -279,6 +279,18 @@ function remindIfMuted() {
   toast(`${orderNo(late[0])} not received for 5 min · sound back on`);
 }
 
+// Keep the screen on while the POS or kitchen page is open (Screen Wake Lock, Chrome / Safari 16.4+).
+// A sleeping tablet stops the page: no new orders, no ringtone, no 5-minute reminder. The browser
+// drops the lock whenever the page is hidden, so it is asked for again when the page comes back.
+const wake = { lock: null };
+async function keepAwake() {
+  if (ROLE === 'admin' || !('wakeLock' in navigator) || document.hidden || wake.lock) return;
+  try {
+    wake.lock = await navigator.wakeLock.request('screen');
+    wake.lock.addEventListener('release', () => { wake.lock = null; });
+  } catch { wake.lock = null; /* battery saver or not allowed: the tablet's own setting decides */ }
+}
+
 // A few seconds of the ringtone (kitchen tickets from another iPad, the sound test).
 function ringBriefly(ms = 6000) {
   sound.briefUntil = Date.now() + ms;
