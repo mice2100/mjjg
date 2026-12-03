@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "astro": "7.3.5",
+    "pdfjs-dist": "^4.10.38",
     "wrangler": "4.147.0"
   }
 }

@@ -27,7 +27,7 @@ function viewMenu() {
       <span class="num">${$m(i.price)}</span>
       <button class="toggle ${so ? 'off' : ''}" data-act="sold" data-id="${i.id}" aria-pressed="${so}">${so ? 'Sold out' : 'Available'}</button></div>`;
   }).join('')}</div>`).join('');
-  return `${pinCard()}${ROLE === 'admin' ? '<div style="height:20px"></div>' : ''}<div class="sechead"><div><h2>Item options</h2><div class="muted">Choices staff see when they add a dish, like spice level or requests. ${S.canEditOptions ? 'Tap a group to edit it or choose which dishes use it.' : 'Only a manager can change them.'}</div></div>
+  return `${pinCard()}${ROLE === 'admin' ? '<div style="height:20px"></div>' + paperMenuCard() + '<div style="height:20px"></div>' : ''}<div class="sechead"><div><h2>Item options</h2><div class="muted">Choices staff see when they add a dish, like spice level or requests. ${S.canEditOptions ? 'Tap a group to edit it or choose which dishes use it.' : 'Only a manager can change them.'}</div></div>
       ${S.canEditOptions ? '<button class="btn sm primary" data-act="newGroup">New option group</button>' : ''}</div>
     <div class="gcards">${gcards || '<div class="empty">No option groups yet.</div>'}</div>
     <div class="sechead" style="margin-top:28px"><div><h2>Combo contents</h2><div class="muted">What each combo and set dinner contains (shown on the dish and on kitchen tickets). The price stays the menu price.</div></div></div>

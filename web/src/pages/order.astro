@@ -20,6 +20,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
       <div>
         <p class="eyebrow">Online ordering</p>
         <h1>Our menu</h1>
+        <a class="paper-link" href="/menu/">View the paper menu →</a>
       </div>
       <label class="search">
         <span class="visually-hidden">Search the menu</span>
@@ -237,6 +238,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .opt-form header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px 8px; }
   .opt-form h3 { font-size: 20px; margin: 0; }
   .opt-x { border: none; background: none; font-size: 18px; cursor: pointer; width: 40px; height: 40px; }
+  .paper-link { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--jade-800); }
   .opt-groups { overflow-y: auto; padding: 0 20px; display: grid; gap: 14px; }
   .opt-groups fieldset { border: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
   /* A rendered <legend> shrinks to its narrowest width, which stacked the words one per line: make it full width. */

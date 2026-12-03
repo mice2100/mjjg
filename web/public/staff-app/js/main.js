@@ -271,6 +271,7 @@ const A = {
   pinEdit: () => { U.pinEdit = { err: '' }; U.modal = 'pin'; renderModal(); setTimeout(() => $('pin-new')?.focus(), 50); },
   pinSave: savePin,
   pinSignout: signoutTablets,
+  pmRemove: removePaperMenu,
 };
 
 document.addEventListener('click', (e) => {
@@ -375,7 +376,7 @@ async function loadReference() {
   S.canEditOptions = settings.can_edit;
   S.combos = new Map(combos.combos.map((c) => [c.combo_id, c.components]));
   S.canEditCombos = Boolean(combos.can_edit);
-  await loadPinStatus(); // admin site only
+  await Promise.all([loadPinStatus(), loadPaperMenu()]); // admin site only
 }
 
 async function init() {

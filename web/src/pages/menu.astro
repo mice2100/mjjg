@@ -1,0 +1,261 @@
+---
+// Paper menu: the printed menu, one image per page, uploaded by a manager on /jadmin/ (Menu tab,
+// "Paper menu"). Pages come from /api/paper-menu (worker/routes/paperMenu.js). Customers flip
+// through it (arrows, swipe, keys, thumbnails) and zoom in (buttons, pinch, double tap, ctrl+wheel).
+import Base from '../layouts/Base.astro';
+---
+<Base title="Paper menu" description="Flip through Jade Garden's printed menu and zoom in on any page.">
+  <main class="container section pm-page">
+    <div class="pm-head">
+      <div>
+        <p class="eyebrow">Our menu</p>
+        <h1 class="section-title">Paper menu</h1>
+        <p class="lede">The same menu you get in the restaurant. Tap a page to zoom in, swipe to turn it.</p>
+      </div>
+      <a class="btn btn-primary" href="/order/">Order online</a>
+    </div>
+
+    <div class="pm-book" id="pm-book" hidden>
+      <div class="pm-stage" id="pm-stage" tabindex="0" aria-label="Menu page. Use the arrow keys to turn pages and + or − to zoom.">
+        <img id="pm-img" alt="" draggable="false" />
+        <button type="button" class="pm-side pm-prev" id="pm-prev" aria-label="Previous page">‹</button>
+        <button type="button" class="pm-side pm-next" id="pm-next" aria-label="Next page">›</button>
+      </div>
+      <div class="pm-bar" role="toolbar" aria-label="Menu controls">
+        <span class="pm-count" id="pm-count" aria-live="polite"></span>
+        <span class="pm-tools">
+          <button type="button" id="pm-out" aria-label="Zoom out">−</button>
+          <button type="button" id="pm-fit" class="pm-zoom" aria-label="Fit page">100%</button>
+          <button type="button" id="pm-in" aria-label="Zoom in">+</button>
+          <button type="button" id="pm-full" aria-label="Full screen">⛶</button>
+        </span>
+      </div>
+      <div class="pm-thumbs" id="pm-thumbs"></div>
+    </div>
+
+    <p class="pm-empty" id="pm-empty" hidden>The paper menu is not online yet. <a href="/order/">See the full menu and order online</a>.</p>
+    <p class="pm-empty" id="pm-loading">Loading the menu…</p>
+  </main>
+</Base>
+
+<style>
+  .pm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .pm-book { background: #eceae4; border-radius: var(--radius-lg); padding: 12px; }
+  .pm-book.pm-fullscreen { position: fixed; inset: 0; z-index: 1000; border-radius: 0; display: flex; flex-direction: column; background: #2b2a27; }
+  .pm-book:fullscreen { display: flex; flex-direction: column; background: #2b2a27; border-radius: 0; }
+  .pm-stage { position: relative; overflow: hidden; touch-action: pan-y; /* scroll the page; swipe and pinch are ours */ user-select: none; -webkit-user-select: none; perspective: 1600px; outline: none; border-radius: 8px; cursor: zoom-in; }
+  .pm-stage.zoomed { cursor: grab; touch-action: none; }
+  .pm-stage.dragging { cursor: grabbing; }
+  .pm-fullscreen .pm-stage, .pm-book:fullscreen .pm-stage { flex: 1; height: auto !important; }
+  .pm-stage img { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #fff; box-shadow: 0 4px 20px rgb(0 0 0 / 0.18); max-width: none; will-change: transform; }
+  .pm-stage img.turn { transition: transform 0.22s ease-in, opacity 0.22s ease-in; }
+  .pm-side { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: none; border-radius: 10px; background: rgb(255 255 255 / 0.85); box-shadow: var(--shadow); font-size: 34px; line-height: 1; color: var(--ink); cursor: pointer; }
+  .pm-prev { left: 8px; }
+  .pm-next { right: 8px; }
+  .pm-side:disabled { opacity: 0; pointer-events: none; }
+  .pm-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 4px 2px; }
+  .pm-fullscreen .pm-bar, .pm-book:fullscreen .pm-bar { color: #fff; padding: 10px 16px; }
+  .pm-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pm-tools { display: flex; gap: 6px; }
+  .pm-tools button { min-width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 20px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .pm-tools .pm-zoom { font-size: 14px; min-width: 64px; font-variant-numeric: tabular-nums; }
+  .pm-thumbs { display: flex; gap: 10px; overflow-x: auto; padding: 10px 4px 4px; }
+  .pm-fullscreen .pm-thumbs, .pm-book:fullscreen .pm-thumbs { display: none; }
+  .pm-thumbs button { flex: 0 0 auto; width: 72px; padding: 0; border: 2px solid transparent; border-radius: 6px; background: #fff; cursor: pointer; overflow: hidden; }
+  .pm-thumbs button[aria-current='true'] { border-color: var(--jade-800); }
+  .pm-thumbs img { display: block; width: 100%; height: auto; }
+  .pm-empty { color: var(--muted); }
+  @media (max-width: 640px) {
+    .pm-book { padding: 6px; margin: 0 calc(-1 * var(--gutter) + 4px); }
+    .pm-side { width: 36px; height: 52px; font-size: 28px; }
+  }
+</style>
+
+<script>
+  type Page = { w: number; h: number };
+  type Meta = { set: string; count: number; pages: Page[] };
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const book = $('pm-book'), stage = $('pm-stage'), img = $('pm-img') as HTMLImageElement;
+  const count = $('pm-count'), fitBtn = $('pm-fit'), thumbs = $('pm-thumbs');
+  const prevBtn = $('pm-prev') as HTMLButtonElement, nextBtn = $('pm-next') as HTMLButtonElement;
+  const MAX = 5;
+
+  let meta: Meta | null = null;
+  let page = 0;
+  // View: page drawn at base size (bw × bh, fits the stage) times scale s, top-left corner at (x, y).
+  let W = 0, H = 0, bw = 0, bh = 0, s = 1, x = 0, y = 0;
+
+  const src = (i: number) => `/api/paper-menu/${meta!.set}/${i}.jpg`;
+
+  function layout() {
+    if (!meta) return;
+    const p = meta.pages[page];
+    const full = book.classList.contains('pm-fullscreen') || document.fullscreenElement === book;
+    W = stage.clientWidth;
+    if (!full) stage.style.height = Math.round(Math.min(window.innerHeight * 0.82, W * (p.h / p.w))) + 'px';
+    H = stage.clientHeight;
+    const k = Math.min(W / p.w, H / p.h);
+    bw = p.w * k; bh = p.h * k;
+    img.style.width = bw + 'px';
+    img.style.height = bh + 'px';
+    setView(1);
+  }
+
+  function clamp() {
+    const sw = bw * s, sh = bh * s;
+    x = sw <= W ? (W - sw) / 2 : Math.min(0, Math.max(W - sw, x));
+    y = sh <= H ? (H - sh) / 2 : Math.min(0, Math.max(H - sh, y));
+  }
+  function draw() {
+    clamp();
+    img.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    fitBtn.textContent = Math.round(s * 100) + '%';
+    stage.classList.toggle('zoomed', s > 1.01);
+  }
+  // Zoom to scale `to`, keeping the point (px, py) of the stage still. Default: the centre.
+  function setView(to: number, px = W / 2, py = H / 2) {
+    to = Math.min(MAX, Math.max(1, to));
+    x = px - (px - x) * (to / s);
+    y = py - (py - y) * (to / s);
+    s = to;
+    draw();
+  }
+
+  function show(i: number, dir = 0) {
+    if (!meta) return;
+    i = Math.max(0, Math.min(meta.count - 1, i));
+    const turn = dir !== 0 && i !== page;
+    const finish = () => {
+      page = i;
+      img.src = src(i);
+      img.alt = `Menu page ${i + 1} of ${meta!.count}`;
+      count.textContent = `${i + 1} / ${meta!.count}`;
+      prevBtn.disabled = i === 0;
+      nextBtn.disabled = i === meta!.count - 1;
+      thumbs.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+      history.replaceState(null, '', `#page-${i + 1}`);
+      s = 1;
+      layout();
+      if (meta!.count > i + 1) new Image().src = src(i + 1); // the next page is ready when they turn
+    };
+    if (!turn || matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+    // Page turn: the page swings away on its spine, the new one swings in from the other side.
+    img.classList.add('turn');
+    img.style.transformOrigin = dir > 0 ? `0 50%` : `100% 50%`;
+    img.style.transform = `translate(${x}px, ${y}px) rotateY(${dir > 0 ? -88 : 88}deg)`;
+    img.style.opacity = '0.4';
+    setTimeout(() => {
+      img.classList.remove('turn');
+      finish();
+      img.style.transformOrigin = dir > 0 ? `100% 50%` : `0 50%`;
+      img.style.transform = `translate(${x}px, ${y}px) rotateY(${dir > 0 ? 88 : -88}deg)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        img.classList.add('turn');
+        img.style.opacity = '1';
+        img.style.transform = `translate(${x}px, ${y}px) scale(1)`;
+        setTimeout(() => { img.classList.remove('turn'); img.style.transformOrigin = '0 0'; draw(); }, 230);
+      }));
+    }, 220);
+  }
+
+  // ---- touch, pen and mouse: swipe to turn, drag to move, pinch to zoom, double tap to zoom ----
+  const pts = new Map<number, { x: number; y: number }>();
+  let start: { x: number; y: number; t: number; ox: number; oy: number; moved: boolean } | null = null;
+  let pinch: { d: number; s: number; cx: number; cy: number } | null = null;
+  let lastTap = 0;
+  const local = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const pinchInfo = () => {
+    const [a, b] = [...pts.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+  };
+
+  stage.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    stage.setPointerCapture(e.pointerId);
+    const p = local(e);
+    pts.set(e.pointerId, p);
+    if (pts.size === 1) start = { x: p.x, y: p.y, t: Date.now(), ox: x, oy: y, moved: false };
+    if (pts.size === 2) { const q = pinchInfo(); pinch = { d: q.d, s, cx: q.cx, cy: q.cy }; start = null; }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const p = local(e);
+    pts.set(e.pointerId, p);
+    if (pinch && pts.size === 2) {
+      const q = pinchInfo();
+      setView(pinch.s * (q.d / pinch.d), q.cx, q.cy);
+      return;
+    }
+    if (!start) return;
+    const dx = p.x - start.x, dy = p.y - start.y;
+    if (Math.abs(dx) + Math.abs(dy) > 6) start.moved = true;
+    if (s > 1.01) { stage.classList.add('dragging'); x = start.ox + dx; y = start.oy + dy; draw(); }
+  });
+  const end = (e: PointerEvent) => {
+    if (!pts.has(e.pointerId)) return;
+    const p = local(e);
+    pts.delete(e.pointerId);
+    stage.classList.remove('dragging');
+    if (pts.size < 2) pinch = null;
+    if (!start || pts.size) { start = null; return; }
+    const dx = p.x - start.x, dy = p.y - start.y, quick = Date.now() - start.t < 600;
+    if (s <= 1.01 && quick && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(page + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    else if (!start.moved) {
+      const now = Date.now();
+      if (now - lastTap < 320) { setView(s > 1.01 ? 1 : 2.5, p.x, p.y); lastTap = 0; }
+      else lastTap = now;
+    }
+    start = null;
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  // Trackpad pinch and ctrl + mouse wheel zoom; a plain wheel still scrolls the page unless zoomed in.
+  stage.addEventListener('wheel', (e) => {
+    const r = stage.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); setView(s * Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top); }
+    else if (s > 1.01) { e.preventDefault(); x -= e.deltaX; y -= e.deltaY; draw(); }
+  }, { passive: false });
+
+  prevBtn.addEventListener('click', () => show(page - 1, -1));
+  nextBtn.addEventListener('click', () => show(page + 1, 1));
+  $('pm-in').addEventListener('click', () => setView(s * 1.5));
+  $('pm-out').addEventListener('click', () => setView(s / 1.5));
+  fitBtn.addEventListener('click', () => setView(1));
+  $('pm-full').addEventListener('click', async () => {
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+    if (book.classList.contains('pm-fullscreen')) { book.classList.remove('pm-fullscreen'); document.body.style.overflow = ''; layout(); return; }
+    if (book.requestFullscreen) { try { await book.requestFullscreen(); return; } catch { /* fall back below */ } }
+    book.classList.add('pm-fullscreen'); // iPhone Safari: no element full screen, so cover the window instead
+    document.body.style.overflow = 'hidden';
+    layout();
+  });
+  document.addEventListener('fullscreenchange', () => requestAnimationFrame(layout));
+  document.addEventListener('keydown', (e) => {
+    if (!meta || (e.target as HTMLElement).closest('input, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') show(page + 1, 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') show(page - 1, -1);
+    else if (e.key === '+' || e.key === '=') setView(s * 1.5);
+    else if (e.key === '-') setView(s / 1.5);
+    else if (e.key === '0') setView(1);
+    else if (e.key === 'Escape' && book.classList.contains('pm-fullscreen')) $('pm-full').click();
+    else return;
+    e.preventDefault();
+  });
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(layout, 120); });
+
+  (async () => {
+    try {
+      meta = await fetch('/api/paper-menu', { cache: 'no-cache' }).then((r) => r.json());
+    } catch { meta = null; }
+    $('pm-loading').hidden = true;
+    if (!meta?.count) { meta = null; $('pm-empty').hidden = false; return; }
+    book.hidden = false;
+    thumbs.innerHTML = meta.pages.map((_, i) => `<button type="button" aria-label="Page ${i + 1}"><img src="${src(i)}" alt="" loading="lazy"></button>`).join('');
+    thumbs.hidden = meta.count < 2;
+    thumbs.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => show(i, i > page ? 1 : -1)));
+    const m = /^#page-(\d+)$/.exec(location.hash);
+    show(m ? Number(m[1]) - 1 : 0);
+  })();
+</script>

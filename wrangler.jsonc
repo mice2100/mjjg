@@ -24,6 +24,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Paper menu pages (JPEG per page) uploaded on /jadmin/, shown at /menu/ (worker/routes/paperMenu.js).
+  "kv_namespaces": [{ "binding": "PAPER_MENU", "id": "5e25a95a6b3b4f239ecedc31c65d0265" }],
   // Test host during dual-run. wrangler creates the DNS record and certificate on deploy.
   // workers_dev is off: Access cannot protect workers.dev, so w2 is the only public host.
   "routes": [{ "pattern": "w2.mjjadegarden.com", "custom_domain": true }],

@@ -8,6 +8,7 @@ import * as pub from './routes/public.js';
 import * as account from './routes/account.js';
 import * as staff from './routes/staff.js';
 import * as pin from './routes/pin.js';
+import * as paperMenu from './routes/paperMenu.js';
 import { postCloverWebhook, postWooWebhook } from './routes/webhooks.js';
 import { syncWooOrders } from './services/woocommerce.js';
 import { expireAbandonedCheckouts, reconcileCloverPayments } from './services/orders.js';
@@ -29,6 +30,8 @@ const ROUTES = [
   ['POST', '/api/quote', pub.postQuote],
   ['POST', '/api/orders', pub.postOrder],
   ['GET', '/api/orders/:id/status', pub.getOrderStatus],
+  ['GET', '/api/paper-menu', paperMenu.getPaperMenu],
+  ['GET', '/api/paper-menu/:set/:i.jpg', paperMenu.getPaperMenuPage],
 
   ['POST', '/api/auth/logout', account.postSignOut], // must precede /api/auth/:provider
   ['POST', '/api/auth/:provider', account.postSignIn],
@@ -41,6 +44,10 @@ const ROUTES = [
   ['GET', '/api/admin/pin', pin.getPin, { staff: 'admin' }],
   ['PUT', '/api/admin/pin', pin.putPin, { staff: 'admin' }],
   ['POST', '/api/admin/pin/signout', pin.postPinSignout, { staff: 'admin' }],
+  // Paper menu (printed menu as page images) shown at /menu/ (routes/paperMenu.js).
+  ['PUT', '/api/admin/paper-menu/:set/:i', paperMenu.putPaperMenuPage, { staff: 'admin' }],
+  ['POST', '/api/admin/paper-menu/publish', paperMenu.publishPaperMenu, { staff: 'admin' }],
+  ['DELETE', '/api/admin/paper-menu', paperMenu.deletePaperMenu, { staff: 'admin' }],
 
   // Staff API: one Cloudflare Access application per role (worker/auth/staff.js).
   //   kitchen  /staff/   → /api/kitchen/*     pos  /pos/  → /api/pos/*     admin  /jadmin/ → /api/admin/*
