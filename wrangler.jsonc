@@ -53,8 +53,8 @@
     // Clover Hosted Checkout. 'production' charges real cards; 'sandbox' uses apisandbox.dev.clover.com.
     // CLOVER_MERCHANT_ID is the 13-character merchant UUID (Merchant Dashboard URL), not the numeric MID.
     // Secrets: CLOVER_PRIVATE_KEY, CLOVER_WEBHOOK_SECRET. Without the key, web orders are refused in production.
-    "CLOVER_ENV": "sandbox", // test cards only; switch to "production" (and the live merchant id + keys) before cutover
-    "CLOVER_MERCHANT_ID": "H5D261GS53SJ1"
+    "CLOVER_ENV": "production", // real cards are charged; local dev stays on sandbox through .dev.vars
+    "CLOVER_MERCHANT_ID": "D4SK2QC3FT6K1"
   },
   "observability": { "enabled": true }
 }
