@@ -514,7 +514,7 @@ function resumePayment(params = new URLSearchParams(location.search)) {
   if (paidId && token) return confirmPayment(paidId, token);
   if (failedId) {
     setPending(null);
-    return showCheckoutError('Your payment did not go through, and you have not been charged. Please try again or use another card.');
+    return showCheckoutError('Your payment did not go through, and you have not been charged. If you used a debit card, please try a credit card or Visa Debit.');
   }
   const pending = getPending();
   if (pending) {

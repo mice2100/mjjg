@@ -134,7 +134,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
             </fieldset>
             <div data-turnstile></div>
             <dl class="totals" data-totals></dl>
-            <p class="pay-note" data-pay-note>You’ll pay securely by card on the next page (Clover).</p>
+            <p class="pay-note" data-pay-note>You’ll pay securely by card on the next page (Clover). <strong>Please pay with a credit card or Visa Debit.</strong> Debit Mastercard and Interac cards may be declined online.</p>
             <p class="form-error" role="alert" data-form-error hidden></p>
             <button type="submit" class="btn btn-primary btn-block" data-place-order>Continue to payment</button>
           </form>
@@ -279,6 +279,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .checkout .back, .linklike { background: none; border: none; padding: 0; color: var(--jade-800); font-weight: 700; cursor: pointer; justify-self: start; text-decoration: underline; }
   .signin-nudge { font-size: 14px; color: var(--muted); }
   .pay-note { font-size: 13px; color: var(--muted); }
+  .pay-note strong { color: var(--ink, inherit); }
   .tips { border: none; margin: 0; padding: 0; min-width: 0; }
   .tips legend { display: block; width: 100%; float: left; padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 15px; }
   .tips legend + * { clear: both; }
