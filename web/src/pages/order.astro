@@ -178,7 +178,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .order-head h1 { font-size: clamp(34px, 5vw, 48px); }
   .search input { width: min(420px, 100%); min-height: 46px; padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); }
   .search { flex: 1 1 280px; display: flex; justify-content: flex-end; }
-  .cat-bar { position: sticky; top: 68px; z-index: 30; background: var(--cream); border-bottom: 1px solid var(--line); }
+  .cat-bar { position: sticky; top: var(--header-h); z-index: 30; background: var(--cream); border-bottom: 1px solid var(--line); }
   .cat-scroll { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
   .cat-scroll a { flex: none; padding: 6px 14px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
   .cat-scroll a:hover { border-color: var(--jade-600); }
@@ -220,7 +220,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .street-list .st-addr { display: block; font-size: 12px; color: var(--muted); }
   .street-list .st-tag { flex: none; font-size: 12px; color: var(--muted); align-self: center; }
 
-  .cart { position: sticky; top: 132px; }
+  .cart { position: sticky; top: calc(var(--header-h) + 64px); }
   .cart-inner { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow); max-height: calc(100vh - 150px); overflow-y: auto; display: grid; gap: 14px; }
   .cart-header { display: flex; justify-content: space-between; align-items: center; }
   .cart-header h2 { font-size: 24px; }

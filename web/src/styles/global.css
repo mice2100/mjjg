@@ -29,7 +29,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* The hidden attribute must win over component display rules (e.g. .menu-item is a grid). */
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 88px; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; --header-h: 84px; scroll-padding-top: calc(var(--header-h) + 20px); }
 body {
   margin: 0;
   font-family: var(--font-body);
@@ -90,11 +90,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
   position: sticky; top: 0; z-index: 40; background: rgb(250 246 238 / 0.92);
   backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line);
 }
-.site-header .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; }
+.site-header .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--header-h); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--jade-900); }
-.brand-mark { width: 36px; height: 36px; flex: none; }
-.brand-name { font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1; }
-.brand-sub { display: block; font-family: var(--font-body); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+.brand-logo { display: block; height: 66px; width: auto; flex: none; }
+.brand-sub { border-left: 1px solid var(--line); padding-left: 12px; font-size: 11px; line-height: 1.6; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 22px; }
 .nav a.link { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; }
 .nav a.link:hover { color: var(--jade-600); }
@@ -103,6 +102,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .account-chip button { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
 @media (max-width: 860px) {
   .nav .link { display: none; }
+}
+@media (max-width: 520px) {
+  html { --header-h: 72px; }
+  .brand-logo { height: 56px; }
+  .brand-sub { display: none; }
 }
 
 /* Promotions (shared look for every placement) */

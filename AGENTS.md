@@ -7,7 +7,7 @@
 
 ## 1. What this project is
 
-**Client:** Jade Garden Restaurant, 471 Main St N, Moose Jaw, SK S6H 0W5 · (306) 694-5566 · family-owned since 2012.
+**Client:** Jade Garden Restaurant, 471 Main St N, Moose Jaw, SK S6H 0W5 · (306) 694-5566 · family-owned since 2019.
 **Goal:** replace the slow WordPress/WooCommerce site with one fast Cloudflare stack that serves:
 
 | Area | URL | Users | Status |
@@ -129,6 +129,7 @@ assets/old-site-webp/     ← git-ignored local archive of ALL old-site images a
 
 - **Dish photo:** put `web/public/images/menu/<id>.webp` and `<id>-sm.webp` in place, then set `"image": "/images/menu/<id>.webp"` on the item in `data/menu.json`. The home page and `/order/` use the `-sm` file automatically. Dishes without a photo show a neutral brand tile.
 - **Site photos** (hero, Our story, gallery) are listed in `web/src/data/gallery.json` (`group`: `food` | `room` | `buffet`). Pages pick them by `slug` through `PHOTO[slug]` in `site.js`.
+- **Logo:** `web/public/images/site/logo.webp` (the owner's printed-menu logo, English and Chinese, transparent background; the one place Chinese appears on purpose). `favicon.svg` is its first character on the brand green. The header height is `--header-h` in `global.css`.
 - **Converting:** `magick in.jpg -auto-orient -strip -resize 1800x1800\> -quality 80 out.webp` (ImageMagick 7, also reads HEIC from iPhones).
 - **Old-site import:** `python3 -I tools/import_old_site_images.py` downloads the WordPress media library and archives every real image to `assets/old-site-webp/`. It republishes only the curated `SITE_PHOTOS` list and product photos matched to `menu.json` by name. Of 327 old-site images, about 120 were blank theme placeholders, and many others were stock or copied from other restaurants and recipe blogs. Those are deliberately not published.
 
