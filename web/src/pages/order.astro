@@ -29,10 +29,19 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
     </div>
 
     <nav class="cat-bar" aria-label="Menu categories">
-      <div class="container cat-scroll">
+      <div class="container cat-list">
         {categories.map((c) => <a href={`#${c.slug}`} data-cat-link={c.slug}>{c.name}</a>)}
       </div>
     </nav>
+    <!-- Phones: the full list above scrolls away, then this menu takes its place. -->
+    <div class="cat-jump" data-cat-jump>
+      <div class="container">
+        <select aria-label="Jump to a menu category">
+          <option value="">All categories ({categories.length})</option>
+          {categories.map((c) => <option value={c.slug}>{c.name}</option>)}
+        </select>
+      </div>
+    </div>
 
     <div class="container order-grid">
       <div class="menu-col">
@@ -179,9 +188,19 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .search input { width: min(420px, 100%); min-height: 46px; padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); }
   .search { flex: 1 1 280px; display: flex; justify-content: flex-end; }
   .cat-bar { position: sticky; top: var(--header-h); z-index: 30; background: var(--cream); border-bottom: 1px solid var(--line); }
-  .cat-scroll { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
-  .cat-scroll a { flex: none; padding: 6px 14px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .cat-scroll a:hover { border-color: var(--jade-600); }
+  /* Every category is always visible: the buttons wrap. --cat-h (the bar's height) is measured in order.js. */
+  .cat-list { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+  .cat-list a { flex: none; padding: 6px 14px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .cat-list a:hover { border-color: var(--jade-600); }
+  .menu-cat { scroll-margin-top: var(--cat-h, 100px); }
+  .cat-jump { display: none; position: sticky; top: var(--header-h); z-index: 30; height: 0; }
+  .cat-jump > div { background: var(--cream); border-bottom: 1px solid var(--line); padding-block: 8px; visibility: hidden; }
+  .cat-jump.show > div { visibility: visible; }
+  .cat-jump select { width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; }
+  @media (max-width: 760px) {
+    .cat-bar { position: static; }
+    .cat-jump { display: block; }
+  }
 
   .order-grid { display: grid; grid-template-columns: 1fr 380px; gap: 32px; align-items: start; padding-top: 24px; }
   .menu-col { display: grid; gap: 28px; min-width: 0; }
@@ -220,8 +239,8 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .street-list .st-addr { display: block; font-size: 12px; color: var(--muted); }
   .street-list .st-tag { flex: none; font-size: 12px; color: var(--muted); align-self: center; }
 
-  .cart { position: sticky; top: calc(var(--header-h) + 64px); }
-  .cart-inner { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow); max-height: calc(100vh - 150px); overflow-y: auto; display: grid; gap: 14px; }
+  .cart { position: sticky; top: calc(var(--header-h) + var(--cat-h, 100px) + 8px); }
+  .cart-inner { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow); max-height: calc(100vh - var(--header-h) - var(--cat-h, 100px) - 20px); overflow-y: auto; display: grid; gap: 14px; }
   .cart-header { display: flex; justify-content: space-between; align-items: center; }
   .cart-header h2 { font-size: 24px; }
   .cart-close { display: none; width: 40px; height: 40px; border: none; background: none; font-size: 26px; cursor: pointer; }

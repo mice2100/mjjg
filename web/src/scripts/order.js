@@ -629,9 +629,32 @@ function setUpSearch() {
       cat.style.order = q && !cat.hidden ? String(best) : '';
       const link = $(`[data-cat-link="${cat.id}"]`);
       if (link) link.hidden = cat.hidden;
+      const option = $(`[data-cat-jump] option[value="${cat.id}"]`);
+      if (option) option.hidden = option.disabled = cat.hidden;
     }
     $('[data-no-results]').hidden = results.length > 0;
   });
+}
+
+// Category bar: its height keeps headings and the cart clear of it. On phones the list is not sticky;
+// a small menu with every category appears once the list has scrolled away.
+function setUpCategories() {
+  const bar = $('.cat-bar');
+  const jump = $('[data-cat-jump]');
+  const select = $('select', jump);
+  const header = $('.site-header');
+  const measure = () => {
+    const phone = getComputedStyle(jump).display !== 'none';
+    document.documentElement.style.setProperty('--cat-h', `${(phone ? jump.firstElementChild : bar).offsetHeight}px`);
+    jump.classList.toggle('show', phone && bar.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom);
+  };
+  new ResizeObserver(measure).observe(bar);
+  addEventListener('resize', measure);
+  addEventListener('scroll', measure, { passive: true });
+  select.onchange = () => {
+    document.getElementById(select.value)?.scrollIntoView();
+    select.value = '';
+  };
 }
 
 // Moose Jaw street autocomplete, same matching as the staff POS. Hotels and apartment
@@ -853,6 +876,7 @@ export function initOrderPage() {
     resumePayment();
   });
 
+  setUpCategories();
   setUpSearch();
   setUpAddress();
   render();
