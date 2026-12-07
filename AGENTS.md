@@ -127,7 +127,7 @@ assets/old-site-webp/     ← git-ignored local archive of ALL old-site images a
 
 ### 4a. Images
 
-- **Dish photo:** put `web/public/images/menu/<id>.webp` and `<id>-sm.webp` in place, then set `"image": "/images/menu/<id>.webp"` on the item in `data/menu.json`. The home page and `/order/` use the `-sm` file automatically. Dishes without a photo show a neutral brand tile.
+- **Dish photo:** put `web/public/images/menu/<id>.webp` and `<id>-sm.webp` in place, then set `"image": "/images/menu/<id>.webp"` on the item in `data/menu.json`. The home page and `/order/` use the `-sm` file automatically. Dishes without a photo show a blank space on `/order/`.
 - **Site photos** (hero, Our story, gallery) are listed in `web/src/data/gallery.json` (`group`: `food` | `room` | `buffet`). Pages pick them by `slug` through `PHOTO[slug]` in `site.js`.
 - **Logo:** `web/public/images/site/logo.webp` (the owner's printed-menu lettering in the brand green and gold, English and Chinese, transparent background, chosen 2026-12; the one place Chinese appears on purpose). `favicon.svg` is its first character on the brand green. The header height is `--header-h` in `global.css`.
 - **Converting:** `magick in.jpg -auto-orient -strip -resize 1800x1800\> -quality 80 out.webp` (ImageMagick 7, also reads HEIC from iPhones).

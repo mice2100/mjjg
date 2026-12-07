@@ -208,8 +208,8 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .menu-list { list-style: none; margin: 0; padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
   .menu-item { display: grid; grid-template-columns: 72px 1fr auto auto; gap: 14px; align-items: center; padding: 12px 18px 12px 12px; border-top: 1px solid var(--line); }
   .mi-img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; background: var(--jade-50); }
-  /* No photo yet: quiet brand ring instead of an empty box. */
-  .mi-img--none { background: radial-gradient(circle, var(--jade-100) 0 6px, transparent 7px), radial-gradient(circle, transparent 0 13px, var(--jade-100) 14px 17px, transparent 18px), var(--jade-50); }
+  /* No photo: blank, but the space stays so dish names line up. */
+  .mi-img--none { background: none; }
   .menu-item:first-child { border-top: none; }
   .mi-text { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
   .mi-code { flex: none; font-size: 12px; font-weight: 800; color: var(--jade-800); background: var(--jade-50); padding: 1px 7px; border-radius: 5px; }
