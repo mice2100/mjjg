@@ -91,6 +91,12 @@ function pinCard() {
       <button class="btn sm primary" data-act="pinEdit">${st?.set ? 'Change PIN' : 'Set PIN'}</button></div></div>`;
 }
 
+// Who can open which site. People with email access are managed in Cloudflare (AGENTS.md §10), not here.
+const accessNote = () => `<div class="mcard" style="max-width:760px"><h3>User access</h3>
+    <div class="mrow hrow"><span>POS and kitchen tablets</span><b>Store PIN, asked once a week</b></div>
+    <div class="mrow hrow"><span>This admin page</span><b>Manager email sign-in</b></div>
+    <p class="muted">Manager emails are added or removed in Cloudflare Zero Trust, under Access groups.</p></div>`;
+
 function pinModal() {
   const E = U.pinEdit;
   const body = `${E.err ? `<div class="callout">${esc(E.err)}</div>` : ''}

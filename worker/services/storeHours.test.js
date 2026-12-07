@@ -53,11 +53,26 @@ test('a website order is refused when its half hour is full, and told the next o
   await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', regina('2026-12-08T20:00')), /closed for today/);
 });
 
+test('a time slot number works without a usual limit', async () => {
+  const db = fakeDb(), now = regina('2026-12-08T18:10');
+  await saveStoreHours(db, { ...DEFAULT_HOURS, slot_limits: { 2: { 1080: 1 } } });
+  assert.equal(await reserveOrderTime(db, 'asap', 'pickup', now), '');
+  db.add('Pick Up', regina('2026-12-08T18:05'));
+  await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', now), /next open time is 6:30/);
+});
+
 test('settings are checked before they are saved', () => {
   const ok = cleanStoreHours({ ...DEFAULT_HOURS, limit: '5', closures: [{ from: '2026-12-25', note: ' Christmas ' }, { from: '2026-01-01' }] }, '2026-12-07');
   assert.equal(ok.limit, 5);
   assert.deepEqual(ok.closures, [{ from: '2026-12-25', to: '2026-12-25', note: 'Christmas' }]); // the past one is dropped
   const bad = (x) => assert.throws(() => cleanStoreHours({ ...DEFAULT_HOURS, ...x }, '2026-12-07'), (e) => e.status === 400);
+  assert.deepEqual(ok.slot_limits, {});
+  const own = cleanStoreHours({ ...DEFAULT_HOURS, slot_limits: { all: { 1080: 0 }, 5: {}, '2026-12-06': { 1080: 2 }, '2026-12-07': { 1080: 2 } } }, '2026-12-07');
+  assert.deepEqual(own.slot_limits, { all: { 1080: 0 }, '2026-12-07': { 1080: 2 } }); // empty and past ones are dropped
+  bad({ slot_limits: { all: { 1085: 2 } } });
+  bad({ slot_limits: { all: { 1080: -1 } } });
+  bad({ slot_limits: { all: { 1080: '2' } } });
+  bad({ slot_limits: { 7: { 1080: 2 } } });
   bad({ limit: 0 });
   bad({ limit: 'many' });
   bad({ closures: [{ from: '2026-02-30' }] });

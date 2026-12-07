@@ -1,7 +1,7 @@
 // Opening hours, closed dates and orders per half hour (services/storeHours.js).
 //   GET /api/order-times           public: is the website taking orders, and which times are left today
 //   GET /api/admin/store-hours     admin: settings + today's orders per half hour
-//   PUT /api/admin/store-hours     admin: {weekly, closures, limit}
+//   PUT /api/admin/store-hours     admin: {weekly, closures, limit, slot_limits}
 
 import { json, readJson } from '../lib/http.js';
 import { currentOrderTimes, saveStoreHours, storeHoursStatus } from '../services/storeHours.js';

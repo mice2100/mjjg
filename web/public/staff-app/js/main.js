@@ -19,7 +19,7 @@ function render() {
   const open = S.orders.filter((o) => o.status === 'pending').length;
   const kds = S.loaded ? openTicketCount() : 0;
   const TAB = { register: ['register', 'Order'], tables: ['tables', 'Register', open], kds: ['kds', 'Kitchen', kds], menu: ['menu', 'Menu'] };
-  $('tabs').innerHTML = ROLE_VIEWS[ROLE].map((v) => TAB[v]) // each site's own tabs, in its own order
+  $('tabs').innerHTML = ROLE === 'admin' ? '' : ROLE_VIEWS[ROLE].map((v) => TAB[v]) // each site's own tabs, in its own order
     .map(([v, n, b]) => `<button class="tab ${U.view === v ? 'on' : ''}" data-act="view" data-v="${v}" aria-current="${U.view === v}">${n}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
   // New online orders waiting to be acknowledged (the ringtone plays until "Received").
   const waiting = unreceived();
@@ -30,7 +30,7 @@ function render() {
   const keep = {};
   document.querySelectorAll('[data-keep]').forEach((e) => (keep[e.dataset.keep] = e.scrollTop));
   $('main').innerHTML = !S.loaded ? `<div class="empty">${esc(S.loadError || 'Loading the menu…')}</div>`
-    : U.view === 'register' ? viewRegister() : U.view === 'tables' ? viewTables() : U.view === 'kds' ? viewKds() : viewMenu();
+    : U.view === 'register' ? viewRegister() : U.view === 'tables' ? viewTables() : U.view === 'kds' ? viewKds() : ROLE === 'admin' ? viewAdmin() : viewMenu();
   document.querySelectorAll('[data-keep]').forEach((e) => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep]; });
   restoreFocus(focus);
 }
@@ -275,6 +275,11 @@ const A = {
   hoursAddDate: () => { readHours(); if (takeClosure() && !U.he.closures.length) U.he.err = 'Choose the first day you are closed.'; renderModal(); },
   hoursDropDate: ({ i }) => { readHours(); U.he.closures.splice(Number(i), 1); renderModal(); },
   hoursSave: saveHours,
+  limScope: ({ k }) => { limits().scope = U.limScope = k; U.lim.err = ''; render(); },
+  limClear: () => { delete U.lim.slots[U.lim.scope]; U.lim.dirty = true; render(); },
+  limUndo: () => { U.lim = null; render(); },
+  limSave: saveLimits,
+  section: ({ k }) => { U.section = k; history.replaceState(null, '', '#' + k); render(); $('main').scrollTop = 0; },
   hoursCloseToday: () => changeToday(true),
   hoursOpenToday: () => changeToday(false),
   pinSignout: signoutTablets,
@@ -322,6 +327,8 @@ const INPUT = {
   geP: (v, el) => { U.ge.opts[Number(el.dataset.i)].p = v; },
   ceQ: (v) => { U.ce.q = v; renderModal(); },
   ceText: (v) => { U.ce.text = v; },
+  limUsual: (v) => { limits().limit = v.trim(); limTyped(); },
+  limSlot: (v, el) => { const L = limits(); (L.slots[L.scope] ||= {})[el.dataset.m] = v.trim(); limTyped(); },
 };
 document.addEventListener('input', (e) => {
   const fn = INPUT[e.target.dataset.input];
@@ -348,7 +355,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('beforeunload', (e) => {
-  if (U.draft && (U.draft.dirty || (!U.draft.id && U.draft.lines.length))) { e.preventDefault(); e.returnValue = ''; }
+  if (U.lim?.dirty || (U.draft && (U.draft.dirty || (!U.draft.id && U.draft.lines.length)))) { e.preventDefault(); e.returnValue = ''; }
 });
 
 // ---------- start-up ----------

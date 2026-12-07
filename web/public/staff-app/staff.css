@@ -644,3 +644,23 @@ label.btn{cursor:pointer}
 .hadd{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:10px}
 @media (max-width:520px){.hday{grid-template-columns:1fr 96px}.hspan{grid-column:1/-1}.hday>span:empty{display:none}.hadd{grid-template-columns:1fr}}
 @media (max-width:520px){.topright{flex-wrap:wrap;min-width:0}}
+
+/* admin site: one settings section at a time */
+.admin{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+.anav{display:flex;flex-direction:column;gap:2px;position:sticky;top:0}
+.anav .cat{align-items:center;gap:8px;min-height:44px}
+.anav .cat span{color:var(--hot)}
+.lcard{max-width:860px;margin-bottom:12px;padding-bottom:14px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:400px}
+.lrow small{display:block}
+.lrow .input{width:96px;flex:none;text-align:center}
+.lrow.own{font-weight:600}
+.lrow.own .input{border-color:var(--navy);background:var(--accent-soft)}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 28px;margin-bottom:12px}
+.lsave{display:flex;align-items:center;gap:10px;margin-bottom:12px;position:sticky;bottom:-14px;background:var(--bg);padding:10px 0;z-index:1}
+@media (max-width:860px){
+  .admin{grid-template-columns:minmax(0,1fr);gap:14px}
+  .anav{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}
+  .anav .cat{background:var(--surface);border:1px solid var(--line);padding:8px 12px}
+  .anav .cat.on{background:var(--navy);border-color:var(--navy);color:var(--navy-ink);box-shadow:none}
+}

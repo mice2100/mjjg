@@ -20,6 +20,26 @@ export async function getStoreHours(db) {
 
 const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toString() !== 'Invalid Date' && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
 
+// Half hours with their own number (see slots.js limitAt). Empty scopes and past dates are dropped.
+function cleanSlotLimits(input, today) {
+  const bad = () => new HttpError(400, 'Orders for a time slot must be a number from 0 to 200, or empty for the usual number.');
+  if (input == null) return {};
+  if (typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length > 40) throw bad();
+  const out = {};
+  for (const [scope, slots] of Object.entries(input)) {
+    if (!(scope === 'all' || /^[0-6]$/.test(scope) || isYmd(scope)) || !slots || typeof slots !== 'object') throw bad();
+    if (isYmd(scope) && scope < today) continue;
+    const clean = {};
+    for (const [key, n] of Object.entries(slots)) {
+      const start = Number(key);
+      if (!Number.isInteger(start) || start < 0 || start >= 24 * 60 || start % SLOT_MINUTES || !Number.isInteger(n) || n < 0 || n > 200) throw bad();
+      clean[start] = n;
+    }
+    if (Object.keys(clean).length) out[scope] = clean;
+  }
+  return out;
+}
+
 export function cleanStoreHours(body, today = localClock(new Date()).ymd) {
   if (!Array.isArray(body?.weekly) || body.weekly.length !== 7) throw new HttpError(400, 'Opening hours need all seven days.');
   const weekly = body.weekly.map((d) => {
@@ -40,7 +60,7 @@ export function cleanStoreHours(body, today = localClock(new Date()).ymd) {
     .sort((a, b) => a.from.localeCompare(b.from));
   const limit = body.limit == null || body.limit === '' ? null : Number(body.limit);
   if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 200)) throw new HttpError(400, 'Orders per half hour must be a number from 1 to 200, or empty for no limit.');
-  return { weekly, closures, limit };
+  return { weekly, closures, limit, slot_limits: cleanSlotLimits(body.slot_limits, today) };
 }
 
 export async function saveStoreHours(db, body) {
@@ -80,7 +100,7 @@ export async function countTodaySlots(db, now = new Date(), mine = {}) {
 
 export async function currentOrderTimes(db, { now = new Date(), mine } = {}) {
   const settings = await getStoreHours(db);
-  const counts = settings.limit == null ? new Map() : await countTodaySlots(db, now, mine);
+  const counts = settings.limit == null && !Object.keys(settings.slot_limits).length ? new Map() : await countTodaySlots(db, now, mine);
   return { settings, times: orderTimes(settings, counts, now) };
 }
 

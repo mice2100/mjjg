@@ -1,4 +1,4 @@
-// Menu tab: item options (spice level, requests ...), sold-out switches and combo contents.
+// Menu tab (POS, kitchen) and the admin site's sections: item options (spice level, requests ...), sold-out switches and combo contents.
 // Dishes and prices stay in data/menu.json (deployed); these settings live in D1.
 // Editing options and combos only works on the admin site (/jadmin/); every site can mark dishes sold out.
 'use strict';
@@ -6,20 +6,31 @@
 const ruleText = (g) => (g.min ? 'Required · choose one' : g.max === 1 ? 'Optional · choose one' : 'Optional · choose any');
 const looksLikeCombo = (item) => /combo|dinner for|platter/i.test(item.name) || /dinner (special|for one)|family dinner/i.test(item.category);
 
-function viewMenu() {
-  const out = S.menu.filter((i) => S.sold.has(i.id)).length;
+function optionsSection() {
   const gcards = S.groups.map((g) => {
     const used = g.item_ids.length;
     return `<button class="gcard" data-act="editGroup" data-g="${esc(g.id)}"><span class="gc-top"><b>${esc(g.name)}</b><span class="muted" style="font-size:12px">${ruleText(g)}</span></span>
       <span class="gc-opts">${g.options.map((o) => esc(o.name) + (o.price_cents ? ` <span class="muted">+${$c(o.price_cents)}</span>` : '')).join(' · ')}</span>
       <span class="muted" style="font-size:12px">Used by ${used} dish${used === 1 ? '' : 'es'}</span></button>`;
   }).join('');
+  return `<div class="sechead"><div><h2>Item options</h2><div class="muted">Choices staff see when they add a dish, like spice level or requests. ${S.canEditOptions ? 'Tap a group to edit it or choose which dishes use it.' : 'Only a manager can change them.'}</div></div>
+      ${S.canEditOptions ? '<button class="btn sm primary" data-act="newGroup">New option group</button>' : ''}</div>
+    <div class="gcards">${gcards || '<div class="empty">No option groups yet.</div>'}</div>`;
+}
+
+function combosSection() {
   const combos = S.menu.filter((m) => S.combos.has(m.id) || looksLikeCombo(m)).map((m) => {
     const c = S.combos.get(m.id) || [];
     return `<div class="mrow"><button class="mname" data-act="editCombo" data-id="${m.id}">${m.code ? `<b class="tcode">${esc(m.code)}</b> ` : ''}<span class="nm">${esc(shortName(m.name))}</span>
       <small>${c.length ? c.map((x) => `${x.qty}× ${esc(shortName(x.name))}`).join(' · ') : '<span style="color:var(--warn)">Contents not set</span>'}</small></button>
       <span class="num">${$m(m.price)}</span><span></span></div>`;
   }).join('');
+  return `<div class="sechead"><div><h2>Combo contents</h2><div class="muted">What each combo and set dinner contains (shown on the dish and on kitchen tickets). The price stays the menu price.</div></div></div>
+    <div class="mcard" style="max-width:760px">${combos}</div>`;
+}
+
+function dishesSection() {
+  const out = S.menu.filter((i) => S.sold.has(i.id)).length;
   const cards = S.cats.map((c) => `<div class="mcard"><h3>${esc(c)}</h3>${S.menu.filter((i) => i.category === c).map((i) => {
     const so = S.sold.has(i.id), gs = groupsFor(i.id);
     return `<div class="mrow"><span class="mname">${i.code ? `<b class="tcode">${esc(i.code)}</b> ` : ''}<span class="nm">${esc(shortName(i.name))}</span>
@@ -27,14 +38,30 @@ function viewMenu() {
       <span class="num">${$m(i.price)}</span>
       <button class="toggle ${so ? 'off' : ''}" data-act="sold" data-id="${i.id}" aria-pressed="${so}">${so ? 'Sold out' : 'Available'}</button></div>`;
   }).join('')}</div>`).join('');
-  return `${ROLE === 'admin' ? hoursCard() + '<div style="height:20px"></div>' : ''}${pinCard()}${ROLE === 'admin' ? '<div style="height:20px"></div>' + paperMenuCard() + '<div style="height:20px"></div>' : ''}<div class="sechead"><div><h2>Item options</h2><div class="muted">Choices staff see when they add a dish, like spice level or requests. ${S.canEditOptions ? 'Tap a group to edit it or choose which dishes use it.' : 'Only a manager can change them.'}</div></div>
-      ${S.canEditOptions ? '<button class="btn sm primary" data-act="newGroup">New option group</button>' : ''}</div>
-    <div class="gcards">${gcards || '<div class="empty">No option groups yet.</div>'}</div>
-    <div class="sechead" style="margin-top:28px"><div><h2>Combo contents</h2><div class="muted">What each combo and set dinner contains (shown on the dish and on kitchen tickets). The price stays the menu price.</div></div></div>
-    <div class="mcard" style="max-width:760px">${combos}</div>
-    <div class="sechead" style="margin-top:28px"><div><h2>Menu & availability</h2><div class="muted">${out ? `${out} dish${out > 1 ? 'es' : ''} sold out: hidden from online ordering and greyed out here. Tap to restock.` : 'Everything is available. Tap a dish to mark it sold out (the website stops selling it too).'}</div></div>
+  return `<div class="sechead"><div><h2>Menu & availability</h2><div class="muted">${out ? `${out} dish${out > 1 ? 'es' : ''} sold out: hidden from online ordering and greyed out here. Tap to restock.` : 'Everything is available. Tap a dish to mark it sold out (the website stops selling it too).'}</div></div>
       <a class="classic muted" href="/staff/classic/">Old screen</a></div>
     <div class="mgrid">${cards}</div>`;
+}
+
+// POS and kitchen: one page. The admin site shows one section at a time (viewAdmin).
+const viewMenu = () => [optionsSection(), combosSection(), dishesSection()].join('<div style="height:28px"></div>');
+
+// ---------- admin site ----------
+const SECTIONS = [
+  ['hours', 'Online Ordering Hours', () => hoursCard()],
+  ['limits', 'Orders per Time Slot', () => limitsCard()],
+  ['access', 'Store PIN & User Access', () => pinCard() + accessNote()],
+  ['options', 'Item Options', optionsSection],
+  ['menu', 'Menu', dishesSection],
+  ['combos', 'Combo Contents', combosSection],
+  ['paper', 'Paper Menu', () => paperMenuCard()],
+];
+
+function viewAdmin() {
+  U.section ||= location.hash.slice(1); // a reload stays in the same section
+  const cur = SECTIONS.find(([k]) => k === U.section) || SECTIONS[0];
+  return `<div class="admin"><nav class="anav" aria-label="Settings">${SECTIONS.map(([k, name]) => `<button class="cat ${k === cur[0] ? 'on' : ''}" data-act="section" data-k="${k}" ${k === cur[0] ? 'aria-current="page"' : ''}>${esc(name)}${k === 'limits' && U.lim?.dirty ? '<span>Not saved</span>' : ''}</button>`).join('')}</nav>
+    <section class="abody">${cur[2]()}</section></div>`;
 }
 
 async function toggleSold(id) {

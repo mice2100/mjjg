@@ -54,7 +54,9 @@ export function getSlotDays(now = new Date(), { days = 5 } = {}) {
 
 // ---------- store hours set on /jadmin/ ----------
 // settings = { weekly: 7 × { open, from, to } (index 0 = Sunday, minutes), closures: [{ from, to, note }] (YYYY-MM-DD, both included),
-//              limit: orders per half hour, or null for no limit }
+//              limit: orders per half hour, or null for no limit,
+//              slot_limits: { <scope>: { <slot start minute>: orders } } for half hours with their own number;
+//              scope = a date (YYYY-MM-DD), a weekday ('0'–'6') or 'all'. 0 = no website orders in that half hour }
 
 export const DELIVERY_LEAD_MIN = 45; // a chosen delivery time is never sooner than this (same as the POS)
 
@@ -62,6 +64,7 @@ export const DEFAULT_HOURS = {
   weekly: DOW.map((_, d) => ({ open: !CLOSED_WEEKDAYS.includes(d), from: OPEN_FROM_MIN, to: OPEN_TO_MIN })),
   closures: [],
   limit: null,
+  slot_limits: {},
 };
 
 /** Restaurant date and minute of the day: { ymd, min }. */
@@ -82,6 +85,16 @@ export const closureOn = (settings, ymd) => settings.closures.find((c) => c.from
 export function hoursOn(settings, ymd) {
   const day = settings.weekly[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
   return day.open && !closureOn(settings, ymd) ? { from: day.from, to: day.to } : null;
+}
+
+/** Orders one half hour may take (null = no limit). The most specific number wins: date, weekday, every day, usual limit. */
+export function limitAt(settings, ymd, startMin) {
+  const own = settings.slot_limits || {};
+  for (const scope of [ymd, String(new Date(`${ymd}T00:00:00Z`).getUTCDay()), 'all']) {
+    const n = own[scope]?.[startMin];
+    if (n != null) return n;
+  }
+  return settings.limit;
 }
 
 const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
@@ -125,7 +138,10 @@ export function orderSlot(text, createdAt) {
 export function orderTimes(settings, counts, now = new Date()) {
   const { ymd, min } = localClock(now);
   const hours = hoursOn(settings, ymd);
-  const isFull = (start) => settings.limit != null && (counts.get(start) || 0) >= settings.limit;
+  const isFull = (start) => {
+    const limit = limitAt(settings, ymd, start);
+    return limit != null && (counts.get(start) || 0) >= limit;
+  };
   if (hours && min >= hours.from && min < hours.to) {
     const current = Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES;
     const slots = [];

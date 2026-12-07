@@ -1,4 +1,5 @@
-// Online ordering hours (admin site only): weekly hours, closed dates and orders per half hour.
+// Online ordering hours and order limits (admin site only): weekly hours and closed dates are one
+// section, orders per half hour (the usual number, and time slots with their own) another.
 // The server applies them to website orders (worker/services/storeHours.js). The POS time picker
 // follows the same hours and closed dates (S.hours), but staff can always take an order.
 'use strict';
@@ -27,19 +28,15 @@ function hoursCard() {
   if (ROLE !== 'admin') return '';
   const sh = S.sh;
   if (!sh) return '<div class="sechead"><div><h2>Online ordering hours</h2><div class="muted">Could not load the hours. Reload the page to try again.</div></div></div>';
-  const { weekly, closures, limit } = sh.settings, today = ymdNow();
+  const { weekly, closures } = sh.settings, today = ymdNow();
   const closedToday = closures.find((c) => c.from <= today && today <= c.to);
   const week = WEEK_ORDER.map((d) => `<div class="mrow hrow"><span>${WEEKDAYS[d]}</span><b class="${weekly[d].open ? '' : 'h-closed'}">${weekly[d].open ? `${clockLabel(weekly[d].from)} – ${clockLabel(weekly[d].to)}` : 'Closed'}</b></div>`).join('');
-  const busy = sh.today.map((t) => `<span class="hslot ${limit != null && t.orders >= limit ? 'full' : ''}">${esc(t.label)} <b>${t.orders}${limit != null ? ` / ${limit}` : ''}</b></span>`).join('');
   const day = !weekly[reginaNow().getUTCDay()].open ? '' : !closedToday ? '<button class="btn danger sm" data-act="hoursCloseToday">Close today</button>'
     : closedToday.from === closedToday.to ? '<button class="btn sm" data-act="hoursOpenToday">Reopen today</button>' : '';
   return `<div class="sechead"><div><h2>Online ordering hours</h2><div class="muted"><b class="${sh.open ? 'h-open' : 'h-closed'}">${sh.open ? 'The website is taking orders now.' : 'The website is not taking orders now.'}</b> ${esc(sh.message)}</div></div>
-      <div class="row">${day}<button class="btn sm primary" data-act="hoursEdit">Edit hours and limit</button></div></div>
+      <div class="row">${day}<button class="btn sm primary" data-act="hoursEdit">Edit hours</button></div></div>
     <div class="hgrid"><div class="mcard"><h3>Weekly hours</h3>${week}</div>
-      <div class="mcard"><h3>Closed dates</h3>${closures.map((c) => `<div class="mrow hrow"><span>${esc(closureLabel(c))}</span></div>`).join('') || '<p class="muted">None. Add holidays and other days off here.</p>'}</div>
-      <div class="mcard"><h3>Orders per half hour: ${limit == null ? 'no limit' : limit}</h3>
-        <p class="muted">When a half hour is full, website customers must choose a later time. Phone, counter and WordPress pickups and deliveries count too, but are never refused.</p>
-        <div class="hslots">${busy || '<span class="muted">No pickup or delivery orders today yet.</span>'}</div></div></div>`;
+      <div class="mcard"><h3>Closed dates</h3>${closures.map((c) => `<div class="mrow hrow"><span>${esc(closureLabel(c))}</span></div>`).join('') || '<p class="muted">None. Add holidays and other days off here.</p>'}</div></div>`;
 }
 
 function openHours() {
@@ -51,7 +48,6 @@ function openHours() {
 // Typed values live in the page until something redraws the sheet; copy them into U.he first.
 function readHours() {
   const H = U.he;
-  H.limit = $('h-limit').value.trim();
   H.weekly.forEach((d, i) => { if (d.open) { d.from = Number($(`h-from-${i}`).value); d.to = Number($(`h-to-${i}`).value); } });
   H.add = { from: $('h-add-from').value, to: $('h-add-to').value, note: $('h-add-note').value.trim() };
 }
@@ -67,7 +63,6 @@ function hoursModal() {
   const closures = H.closures.map((c, i) => `<div class="mrow hrow"><span>${esc(closureLabel(c))}</span><button type="button" class="btn sm" data-act="hoursDropDate" data-i="${i}">Remove</button></div>`).join('');
   const min = ymdNow();
   const body = `${H.err ? `<div class="callout" role="alert">${esc(H.err)}</div>` : ''}
-    <div class="field"><label for="h-limit">Orders per half hour (leave empty for no limit)</label><input id="h-limit" class="input" inputmode="numeric" maxlength="3" style="max-width:140px" value="${esc(H.limit ?? '')}"></div>
     <h3>Weekly hours</h3><div class="hweek">${week}</div>
     <h3>Closed dates</h3>${closures || '<p class="muted">No closed dates.</p>'}
     <div class="hadd"><div class="field"><label for="h-add-from">First day closed</label><input id="h-add-from" class="input" type="date" min="${min}" value="${esc(H.add.from)}"></div>
@@ -100,13 +95,13 @@ async function saveHours() {
   const H = U.he;
   readHours();
   if (H.busy || !takeClosure()) { renderModal(); return; } // a date typed but not added is saved too
-  if (H.limit !== '' && !/^[1-9]\d{0,2}$/.test(H.limit)) H.err = 'Orders per half hour must be a number from 1 to 200, or empty for no limit.';
-  else if (H.weekly.some((d) => d.open && d.from >= d.to)) H.err = 'Each day must open before it closes.';
+  if (H.weekly.some((d) => d.open && d.from >= d.to)) H.err = 'Each day must open before it closes.';
   if (H.err) { renderModal(); return; }
   H.busy = true;
   renderModal();
   try {
-    await putHours({ weekly: H.weekly, closures: H.closures, limit: H.limit === '' ? null : Number(H.limit) });
+    const { settings } = await api('GET', '/api/admin/store-hours'); // keep the order limits as they are now
+    await putHours({ ...settings, weekly: H.weekly, closures: H.closures });
     closeModal();
     toast('Saved. The website follows it now.');
     render();
@@ -127,6 +122,96 @@ async function changeToday(close) {
     await putHours({ ...settings, closures });
     toast(close ? 'Closed for today' : 'Open again today');
   } catch (e) { toast(e.message); }
+  render();
+}
+
+// ---------- orders per half hour ----------
+// U.lim holds what is typed until it is saved: { scope, limit: text, slots: { <scope>: { <minute>: text } } }.
+// Scopes: 'all' (every day), '0'–'6' (a weekday) or a date (today only). See limitAt in slots.js.
+function limits() {
+  if (!U.lim) {
+    const { limit, slot_limits: own } = S.sh.settings;
+    U.lim = { scope: U.limScope || 'all', limit: limit == null ? '' : String(limit), slots: {}, dirty: false, err: '', busy: false };
+    for (const [k, slots] of Object.entries(own)) U.lim.slots[k] = Object.fromEntries(Object.entries(slots).map(([m, n]) => [m, String(n)]));
+  }
+  return U.lim;
+}
+
+// What a half hour takes when its own box is empty.
+function usualFor(L, scope, min) {
+  const weekday = /^\d{4}-/.test(scope) ? String(dateOfYmd(scope).getUTCDay()) : null;
+  const n = (weekday && L.slots[weekday]?.[min]) || (scope !== 'all' && L.slots.all?.[min]) || L.limit;
+  return n || 'No limit';
+}
+
+function limitsCard() {
+  const head = (right = '') => `<div class="sechead"><div><h2>Orders per time slot</h2><div class="muted">How many orders the kitchen takes in each half hour. When one is full, website customers must choose a later time. Phone, counter and WordPress pickups and deliveries count too, but are never refused.</div></div>${right}</div>`;
+  if (!S.sh) return head() + '<p class="muted">Could not load the settings. Reload the page to try again.</p>';
+  if (!U.lim?.dirty) U.lim = null; // nothing typed: show what is saved now
+  const L = limits(), today = ymdNow(), { settings } = S.sh;
+  if (/^\d{4}-/.test(L.scope) && L.scope !== today) L.scope = today; // the page stayed open past midnight
+  const isDate = L.scope === today, all = L.scope === 'all';
+  const has = (k) => Object.values(L.slots[k] || {}).some((v) => v !== '');
+  const chip = (k, name) => `<button type="button" class="chip ${L.scope === k ? 'on' : ''}" data-act="limScope" data-k="${k}" aria-pressed="${L.scope === k}">${name}${has(k) ? ' <span aria-label="has its own numbers">●</span>' : ''}</button>`;
+  const days = all ? settings.weekly.filter((d) => d.open) : isDate ? [S.slots.hoursOn(settings, today)].filter(Boolean) : [settings.weekly[L.scope]].filter((d) => d.open);
+  const from = Math.min(...days.map((d) => d.from)), to = Math.max(...days.map((d) => d.to));
+  const rows = [];
+  for (let m = from; days.length && m < to; m += 30) {
+    const v = L.slots[L.scope]?.[m] ?? '';
+    rows.push(`<label class="lrow ${v !== '' ? 'own' : ''}"><span>${S.slots.slotLabel(m)}</span><input id="lim-${m}" class="input" inputmode="numeric" maxlength="3" autocomplete="off" data-input="limSlot" data-m="${m}" value="${esc(v)}" placeholder="${esc(usualFor(L, L.scope, m))}"></label>`);
+  }
+  const what = all ? 'every day' : isDate ? `today only (${ymdLabel(today)})` : `every ${WEEKDAYS[L.scope]}`;
+  const closed = isDate ? 'The restaurant is closed today.' : all ? 'No day is open. Set the weekly hours first.' : `The restaurant is closed on ${WEEKDAYS[L.scope]}s.`;
+  const busy = S.sh.today.map((t) => {
+    const n = S.slots.limitAt(settings, today, t.start_min);
+    return `<span class="hslot ${n != null && t.orders >= n ? 'full' : ''}">${esc(t.label)} <b>${t.orders}${n != null ? ` / ${n}` : ''}</b></span>`;
+  }).join('');
+  return `${head()}
+    ${L.err ? `<div class="callout" role="alert">${esc(L.err)}</div>` : ''}
+    <div class="mcard lcard"><h3>Usual number</h3>
+      <label class="lrow"><span>Orders in every half hour<small class="muted">Leave empty for no limit</small></span><input id="lim-usual" class="input" inputmode="numeric" maxlength="3" autocomplete="off" data-input="limUsual" value="${esc(L.limit)}" placeholder="No limit"></label></div>
+    <div class="mcard lcard"><h3>Change certain time slots</h3>
+      <div class="chips">${chip('all', 'Every day')}${WEEK_ORDER.map((d) => chip(String(d), WEEKDAYS[d])).join('')}${chip(today, 'Today only')}</div>
+      <p class="muted">These numbers apply <b>${what}</b>. An empty box uses the grey number. 0 stops website orders for that half hour. Today only comes before a weekday, and a weekday before Every day.</p>
+      ${rows.length ? `<div class="lgrid">${rows.join('')}</div>` : `<p class="muted">${closed}</p>`}
+      ${has(L.scope) ? '<button type="button" class="btn sm" data-act="limClear">Clear these numbers</button>' : ''}</div>
+    <div class="lsave"><button class="btn accent" data-act="limSave" ${L.busy || !L.dirty ? 'disabled' : ''}>Save</button><button class="btn" data-act="limUndo" ${L.busy || !L.dirty ? 'disabled' : ''}>Undo changes</button><span class="muted" id="lim-note">${L.dirty ? 'Not saved yet' : ''}</span></div>
+    <div class="mcard lcard"><h3>Orders today</h3><div class="hslots">${busy || '<span class="muted">No pickup or delivery orders today yet.</span>'}</div></div>`;
+}
+
+// Typing does not redraw the page; only the buttons and the grey numbers change.
+function limTyped() {
+  U.lim.dirty = true;
+  document.querySelectorAll('[data-input="limSlot"]').forEach((el) => {
+    el.placeholder = usualFor(U.lim, U.lim.scope, el.dataset.m);
+    el.closest('.lrow').classList.toggle('own', el.value.trim() !== '');
+  });
+  document.querySelectorAll('[data-act="limSave"], [data-act="limUndo"]').forEach((b) => { b.disabled = false; });
+  if ($('lim-note')) $('lim-note').textContent = 'Not saved yet';
+}
+
+async function saveLimits() {
+  const L = U.lim;
+  if (!L || L.busy) return;
+  const num = (v, min) => /^\d{1,3}$/.test(v) && Number(v) >= min && Number(v) <= 200;
+  const slot_limits = {};
+  L.err = L.limit !== '' && !num(L.limit, 1) ? 'The usual number must be from 1 to 200, or empty for no limit.' : '';
+  for (const [k, slots] of Object.entries(L.slots)) {
+    for (const [m, v] of Object.entries(slots)) {
+      if (v === '') continue;
+      if (!num(v, 0)) { L.err = `${S.slots.slotLabel(Number(m))}: enter a number from 0 to 200, or leave it empty.`; L.scope = k; }
+      (slot_limits[k] ||= {})[m] = Number(v);
+    }
+  }
+  if (L.err) { render(); return; }
+  L.busy = true;
+  render();
+  try {
+    const { settings } = await api('GET', '/api/admin/store-hours'); // keep the hours and closed dates as they are now
+    await putHours({ ...settings, limit: L.limit === '' ? null : Number(L.limit), slot_limits });
+    U.lim = null;
+    toast('Saved. The website follows it now.');
+  } catch (e) { L.err = e.message; L.busy = false; }
   render();
 }
 

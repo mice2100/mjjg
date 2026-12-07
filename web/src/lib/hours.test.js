@@ -1,7 +1,7 @@
 // Store hours, closed dates and the half-hour limit (slots.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_HOURS, hoursOn, orderSlot, orderTimes } from './slots.js';
+import { DEFAULT_HOURS, hoursOn, orderSlot, orderTimes, limitAt } from './slots.js';
 
 const regina = (local) => new Date(`${local}:00-06:00`); // Moose Jaw is UTC-6 all year
 const none = new Map();
@@ -44,6 +44,17 @@ test('a full half hour moves customers to a later one', () => {
     ['7:30 – 8:00 PM', false, true],
   ]);
   assert.equal(orderTimes(DEFAULT_HOURS, new Map([[1080, 99]]), regina('2026-12-08T18:10')).asap, true, 'no limit set');
+});
+
+test('a half hour can have its own number: date, then weekday, then every day, then the usual limit', () => {
+  const s = { ...DEFAULT_HOURS, limit: 5, slot_limits: { all: { 1080: 4, 1110: 4 }, 2: { 1080: 3 }, '2026-12-08': { 1080: 0 } } };
+  assert.equal(limitAt(s, '2026-12-08', 1080), 0);
+  assert.equal(limitAt(s, '2026-12-15', 1080), 3); // another Tuesday
+  assert.equal(limitAt(s, '2026-12-09', 1080), 4); // Wednesday
+  assert.equal(limitAt(s, '2026-12-08', 1140), 5);
+  const t = orderTimes(s, new Map([[1110, 4], [1140, 4]]), regina('2026-12-08T18:10'));
+  assert.equal(t.asap, false, '0 = no website orders in that half hour');
+  assert.deepEqual(t.slots.map((x) => x.full), [true, false, false]);
 });
 
 test('every kind of order time lands in its half hour', () => {
