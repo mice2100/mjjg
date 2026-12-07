@@ -9,6 +9,7 @@ import * as account from './routes/account.js';
 import * as staff from './routes/staff.js';
 import * as pin from './routes/pin.js';
 import * as paperMenu from './routes/paperMenu.js';
+import * as storeHours from './routes/storeHours.js';
 import { postCloverWebhook, postWooWebhook } from './routes/webhooks.js';
 import { syncWooOrders } from './services/woocommerce.js';
 import { expireAbandonedCheckouts, reconcileCloverPayments } from './services/orders.js';
@@ -25,6 +26,7 @@ const ROUTES = [
   ['GET', '/api/menu', pub.getMenuRoute],
   ['GET', '/api/availability', pub.getAvailability],
   ['GET', '/api/options', pub.getOptions],
+  ['GET', '/api/order-times', storeHours.getOrderTimes],
   ['GET', '/api/set-dinners', pub.getSetDinners],
   ['GET', '/api/streets', pub.getStreets],
   ['POST', '/api/quote', pub.postQuote],
@@ -44,6 +46,9 @@ const ROUTES = [
   ['GET', '/api/admin/pin', pin.getPin, { staff: 'admin' }],
   ['PUT', '/api/admin/pin', pin.putPin, { staff: 'admin' }],
   ['POST', '/api/admin/pin/signout', pin.postPinSignout, { staff: 'admin' }],
+  // Opening hours, closed dates, orders per half hour (services/storeHours.js).
+  ['GET', '/api/admin/store-hours', storeHours.getStoreHoursRoute, { staff: 'admin' }],
+  ['PUT', '/api/admin/store-hours', storeHours.putStoreHours, { staff: 'admin' }],
   // Paper menu (printed menu as page images) shown at /menu/ (routes/paperMenu.js).
   ['PUT', '/api/admin/paper-menu/:set/:i', paperMenu.putPaperMenuPage, { staff: 'admin' }],
   ['POST', '/api/admin/paper-menu/publish', paperMenu.publishPaperMenu, { staff: 'admin' }],

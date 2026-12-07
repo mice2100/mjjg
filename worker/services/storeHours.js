@@ -1,0 +1,115 @@
+// When the website takes orders: weekly hours, closed dates and how many orders fit in one half hour.
+// Managers change them on /jadmin/. Stored as JSON in D1 sync_state ('store_hours'); the time rules are
+// in web/src/lib/slots.js (shared with the staff app).
+// Only website orders are held to this. Phone, counter and WordPress orders are never refused, but
+// their pickups and deliveries count toward the half hour, because the kitchen cooks them too.
+
+import { HttpError } from '../lib/http.js';
+import { cleanText, nowIso } from '../lib/util.js';
+import { DEFAULT_HOURS, SLOT_MINUTES, localClock, orderSlot, orderTimes, slotLabel } from '../../web/src/lib/slots.js';
+
+const KEY = 'store_hours';
+const AWAITING_HOLD_MIN = 20; // an unpaid checkout keeps its place this long (a Clover page lasts 15 minutes)
+const SCHEDULE_AHEAD_DAYS = 62; // the POS calendar books up to 60 days ahead
+
+export async function getStoreHours(db) {
+  const row = await db.prepare('SELECT value FROM sync_state WHERE key = ?').bind(KEY).first();
+  if (!row) return DEFAULT_HOURS;
+  return { ...DEFAULT_HOURS, ...JSON.parse(row.value) };
+}
+
+const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toString() !== 'Invalid Date' && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+
+export function cleanStoreHours(body, today = localClock(new Date()).ymd) {
+  if (!Array.isArray(body?.weekly) || body.weekly.length !== 7) throw new HttpError(400, 'Opening hours need all seven days.');
+  const weekly = body.weekly.map((d) => {
+    const from = Number(d?.from), to = Number(d?.to);
+    const ok = (m) => Number.isInteger(m) && m >= 0 && m <= 24 * 60 && m % SLOT_MINUTES === 0;
+    if (!ok(from) || !ok(to) || from >= to) throw new HttpError(400, 'Each day must open before it closes, on the hour or half hour.');
+    return { open: d.open === true, from, to };
+  });
+  if (!Array.isArray(body.closures) || body.closures.length > 100) throw new HttpError(400, 'Invalid closed dates.');
+  const closures = body.closures
+    .map((c) => {
+      const from = String(c?.from || ''), to = String(c?.to || from);
+      if (!isYmd(from) || !isYmd(to)) throw new HttpError(400, 'Enter a valid closed date.');
+      if (to < from) throw new HttpError(400, 'The last closed day cannot be before the first.');
+      return { from, to, note: cleanText(c.note, 60) };
+    })
+    .filter((c) => c.to >= today) // past closures are no longer needed
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const limit = body.limit == null || body.limit === '' ? null : Number(body.limit);
+  if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 200)) throw new HttpError(400, 'Orders per half hour must be a number from 1 to 200, or empty for no limit.');
+  return { weekly, closures, limit };
+}
+
+export async function saveStoreHours(db, body) {
+  const settings = cleanStoreHours(body);
+  await db
+    .prepare('INSERT INTO sync_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+    .bind(KEY, JSON.stringify(settings), nowIso())
+    .run();
+  return settings;
+}
+
+/**
+ * Today's pickup and delivery orders per half hour: Map(start minute -> orders).
+ * mine: { id, token } leaves out the customer's own unpaid order, so trying again keeps the same time.
+ */
+export async function countTodaySlots(db, now = new Date(), mine = {}) {
+  const { ymd } = localClock(now);
+  const dayStart = new Date(`${ymd}T06:00:00Z`).getTime(); // midnight in Moose Jaw (UTC-6)
+  const iso = (ms) => new Date(ms).toISOString();
+  const { results } = await db
+    .prepare(
+      `SELECT delivery_time_slot, created_at FROM orders
+       WHERE created_at >= ? AND (created_at >= ? OR delivery_time_slot LIKE '%·%')
+         AND delivery_type IN ('pickup', 'delivery') AND status != 'cancelled' AND payment_status != 'expired'
+         AND (payment_status != 'awaiting' OR created_at >= ?)
+         AND NOT (payment_status = 'awaiting' AND id = ? AND COALESCE(public_token, '') = ?)`
+    )
+    .bind(iso(dayStart - SCHEDULE_AHEAD_DAYS * 86400000), iso(dayStart), iso(now.getTime() - AWAITING_HOLD_MIN * 60000), String(mine.id || ''), String(mine.token || '-'))
+    .all();
+  const counts = new Map();
+  for (const row of results) {
+    const slot = orderSlot(row.delivery_time_slot, row.created_at);
+    if (slot.ymd === ymd) counts.set(slot.min, (counts.get(slot.min) || 0) + 1);
+  }
+  return counts;
+}
+
+export async function currentOrderTimes(db, { now = new Date(), mine } = {}) {
+  const settings = await getStoreHours(db);
+  const counts = settings.limit == null ? new Map() : await countTodaySlots(db, now, mine);
+  return { settings, times: orderTimes(settings, counts, now) };
+}
+
+/**
+ * Checks the time a website order asks for ('asap' or a slot's start minute) and returns the text to
+ * store on the order ('' = as soon as possible). Throws 409 { slot_error: true } when the store is
+ * closed or that half hour is full; the customer then picks another time (we never move it silently).
+ * Two customers pressing the button in the same instant can exceed the limit by one; that is accepted.
+ */
+export async function reserveOrderTime(db, wanted, deliveryType, now = new Date()) {
+  const { times } = await currentOrderTimes(db, { now });
+  const refuse = (message) => new HttpError(409, message, { slot_error: true });
+  if (!times.open) throw refuse(times.message);
+  const usable = times.slots.filter((s) => !s.full && (deliveryType !== 'delivery' || s.delivery));
+  const next = usable.length ? ` The next open time is ${usable[0].label}.` : ' There are no open times left today.';
+  if (wanted == null || wanted === '' || wanted === 'asap') {
+    if (!times.asap) throw refuse(`We are very busy right now.${next}`);
+    return '';
+  }
+  const slot = usable.find((s) => s.start_min === Number(wanted));
+  if (!slot) throw refuse(`That time is no longer available.${times.asap ? ' Please choose another time.' : next}`);
+  return slot.label;
+}
+
+/** For the admin screen: the settings plus today's half hours with their order counts. */
+export async function storeHoursStatus(db, now = new Date()) {
+  const settings = await getStoreHours(db);
+  const counts = await countTodaySlots(db, now);
+  const today = [...counts].sort((a, b) => a[0] - b[0]).map(([start_min, orders]) => ({ start_min, label: slotLabel(start_min), orders }));
+  const { open, message } = orderTimes(settings, counts, now);
+  return { settings, today, open, message };
+}

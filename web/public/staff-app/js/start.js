@@ -16,6 +16,7 @@ function openStart(type, { pendingItem = null, phone = '', edit = false } = {}) 
   U.modal = 'start';
   renderModal();
   if (U.start.phone.length === 10) lookupPhone();
+  loadHours(); // a manager may have changed them; the time picker redraws with the next tap
 }
 
 async function lookupPhone() {
@@ -100,7 +101,7 @@ function startPlace() {
 // Pickup / delivery time. Kept short on screen: ASAP, "in 15 / 20 / 30 / 40 min" (pickup) or
 // "in 45 / 60 / 115 min" (delivery: never sooner than 45 minutes),
 // "Pick a time" (today's 30-minute slots) or "Pick a date" (a calendar; a future date needs a slot).
-// Hours and closed days come from mice2100's slots module (web/src/lib/slots.js, /js/slots.js).
+// Hours and closed days are the ones set on /jadmin/ (S.hours, js/hours.js); the rules are in web/src/lib/slots.js (/js/slots.js).
 const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const PICKUP_OFFSETS = [15, 20, 30, 40];
@@ -112,18 +113,18 @@ const reginaNow = () => new Date(Date.now() - 6 * 3600 * 1000);
 const ymdOf = (d) => d.toISOString().slice(0, 10);
 const dateOfYmd = (ymd) => new Date(ymd + 'T00:00:00Z');
 const clockLabel = (min) => { const h = Math.floor(min / 60) % 24, m = Math.round(min % 60); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-const isClosedDay = (d) => (S.slots?.CLOSED_WEEKDAYS || [1]).includes(d.getUTCDay());
+const hoursOfDay = (ymd) => S.slots.hoursOn(S.hours || S.slots.DEFAULT_HOURS, ymd); // {from, to} in minutes, or null when closed
 
 // 30-minute slots of one day; today starts at the next half hour (delivery: 45 minutes from now).
 function daySlots(ymd, lead = 0) {
-  const L = S.slots, now = reginaNow(), today = ymdOf(now) === ymd, d = dateOfYmd(ymd);
-  if (!L || isClosedDay(d)) return [];
+  const L = S.slots, now = reginaNow(), today = ymdOf(now) === ymd, d = dateOfYmd(ymd), hours = L && hoursOfDay(ymd);
+  if (!hours) return [];
   const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
-  let first = L.OPEN_FROM_MIN;
+  let first = hours.from;
   if (today) first = Math.max(first, Math.ceil((nowMin + Math.max(lead, 1)) / L.SLOT_MINUTES) * L.SLOT_MINUTES);
   const short = `${DOW3[d.getUTCDay()]} ${MON3[d.getUTCMonth()]} ${d.getUTCDate()}`;
   const out = [];
-  for (let m = first; m + L.SLOT_MINUTES <= L.OPEN_TO_MIN; m += L.SLOT_MINUTES) out.push({ label: L.slotLabel(m), value: today ? L.slotLabel(m) : `${short} · ${L.slotLabel(m)}` });
+  for (let m = first; m + L.SLOT_MINUTES <= hours.to; m += L.SLOT_MINUTES) out.push({ label: L.slotLabel(m), value: today ? L.slotLabel(m) : `${short} · ${L.slotLabel(m)}` });
   return out;
 }
 
@@ -156,7 +157,7 @@ function slotsHtml() {
     for (let day = 1; ; day++) {
       const d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), day));
       if (d.getUTCMonth() !== base.getUTCMonth()) break;
-      const ymd = ymdOf(d), off = ymd < todayYmd || d > last || isClosedDay(d) || !daySlots(ymd, pickup ? 0 : DELIVERY_MIN_LEAD).length;
+      const ymd = ymdOf(d), off = ymd < todayYmd || d > last || !daySlots(ymd, pickup ? 0 : DELIVERY_MIN_LEAD).length;
       cells.push(`<button type="button" class="cal-day ${s.tdate === ymd ? 'on' : ''} ${ymd === todayYmd ? 'today' : ''}" data-act="tdate" data-d="${ymd}" ${off ? 'disabled' : ''}>${day}</button>`);
     }
     const head = `<div class="cal-head"><button type="button" class="btn sm" data-act="tcal" data-d="-1" ${s.cal <= 0 ? 'disabled' : ''}>‹</button>

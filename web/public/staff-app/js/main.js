@@ -24,7 +24,7 @@ function render() {
   // New online orders waiting to be acknowledged (the ringtone plays until "Received").
   const waiting = unreceived();
   $('ringbar').hidden = !waiting.length;
-  $('ringbar').innerHTML = waiting.map((o) => `<div class="ringrow"><span><b>New online order ${esc(orderNo(o))}</b> · ${TYPES[o.delivery_type] || ''}${o.customer_name ? ' · ' + esc(o.customer_name) : ''} · ${$m(o.total)}</span>
+  $('ringbar').innerHTML = waiting.map((o) => `<div class="ringrow"><span><b>New online order ${esc(orderNo(o))}</b> · ${TYPES[o.delivery_type] || ''}${/\d/.test(o.delivery_time_slot || '') ? ` · <b>${esc(o.delivery_time_slot)}</b>` : ''}${o.customer_name ? ' · ' + esc(o.customer_name) : ''} · ${$m(o.total)}</span>
     <span class="row"><button class="btn sm" data-act="viewOrder" data-id="${esc(o.id)}">Details</button><button class="btn sm accent" data-act="received" data-id="${esc(o.id)}">Received</button></span></div>`).join('');
   const focus = $('modal').hidden ? captureFocus() : null;
   const keep = {};
@@ -43,14 +43,14 @@ function renderModal() {
   const same = el.dataset.modal === U.modal, top = same ? [...el.querySelectorAll('.sbody')].map((b) => b.scrollTop) : [];
   el.dataset.modal = U.modal;
   el.hidden = false;
-  el.innerHTML = { item: itemModal, od: odModal, start: startModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal }[U.modal]();
+  el.innerHTML = { item: itemModal, od: odModal, start: startModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal }[U.modal]();
   if (U.modal === 'start') drawAc();
   el.querySelectorAll('.sbody').forEach((b, i) => { if (top[i]) b.scrollTop = top[i]; });
   restoreFocus(focus);
 }
 
 function closeModal() {
-  U.modal = null; U.mod = null; U.od = null; U.start = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null;
+  U.modal = null; U.mod = null; U.od = null; U.start = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null;
   renderModal();
 }
 
@@ -270,6 +270,13 @@ const A = {
   ceSave: saveCombo,
   pinEdit: () => { U.pinEdit = { err: '' }; U.modal = 'pin'; renderModal(); setTimeout(() => $('pin-new')?.focus(), 50); },
   pinSave: savePin,
+  hoursEdit: openHours,
+  hoursDay: ({ i }) => { readHours(); const d = U.he.weekly[i]; d.open = !d.open; renderModal(); },
+  hoursAddDate: () => { readHours(); if (takeClosure() && !U.he.closures.length) U.he.err = 'Choose the first day you are closed.'; renderModal(); },
+  hoursDropDate: ({ i }) => { readHours(); U.he.closures.splice(Number(i), 1); renderModal(); },
+  hoursSave: saveHours,
+  hoursCloseToday: () => changeToday(true),
+  hoursOpenToday: () => changeToday(false),
   pinSignout: signoutTablets,
   pmRemove: removePaperMenu,
 };
@@ -376,7 +383,7 @@ async function loadReference() {
   S.canEditOptions = settings.can_edit;
   S.combos = new Map(combos.combos.map((c) => [c.combo_id, c.components]));
   S.canEditCombos = Boolean(combos.can_edit);
-  await Promise.all([loadPinStatus(), loadPaperMenu()]); // admin site only
+  await Promise.all([loadHours(), loadStoreHours(), loadPinStatus(), loadPaperMenu()]); // all but loadHours: admin site only
 }
 
 async function init() {

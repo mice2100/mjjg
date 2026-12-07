@@ -15,9 +15,15 @@ let state = { lines: [], delivery_type: 'pickup', coupon_code: '', tip: 'none' }
 let groups = []; // option groups from /api/options
 let quote = null;
 let quoteTimer = null;
+let placing = false; // an order is being sent
 let turnstileToken = '';
 let turnstileWidget = null;
 let placeLabel = 'Continue to payment'; // 'Place order' when online payment is off (local dev)
+
+let times = null; // /api/order-times: { open, message, asap, slots }; null until loaded (the server checks anyway)
+let timeChoice = 'asap'; // 'asap' or a slot's start minute, as text
+let timeMoved = false; // the chosen time filled up and another one was put in its place
+let lastAttempt = null; // {id, t} of this customer's unpaid order: it must not fill the half hour against them
 
 let soldOut = new Set(); // menu ids from /api/availability
 
@@ -282,7 +288,7 @@ function render() {
   }
   const count = itemCount();
   $('[data-empty]').hidden = count > 0;
-  $('[data-to-checkout]').disabled = count === 0;
+  $('[data-to-checkout]').disabled = count === 0 || !canOrder();
   $$('.seg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === state.delivery_type)));
   $('[data-address-field]').hidden = state.delivery_type !== 'delivery';
   $$('[data-add]').forEach((b) => {
@@ -311,8 +317,63 @@ function render() {
   });
   const bar = $('[data-cart-open]');
   bar.hidden = count === 0;
+  renderTimes();
   $('[data-bar-count]').textContent = `${count} item${count === 1 ? '' : 's'}`;
   renderTotals();
+}
+
+// ---------- opening hours and pickup / delivery time ----------
+async function loadTimes() {
+  try {
+    const own = lastAttempt?.id ? `?id=${encodeURIComponent(lastAttempt.id)}&t=${encodeURIComponent(lastAttempt.t || '')}` : '';
+    const res = await fetch(`/api/order-times${own}`, { cache: 'no-store' });
+    if (res.ok) times = await res.json();
+  } catch {
+    /* keep what we have; the server checks the time again */
+  }
+  renderTimes();
+}
+
+// Times the customer may choose now: later half hours with room, far enough ahead for a delivery.
+const openSlots = () => times.slots.filter((s) => !s.full && (state.delivery_type !== 'delivery' || s.delivery));
+const canOrder = () => !times || (times.open && (times.asap || openSlots().length > 0));
+
+function renderTimes() {
+  if (!times) return;
+  const delivery = state.delivery_type === 'delivery';
+  const free = times.open ? openSlots() : [];
+  const ok = canOrder();
+  const closed = ok ? '' : times.open ? `All ${delivery ? 'delivery' : 'pickup'} times for today are full. Please call us at (306) 694-5566.` : times.message;
+  for (const el of [$('[data-store-notice]'), $('[data-closed-note]')]) {
+    el.textContent = closed;
+    el.hidden = !closed;
+  }
+  $('[data-to-checkout]').disabled = itemCount() === 0 || !ok;
+  if (!placing) $('[data-place-order]').disabled = !ok;
+  $('[data-time-label]').textContent = delivery ? 'Delivery time' : 'Pickup time';
+  $('[data-time-field]').hidden = false;
+
+  const allowed = [...(times.asap ? ['asap'] : []), ...free.map((s) => String(s.start_min))];
+  if (!allowed.includes(timeChoice)) {
+    if (timeChoice !== 'asap' && ok) timeMoved = true; // say so until the customer picks again
+    timeChoice = allowed[0] || 'asap';
+  }
+  const select = $('#f-time');
+  select.hidden = !ok;
+  select.replaceChildren(
+    ...(times.asap ? [new Option('As soon as possible', 'asap')] : []),
+    ...times.slots
+      .filter((s) => !delivery || s.delivery)
+      .map((s) => Object.assign(new Option(s.full ? `${s.label} (full)` : s.label, String(s.start_min)), { disabled: s.full }))
+  );
+  select.value = timeChoice;
+  const note = $('[data-time-note]');
+  const first = free[0];
+  note.textContent = '';
+  if (closed) note.textContent = closed;
+  else if (timeMoved) note.textContent = 'The time you chose is no longer available. Please check the new time.';
+  else if (!times.asap && first) note.textContent = `We are very busy right now. The earliest ${delivery ? 'delivery' : 'pickup'} time is ${first.label}.`;
+  note.hidden = !note.textContent;
 }
 
 function showStep(name) {
@@ -379,6 +440,7 @@ async function placeOrder(event) {
     return;
   }
 
+  placing = true;
   button.disabled = true;
   button.textContent = 'Placing order…';
   const onlinePayment = (await getConfig()).online_payment;
@@ -391,6 +453,7 @@ async function placeOrder(event) {
     customer_email: form.customer_email.value.trim(),
     delivery_address: form.delivery_address.value.trim(),
     customer_notes: form.customer_notes.value.trim(),
+    time_slot: timeChoice,
     tip: state.tip,
     marketing_opt_in: form.marketing_opt_in.checked,
     turnstile_token: turnstileToken,
@@ -399,7 +462,7 @@ async function placeOrder(event) {
   try {
     const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { coupon: data.coupon_error });
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { coupon: data.coupon_error, slot: data.slot_error });
 
     const order = data.order;
     if (getCustomer()) updateProfile({ phone: payload.customer_phone, default_address: payload.delivery_address }).catch(() => {});
@@ -413,7 +476,10 @@ async function placeOrder(event) {
     showDone(order, onlinePayment ? 'online' : 'in_store');
     resetPlaceButton();
   } catch (err) {
-    errorEl.textContent = err.coupon
+    if (err.slot) await loadTimes(); // closed, or that half hour just filled up: show the times left
+    errorEl.textContent = err.slot
+      ? canOrder() ? `${err.message} Please check the time above, then press the button again.` : err.message
+      : err.coupon
       ? `${err.message} Remove the promo code to continue, or call us at (306) 694-5566.`
       : `${err.message} If this keeps happening, please call us at (306) 694-5566.`;
     errorEl.hidden = false;
@@ -425,7 +491,8 @@ async function placeOrder(event) {
 
 function resetPlaceButton() {
   const button = $('[data-place-order]');
-  button.disabled = false;
+  placing = false;
+  button.disabled = !canOrder();
   button.textContent = placeLabel;
 }
 
@@ -446,7 +513,9 @@ function setPending(value) {
 }
 
 function clearCart() {
-  state = { items: {}, delivery_type: state.delivery_type, coupon_code: '', tip: 'none' };
+  state = { lines: [], delivery_type: state.delivery_type, coupon_code: '', tip: 'none' };
+  timeChoice = 'asap';
+  timeMoved = false;
   save();
   render();
 }
@@ -455,7 +524,7 @@ function showDone(order, paidHow) {
   $('[data-done-eyebrow]').textContent = 'Thank you!';
   $('[data-done-title]').innerHTML = 'Order <span data-order-id></span> received';
   $('[data-order-id]').textContent = order.id;
-  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} as soon as possible.`;
+  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? `today, ${order.time_slot}` : 'as soon as possible'}.`;
   const paid =
     paidHow === 'online'
       ? `Total ${money(order.total_cents)}, paid online.`
@@ -514,11 +583,15 @@ function resumePayment(params = new URLSearchParams(location.search)) {
   if (paidId && token) return confirmPayment(paidId, token);
   if (failedId) {
     setPending(null);
+    lastAttempt = { id: failedId, t: token };
+    loadTimes();
     return showCheckoutError('Your payment did not go through, and you have not been charged. If you used a debit card, please try a credit card or Visa Debit.');
   }
   const pending = getPending();
   if (pending) {
     setPending(null);
+    lastAttempt = pending;
+    loadTimes();
     showCheckoutError('Your payment was not finished, so the order was not sent to the kitchen. Press “Continue to payment” to try again.');
   }
 }
@@ -734,6 +807,7 @@ export function initOrderPage() {
     showStep('checkout');
     prefill(getCustomer());
     mountTurnstile().catch(() => {});
+    loadTimes();
   };
   $('[data-back]').onclick = () => showStep('cart');
   $('[data-new-order]').onclick = () => showStep('cart');
@@ -741,6 +815,10 @@ export function initOrderPage() {
   checkout.addEventListener('submit', placeOrder);
   // Re-check coupon eligibility (first order / once per customer) once contact details are known.
   for (const name of ['customer_email', 'customer_phone']) checkout[name].addEventListener('change', () => state.coupon_code && requestQuote());
+
+  $('#f-time').addEventListener('change', (e) => { timeChoice = e.target.value; timeMoved = false; renderTimes(); });
+  setInterval(() => { if (!document.hidden && !placing) loadTimes(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !placing) loadTimes(); });
 
   $('[data-cart-open]').onclick = openCart;
   $('[data-cart-close]').onclick = closeCart;
@@ -779,5 +857,6 @@ export function initOrderPage() {
   setUpAddress();
   render();
   requestQuote();
+  loadTimes();
   resumePayment(params);
 }

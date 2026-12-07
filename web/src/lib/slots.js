@@ -1,6 +1,7 @@
 // Pickup / delivery time slots, shared by the staff app (published at /js/slots.js) and the tests.
 // Dependency-free ES module. Slots are 30 minutes, start on the hour or half hour, and only
-// cover take-out & delivery hours (web/src/data/site.js: 11:00 am - 8:00 pm, closed Mondays).
+// cover take-out & delivery hours. The constants are the defaults; managers change the weekly
+// hours, closed dates and orders per half hour on /jadmin/ (worker/services/storeHours.js).
 // Restaurant time is America/Regina = UTC-6 all year (no DST), see AGENTS.md rule 9.
 
 export const SLOT_MINUTES = 30;
@@ -48,4 +49,101 @@ export function getSlotDays(now = new Date(), { days = 5 } = {}) {
     out.push({ ymd: d.toISOString().slice(0, 10), label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : short, isToday: i === 0, slots });
   }
   return out;
+}
+
+// ---------- store hours set on /jadmin/ ----------
+// settings = { weekly: 7 × { open, from, to } (index 0 = Sunday, minutes), closures: [{ from, to, note }] (YYYY-MM-DD, both included),
+//              limit: orders per half hour, or null for no limit }
+
+export const DELIVERY_LEAD_MIN = 45; // a chosen delivery time is never sooner than this (same as the POS)
+
+export const DEFAULT_HOURS = {
+  weekly: DOW.map((_, d) => ({ open: !CLOSED_WEEKDAYS.includes(d), from: OPEN_FROM_MIN, to: OPEN_TO_MIN })),
+  closures: [],
+  limit: null,
+};
+
+/** Restaurant date and minute of the day: { ymd, min }. */
+export function localClock(date) {
+  const d = new Date(new Date(date).getTime() + REGINA_OFFSET_MS);
+  return { ymd: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+
+/** 11 * 60 -> "11:00 AM" */
+export function timeLabel(min) {
+  const c = clock(min);
+  return `${c.h12}:${c.mm} ${c.ap}`;
+}
+
+export const closureOn = (settings, ymd) => settings.closures.find((c) => c.from <= ymd && ymd <= c.to) || null;
+
+/** Opening hours of one day: { from, to } in minutes, or null when closed. */
+export function hoursOn(settings, ymd) {
+  const day = settings.weekly[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
+  return day.open && !closureOn(settings, ymd) ? { from: day.from, to: day.to } : null;
+}
+
+const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+function dayName(ymd) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return `${DOW[d.getUTCDay()]} ${MONTH[d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+
+/**
+ * The half hour an order belongs to: { ymd, min }. Reads every time text the orders carry:
+ * "6:30 – 7:00 PM", "Fri Nov 20 · 6:30 – 7:00 PM", "1:05 PM (in 20 min)", WordPress "Thu, Nov 26 · 17:00 - 17:30".
+ * Anything else (ASAP, Pick Up) is the half hour in which the order was placed.
+ */
+export function orderSlot(text, createdAt) {
+  const placed = localClock(createdAt);
+  let { ymd, min } = placed;
+  const raw = String(text || '');
+  const dot = raw.lastIndexOf('·');
+  const day = dot > 0 && /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\s*$/.exec(raw.slice(0, dot));
+  const month = day ? MONTH.findIndex((m) => m.toLowerCase() === day[1].toLowerCase()) : -1;
+  if (month >= 0) {
+    const on = (year) => `${year}-${String(month + 1).padStart(2, '0')}-${day[2].padStart(2, '0')}`;
+    const year = Number(placed.ymd.slice(0, 4));
+    ymd = on(year) < addDays(placed.ymd, -180) ? on(year + 1) : on(year);
+  }
+  const t = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*[–-]\s*\d{1,2}:\d{2}\s*(AM|PM)?)?/i.exec(raw.slice(dot + 1));
+  if (t) {
+    const ap = (t[3] || t[4] || '').toUpperCase();
+    min = (ap ? (Number(t[1]) % 12) + (ap === 'PM' ? 12 : 0) : Number(t[1])) * 60 + Number(t[2]);
+  }
+  return { ymd, min: Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES };
+}
+
+/**
+ * What the website may offer right now. counts: Map(slot start minute -> orders) for today.
+ * { open, message, asap, slots: [{ start_min, label, full, delivery }] }: ASAP fills the current half hour;
+ * the slots are the later half hours of today (delivery: far enough ahead for a delivery).
+ * Orders are taken only during opening hours, and only for the same day.
+ */
+export function orderTimes(settings, counts, now = new Date()) {
+  const { ymd, min } = localClock(now);
+  const hours = hoursOn(settings, ymd);
+  const isFull = (start) => settings.limit != null && (counts.get(start) || 0) >= settings.limit;
+  if (hours && min >= hours.from && min < hours.to) {
+    const current = Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES;
+    const slots = [];
+    for (let s = current + SLOT_MINUTES; s + SLOT_MINUTES <= hours.to; s += SLOT_MINUTES) {
+      slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= DELIVERY_LEAD_MIN });
+    }
+    return { open: true, message: '', asap: !isFull(current), slots };
+  }
+  let message;
+  if (hours && min < hours.from) message = `Online ordering opens today at ${timeLabel(hours.from)}.`;
+  else {
+    const closure = closureOn(settings, ymd);
+    message = closure ? `We are closed today${closure.note ? ` (${closure.note})` : ''}.` : hours ? 'Online ordering is closed for today.' : 'We are closed today.';
+    for (let i = 1; i <= 120; i++) {
+      const next = addDays(ymd, i), h = hoursOn(settings, next);
+      if (!h) continue;
+      message += ` We take orders again ${i === 1 ? 'tomorrow' : dayName(next)} at ${timeLabel(h.from)}.`;
+      break;
+    }
+  }
+  return { open: false, message, asap: false, slots: [] };
 }

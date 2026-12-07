@@ -7,6 +7,7 @@ import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { findPaidOrders, isCloverConfigured } from './clover.js';
 import { loadComboMap, withComponents } from './combos.js';
+import { reserveOrderTime } from './storeHours.js';
 
 const formatPhone = (digits) =>
   /^\d{10}$/.test(digits || '') ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : digits || '';
@@ -48,6 +49,9 @@ export async function createOrder(db, input, ctx) {
   if (payOnline && email) {
     await expireUnpaidOrders(db, "customer_email = ? AND customer_phone = ?", [email, phone]);
   }
+
+  // Website orders only during opening hours, and only while their half hour has room (409 otherwise).
+  const timeSlot = source === 'Web' ? await reserveOrderTime(db, input.time_slot, deliveryType) : cleanText(input.delivery_time_slot, 60);
 
   const quote = await buildQuote(db, {
     items: input.items,
@@ -95,7 +99,7 @@ export async function createOrder(db, input, ctx) {
       .bind(
         id, source, quote.delivery_type, customerId, name, phone, email || null,
         quote.delivery_type === 'delivery' ? address : null,
-        cleanText(input.delivery_time_slot, 60) || defaultSlot,
+        timeSlot || defaultSlot,
         cleanText(input.customer_notes, 500) || null,
         JSON.stringify(items),
         quote.subtotal_cents, quote.discount_cents, quote.delivery_fee_cents, quote.tax_cents,
@@ -124,7 +128,7 @@ export async function createOrder(db, input, ctx) {
 
   return {
     id, created_at: at, payment_status: paymentStatus, public_token: publicToken,
-    customer_name: name, customer_email: email, customer_phone: phone, ...quote,
+    customer_name: name, customer_email: email, customer_phone: phone, time_slot: timeSlot, ...quote,
   };
 }
 
@@ -233,6 +237,7 @@ export async function getPublicOrderStatus(db, id, token) {
     delivery_type: row.delivery_type,
     total_cents: row.total_cents,
     tip_cents: row.tip_cents,
+    time_slot: /^\d/.test(row.delivery_time_slot || '') ? row.delivery_time_slot : '', // '' = as soon as possible
   };
 }
 

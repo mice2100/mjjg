@@ -628,3 +628,19 @@ body.pin-locked .osk{display:none !important}
 .pm-thumbs span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px}
 label.btn.disabled{opacity:.5;pointer-events:none}
 label.btn{cursor:pointer}
+
+/* online ordering hours (admin) */
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}
+.hgrid .mcard{padding-bottom:12px}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.h-open{color:var(--ok)}
+.h-closed{color:var(--danger)}
+.hslots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hslot{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px}
+.hslot.full{background:var(--danger-soft);color:var(--danger);border-color:var(--danger)}
+.hweek{display:grid;gap:8px}
+.hday{display:grid;grid-template-columns:100px 96px 1fr;gap:10px;align-items:center;min-height:42px}
+.hspan{display:flex;gap:8px;align-items:center}
+.hadd{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:10px}
+@media (max-width:520px){.hday{grid-template-columns:1fr 96px}.hspan{grid-column:1/-1}.hday>span:empty{display:none}.hadd{grid-template-columns:1fr}}
+@media (max-width:520px){.topright{flex-wrap:wrap;min-width:0}}
