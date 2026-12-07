@@ -11,6 +11,7 @@ export const CLOSED_WEEKDAYS = [1]; // Monday
 const REGINA_OFFSET_MS = -6 * 3600 * 1000;
 const DAY_MS = 86400 * 1000;
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function clock(min) {
@@ -137,11 +138,12 @@ export function orderTimes(settings, counts, now = new Date()) {
   if (hours && min < hours.from) message = `Online ordering opens today at ${timeLabel(hours.from)}.`;
   else {
     const closure = closureOn(settings, ymd);
-    message = closure ? `We are closed today${closure.note ? ` (${closure.note})` : ''}.` : hours ? 'Online ordering is closed for today.' : 'We are closed today.';
+    message = closure ? `The restaurant is closed today${closure.note ? ` (${closure.note})` : ''}.` : hours ? 'Online ordering is closed for today.'
+      : `The restaurant is closed on ${WEEKDAY[new Date(`${ymd}T00:00:00Z`).getUTCDay()]}s.`;
     for (let i = 1; i <= 120; i++) {
       const next = addDays(ymd, i), h = hoursOn(settings, next);
       if (!h) continue;
-      message += ` We take orders again ${i === 1 ? 'tomorrow' : dayName(next)} at ${timeLabel(h.from)}.`;
+      message += ` We will be taking orders again ${i === 1 ? 'tomorrow' : dayName(next)} at ${timeLabel(h.from)}.`;
       break;
     }
   }

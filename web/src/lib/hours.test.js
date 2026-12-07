@@ -11,7 +11,7 @@ test('closed on Mondays, open Tuesday to Sunday 11:00 to 20:00', () => {
   for (let d = 8; d <= 13; d++) assert.deepEqual(hoursOn(DEFAULT_HOURS, `2026-12-${String(d).padStart(2, '0')}`), { from: 660, to: 1200 });
   const mon = orderTimes(DEFAULT_HOURS, none, regina('2026-12-07T13:00'));
   assert.equal(mon.open, false);
-  assert.equal(mon.message, 'We are closed today. We take orders again tomorrow at 11:00 AM.');
+  assert.equal(mon.message, 'The restaurant is closed on Mondays. We will be taking orders again tomorrow at 11:00 AM.');
 });
 
 test('orders start at 11:00 and stop at 20:00 sharp', () => {
@@ -23,14 +23,14 @@ test('orders start at 11:00 and stop at 20:00 sharp', () => {
   assert.equal(at('19:59').asap, true);
   assert.deepEqual(at('19:59').slots, []);
   assert.equal(at('20:00').open, false);
-  assert.match(at('20:00').message, /closed for today\. We take orders again tomorrow at 11:00 AM/);
+  assert.match(at('20:00').message, /closed for today\. We will be taking orders again tomorrow at 11:00 AM/);
 });
 
 test('extra closed dates, with the next open day after a range and a Monday', () => {
   const s = { ...DEFAULT_HOURS, closures: [{ from: '2026-12-25', to: '2026-12-27', note: 'Christmas' }] }; // Fri to Sun
   const t = orderTimes(s, none, regina('2026-12-25T12:00'));
   assert.equal(t.open, false);
-  assert.equal(t.message, 'We are closed today (Christmas). We take orders again Tue Dec 29 at 11:00 AM.');
+  assert.equal(t.message, 'The restaurant is closed today (Christmas). We will be taking orders again Tue Dec 29 at 11:00 AM.');
   assert.equal(orderTimes(s, none, regina('2026-12-24T12:00')).open, true);
 });
 
