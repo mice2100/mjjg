@@ -22,9 +22,9 @@ function paperButton() {
   const b = $('paperBtn');
   if (b) b.textContent = `Paper: ${receiptMm()} mm`;
 }
-// One Print button; tapping it pops up the two receipts to choose from.
-const printButtons = (id) => `<span class="printwrap"><button class="btn" type="button" data-print-toggle aria-haspopup="menu">Print</button>
-  <span class="printmenu" role="menu"><button class="pmitem" role="menuitem" data-act="print" data-id="${esc(id)}">Customer receipt</button><button class="pmitem" role="menuitem" data-act="printMerchant" data-id="${esc(id)}">Merchant receipt</button></span></span>`;
+// One Print button; tapping it pops up the two receipts to choose from. Dine-in has no customer receipt (owner, 2026-12).
+const printButtons = ({ id, delivery_type: type }) => `<span class="printwrap"><button class="btn" type="button" data-print-toggle aria-haspopup="menu">Print</button>
+  <span class="printmenu" role="menu">${type === 'dinein' ? '' : `<button class="pmitem" role="menuitem" data-act="print" data-id="${esc(id)}">Customer receipt</button>`}<button class="pmitem" role="menuitem" data-act="printMerchant" data-id="${esc(id)}">Merchant receipt</button></span></span>`;
 document.addEventListener('click', (e) => {
   const wrap = e.target.closest('.printwrap');
   document.querySelectorAll('.printwrap.open').forEach((w) => { if (w !== wrap) w.classList.remove('open'); });

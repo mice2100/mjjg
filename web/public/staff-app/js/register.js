@@ -201,10 +201,10 @@ function orderDetail(o, inPanel) {
     if (!isPos(o) && !o.received_at) btns.push(`<button class="btn accent" data-act="received" data-id="${esc(o.id)}">Received</button>`);
     if (isPos(o) && can.order) btns.push(`<button class="btn" data-act="open" data-id="${esc(o.id)}">Edit order</button>`);
     btns.push('<span style="flex-basis:100%;height:0"></span>');
-    btns.push(`${printButtons(o.id)}<span style="flex:1"></span><button class="btn accent" data-act="complete" data-id="${esc(o.id)}" title="${done}">Complete</button>`);
+    btns.push(`${printButtons(o)}<span style="flex:1"></span><button class="btn accent" data-act="complete" data-id="${esc(o.id)}" title="${done}">Complete</button>`);
   } else {
     btns.push(`<button class="btn" data-act="reopen" data-id="${esc(o.id)}">Reopen</button><span style="flex:1"></span>`);
-    btns.push(`${printButtons(o.id)}<button class="btn accent" data-act="${inPanel ? 'unsel' : 'close'}">Close</button>`);
+    btns.push(`${printButtons(o)}<button class="btn accent" data-act="${inPanel ? 'unsel' : 'close'}">Close</button>`);
   }
   const ps = payState(o);
   const sub = `${sourceText(o.source)}${open ? 'Open · ' + mins(o.created_at) + ' min' : o.status === 'cancelled' ? 'Cancelled' : 'Closed ' + fmtTime(o.closed_at || o.updated_at)}`;
@@ -323,7 +323,7 @@ function receiptModal() {
   const o = S.orders.find((x) => x.id === U.viewId);
   if (!o) return sheet('Receipt', '', '', '');
   return sheet(o.status === 'pending' ? 'Paid in advance' : 'Paid in full', esc(o.id), receiptHtml(o),
-    `${printButtons(o.id)}<button class="btn" data-act="close">Close</button><button class="btn accent" data-act="afterPay">${o.delivery_type === 'dinein' ? 'Back to tables' : 'Start new order'}</button>`);
+    `${printButtons(o)}<button class="btn" data-act="close">Close</button><button class="btn accent" data-act="afterPay">${o.delivery_type === 'dinein' ? 'Back to tables' : 'Start new order'}</button>`);
 }
 
 async function setStatus(id, status) {
