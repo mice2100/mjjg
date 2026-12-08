@@ -57,3 +57,20 @@ test('a WordPress delivery on the kitchen slip', () => {
   for (const l of ['12 Main Street, 12B', 'Note: Side door', ' PRE-ORDER ', 'Deliver: Sun Dec 6, 5:00 - 5:30 PM', '1x CK LM or SH', '1x DIN 2', '  - S/S PK']) assert.ok(t.includes(l), `${l}\n${t.join('\n')}`);
   assert.equal(paper({ ...row, customer_notes: 'No egg' }).filter((l) => l === '** No egg **').length, 2);
 });
+
+test('the kitchen slip always shows the choice, or asks for it', () => {
+  const slip = (name, ...mods) => {
+    const o = toStaffOrder({ id: 'WC-9', source: 'WooCommerce', status: 'pending', delivery_type: 'pickup', created_at: '2026-12-05T20:00:00Z', delivery_time_slot: '17:00 - 17:30', total_cents: 0,
+      items_json: JSON.stringify([{ id: null, name, qty: 1, price_cents: 0, mods }]) });
+    return ticketXml({ note: '', created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: i.mods.map((m) => m.n) })) }, o);
+  };
+  const N7 = 'N7 Chicken Low Mein or Shanghai Noodel', pick = (v) => opt('CKB OR S/S PK', v);
+  assert.match(slip(N7, opt('Noodle Type', 'Low Mein (Soft Skinny Noodles)')), />CK LM</);
+  assert.match(slip(N7, opt('Noodle Type', 'Shanghai Noodles (Big Round Noodles)')), />CK SH</);
+  assert.match(slip(N7), /\?\? ASK: LM or SH/);
+  for (const d of ['Dinner for Two', 'Dinner for Four']) {
+    assert.match(slip(d, pick('Chicken Balls')), /- CKB</);
+    assert.match(slip(d, pick('Sweet & Sour Pork')), /- S\/S PK</);
+    assert.ok(!slip(d, pick('Chicken Balls')).includes('ASK') && slip(d).includes('?? ASK: CKB or S/S PK'));
+  }
+});

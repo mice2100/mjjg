@@ -124,6 +124,9 @@ export function mapWooOrder(o) {
     tax_cents: toCents(o.total_tax),
     tip_cents: tipCents,
     total_cents: toCents(o.total),
+    // The old site takes payment online, so an order that came through is paid (owner, 2026-12).
+    // 'on-hold' is WooCommerce's word for "payment not confirmed".
+    payment_status: ['processing', 'completed'].includes(o.status) ? 'paid' : 'in_store',
     coupon_code: (o.coupon_lines || []).map((c) => c.code).join(',') || null,
     created_at: toIso(o.date_created_gmt),
     // Import time, not WooCommerce's modified time: the kitchen board polls for orders
@@ -142,8 +145,8 @@ export async function upsertWooOrder(db, wooOrder) {
     .prepare(
       `INSERT INTO orders (id, source, external_id, status, delivery_type, customer_name, customer_phone, customer_email,
          delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
-         delivery_fee_cents, tax_cents, tip_cents, total_cents, coupon_code, created_at, updated_at)
-       VALUES (?, 'WooCommerce', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         delivery_fee_cents, tax_cents, tip_cents, total_cents, coupon_code, payment_status, created_at, updated_at)
+       VALUES (?, 'WooCommerce', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          status = CASE
            WHEN excluded.status = 'cancelled' THEN 'cancelled'
@@ -160,13 +163,14 @@ export async function upsertWooOrder(db, wooOrder) {
          tax_cents = excluded.tax_cents,
          tip_cents = excluded.tip_cents,
          total_cents = excluded.total_cents,
+         payment_status = CASE WHEN excluded.payment_status = 'paid' THEN 'paid' ELSE orders.payment_status END,
          updated_at = excluded.updated_at
        RETURNING *`
     )
     .bind(
       o.id, o.external_id, o.status, o.delivery_type, o.customer_name, o.customer_phone, o.customer_email,
       o.delivery_address, o.delivery_time_slot, o.customer_notes, o.items_json, o.subtotal_cents, o.discount_cents,
-      o.delivery_fee_cents, o.tax_cents, o.tip_cents, o.total_cents, o.coupon_code, o.created_at, o.updated_at
+      o.delivery_fee_cents, o.tax_cents, o.tip_cents, o.total_cents, o.coupon_code, o.payment_status, o.created_at, o.updated_at
     )
     .first();
   // Link the order to its customer (created from the billing email/phone when new)

@@ -29,3 +29,8 @@ test('WooCommerce pickup date goes in front of the time slot', () => {
   assert.equal(o.delivery_time_slot, 'Thu, Nov 26 · 17:00 - 17:30');
   assert.equal(mapWooOrder({ id: 3, status: 'processing', billing: {}, line_items: [], meta_data: [{ key: 'exwfood_time_deli', value: '17:00 - 17:30' }] }).delivery_time_slot, '17:00 - 17:30');
 });
+
+test('a WordPress order that came through is paid; an unconfirmed one is not', () => {
+  const status = (s) => mapWooOrder({ id: 4, status: s, billing: {}, line_items: [] })?.payment_status;
+  assert.deepEqual(['processing', 'completed', 'on-hold', 'cancelled', 'pending'].map(status), ['paid', 'paid', 'in_store', 'in_store', undefined]);
+});

@@ -208,7 +208,7 @@ function orderDetail(o, inPanel) {
   const ps = payState(o);
   const sub = `${sourceText(o.source)}${open ? 'Open · ' + mins(o.created_at) + ' min' : o.status === 'cancelled' ? 'Cancelled' : 'Closed ' + fmtTime(o.closed_at || o.updated_at)}`;
   const confirm = U.confirmCancel === o.id
-    ? `<div class="callout"><span>Cancel ${esc(orderNo(o))}?${o.payment_status === 'paid' ? ' It was paid online: refund it in Clover.' : o.paid > 0 ? ` ${$m(o.paid)} was paid in store: give it back.` : ''}</span>
+    ? `<div class="callout"><span>Cancel ${esc(orderNo(o))}?${o.payment_status === 'paid' ? ` It was paid online: refund it in ${o.source === 'WooCommerce' ? 'WordPress' : 'Clover'}.` : o.paid > 0 ? ` ${$m(o.paid)} was paid in store: give it back.` : ''}</span>
        <span class="row"><button class="btn sm" data-act="keepOrder">Keep it</button><button class="btn sm danger" data-act="cancelOrder" data-id="${esc(o.id)}">Yes, cancel</button></span></div>` : '';
   return {
     title: `${esc(orderNo(o))} · ${esc(orderLabel(o))}`, sub,

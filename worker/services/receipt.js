@@ -211,6 +211,10 @@ function slipDish(it) {
   return KITCHEN_DISH[id] || kitchenName(id ?? null, it.name) || shortName(it.name);
 }
 
+// WordPress sends the noodle and the Dinner for Two / Four choice; if one is ever missing the slip says so.
+const missingChoice = (it) => (/ Low Mein or Shanghai Noodles$/.test(it.name) ? 'LM or SH'
+  : [92, 94].includes(it.id) && !(it.mods || []).some((m) => KITCHEN_MOD[m]) ? 'CKB or S/S PK' : '');
+
 /** Kitchen slip, printed once per order (owner, 2026-12): short names only, no prices, no set-dinner
  *  contents. Later changes are not printed: staff correct the paper by hand. t: toTicket shape. */
 export function ticketXml(t, o, { again = false } = {}) {
@@ -232,6 +236,7 @@ export function ticketXml(t, o, { again = false } = {}) {
     if (i) s.gap(10);
     s.dish(it.qty, isGf(it), slipDish(it), '', big);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, mid);
+    if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, mid);
   });
   if (notes.length) { s.rule(); note(); }
