@@ -201,8 +201,12 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
 // Only on the kitchen slip: dishes without a "short" in menu.json, and set-dinner choices, as the kitchen writes them.
 const KITCHEN_DISH = { 95: 'COMBO', 94: 'DIN 2', 96: 'DIN 3', 92: 'DIN 4', 91: 'DIN 5', 93: 'DIN 6', 90: 'DIN 8',
   47: 'Spicy Egg FR', 63: 'SHR TOMATO', 80: 'SHR EGG' };
+// WordPress orders that do not say which noodle (worker/lib/wooView.js).
+const KITCHEN_EITHER = { 'House Special': 'SP', Chicken: 'CK', Beef: 'BF', Shrimp: 'SHR', 'BBQ Pork': 'BBQ' };
 const KITCHEN_MOD = { 'Sweet & Sour Pork': 'S/S PK', 'Chicken Balls': 'CKB' };
 function slipDish(it) {
+  const either = KITCHEN_EITHER[/^(.+) Low Mein or Shanghai Noodles$/.exec(it.name)?.[1]];
+  if (either) return `${either} LM or SH`;
   const id = it.id ?? menuByName(it.name)?.id;
   return KITCHEN_DISH[id] || kitchenName(id ?? null, it.name) || shortName(it.name);
 }

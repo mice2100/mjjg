@@ -5,6 +5,7 @@ import { placeOfFee, cleanText, formatLocalDate, formatLocalTime, normalizeEmail
 import { buildQuote } from './pricing.js';
 import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
+import { wooView } from '../lib/wooView.js';
 import { shownSlot } from '../../web/src/lib/slots.js';
 import { findPaidOrders, isCloverConfigured } from './clover.js';
 import { loadComboMap, withComponents } from './combos.js';
@@ -260,6 +261,7 @@ export function toStaffOrder(row, payments = []) {
   } catch {
     /* keep empty */
   }
+  if (row.source === 'WooCommerce') ({ row, items } = wooView(row, items));
   return {
     id: row.id,
     source: row.source,
@@ -273,7 +275,7 @@ export function toStaffOrder(row, payments = []) {
     customer_notes: row.customer_notes || '', // about the food, for the whole order
     delivery_note: row.delivery_note || '', // for the driver
     items: items.map((it, i) => ({
-      id: it.id ?? null, // menu id; null for WooCommerce imports
+      id: it.id ?? null, // menu id; null for WordPress dishes we do not have (wooView.js)
       code: it.code || '',
       name: it.free ? `${it.name} (FREE)` : it.name,
       price: toDollars(it.price_cents), // per unit, options included

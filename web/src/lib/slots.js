@@ -106,7 +106,8 @@ function dayName(ymd) {
 
 /**
  * The half hour an order belongs to: { ymd, min }. Reads every time text the orders carry:
- * "6:30 – 7:00 PM", "Fri Nov 20 · 6:30 – 7:00 PM", "1:05 PM (in 20 min)", WordPress "Thu, Nov 26 · 17:00 - 17:30".
+ * "6:30 – 7:00 PM", "Fri Nov 20 · 6:30 – 7:00 PM", "1:05 PM (in 20 min)", WordPress "Thu, Nov 26 · 17:00 - 17:30"
+ * and "December 5, 2026 · 17:00 - 17:30".
  * Anything else (ASAP, Pick Up) is the half hour in which the order was placed.
  */
 export function orderSlot(text, createdAt) {
@@ -114,12 +115,12 @@ export function orderSlot(text, createdAt) {
   let { ymd, min } = placed;
   const raw = String(text || '');
   const dot = raw.lastIndexOf('·');
-  const day = dot > 0 && /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\s*$/.exec(raw.slice(0, dot));
+  const day = dot > 0 && /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?\s*$/.exec(raw.slice(0, dot));
   const month = day ? MONTH.findIndex((m) => m.toLowerCase() === day[1].toLowerCase()) : -1;
   if (month >= 0) {
     const on = (year) => `${year}-${String(month + 1).padStart(2, '0')}-${day[2].padStart(2, '0')}`;
     const year = Number(placed.ymd.slice(0, 4));
-    ymd = on(year) < addDays(placed.ymd, -180) ? on(year + 1) : on(year);
+    ymd = day[3] ? on(day[3]) : on(year) < addDays(placed.ymd, -180) ? on(year + 1) : on(year);
   }
   const t = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*[–-]\s*\d{1,2}:\d{2}\s*(AM|PM)?)?/i.exec(raw.slice(dot + 1));
   if (t) {
