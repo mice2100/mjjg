@@ -152,6 +152,7 @@ function receiptHtml(o) {
   const r = (a, b) => `<div class="r"><span>${a}</span><span>${b}</span></div>`;
   const cust = [o.customer_name ? 'Name: ' + esc(o.customer_name) : '', o.customer_phone ? 'Phone: ' + esc(o.customer_phone) : '',
     o.delivery_type === 'delivery' && o.delivery_address ? 'Deliver to: ' + esc(o.delivery_address) : '',
+    o.delivery_type === 'delivery' && o.delivery_note ? 'Driver note: ' + esc(o.delivery_note) : '',
     'Time: ' + esc(whenText(o)),
     o.customer_notes ? 'Notes: ' + esc(o.customer_notes) : ''].filter(Boolean).map((x) => `<div>${x}</div>`).join('');
   const paid = o.balance <= 0;

@@ -6,7 +6,7 @@
 function newDraft(type, extra = {}) {
   return {
     id: null, type, source: type === 'dinein' ? 'Walk-in' : 'Phone', table: null,
-    name: '', phone: '', addr: '', place: 'house', notes: '', slot: '', lines: [], disc: null, paid: 0,
+    name: '', phone: '', addr: '', place: 'house', notes: '', dnote: '', slot: '', lines: [], disc: null, paid: 0,
     pendingVoids: [], removed: [], dirty: false, created_at: new Date().toISOString(), ...extra,
   };
 }
@@ -14,7 +14,7 @@ function newDraft(type, extra = {}) {
 function draftFromOrder(o) {
   return {
     id: o.id, type: o.delivery_type, source: o.source, table: o.table_id,
-    name: o.customer_name, phone: digitsOf(o.customer_phone), addr: o.delivery_address, notes: o.customer_notes,
+    name: o.customer_name, phone: digitsOf(o.customer_phone), addr: o.delivery_address, notes: o.customer_notes, dnote: o.delivery_note || '',
     place: o.delivery_place || guessPlace(o.delivery_address),
     slot: /^(ASAP|Pick Up|Dine-in)$/i.test(o.delivery_time_slot || '') ? '' : o.delivery_time_slot || '',
     lines: o.items.filter((it) => it.id != null).map((it) => ({
@@ -77,7 +77,7 @@ function draftBody(d, send) {
     delivery_type: d.type, source: d.source, table_id: d.type === 'dinein' ? d.table : null,
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
     delivery_time_slot: d.type === 'dinein' ? '' : d.slot,
-    customer_notes: d.notes, discount: d.disc, send,
+    customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
     lines: d.lines.map((l) => ({ uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
   };
 }
@@ -219,7 +219,7 @@ function orderPanel(d) {
   } else {
     const who = [d.name, d.phone ? formatPhone(d.phone) : ''].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No customer yet</span>';
     fields = `<div class="field wide"><label>Customer</label>
-      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${who}${d.type === 'delivery' ? `<br><span class="muted">${d.addr ? esc(d.addr) : '<span class="st-danger">No delivery address</span>'}</span>` : ''}</span>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${who}${d.type === 'delivery' ? `<br><span class="muted">${d.addr ? esc(d.addr) : '<span class="st-danger">No delivery address</span>'}${d.dnote ? `<br>Driver: ${esc(d.dnote)}` : ''}</span>` : ''}</span>
       <button class="btn sm" data-act="editCustomer">${d.name || d.phone ? 'Edit' : 'Add'}</button></div>
       <div class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: <b class="${d.slot ? 'st-unsent' : ''}">${esc(d.slot || 'ASAP')}</b></div>
       ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;

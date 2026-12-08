@@ -318,6 +318,7 @@ const INPUT = {
   phone: (v) => setStartPhone(digitsOf(v)),
   name: (v) => { U.start.name = v; },
   notes: (v) => { U.start.notes = v; },
+  dnote: (v) => { U.start.dnote = v; },
   onote: (v) => { U.draft.notes = v; touch(); },
   apt: (v) => {
     const had = startPlace();

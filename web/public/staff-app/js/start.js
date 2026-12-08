@@ -8,7 +8,7 @@ function openStart(type, { pendingItem = null, phone = '', edit = false } = {}) 
   const d = edit ? U.draft : null;
   U.start = {
     edit, type: d ? d.type : type === 'delivery' ? 'delivery' : 'pickup',
-    phone: d ? d.phone : digitsOf(phone), name: d ? d.name : '', notes: d ? d.notes : '',
+    phone: d ? d.phone : digitsOf(phone), name: d ? d.name : '', notes: d ? d.notes : '', dnote: d ? d.dnote : '',
     slot: d ? d.slot : '', tmode: timeMode(d ? d.slot : ''), tdate: null, cal: 0,
     savedAddr: d && d.type === 'delivery' ? d.addr : '', place: d ? d.place : null, addrIdx: -1, street: '', apt: '', hotel: null,
     lookup: null, state: 'idle', err: '', seq: 0, hist: -1, pendingItem, tried: false, ac: { list: [], i: -1 },
@@ -241,7 +241,8 @@ function startModal() {
       ${slotsHtml()}
       <div class="field"><label for="s-name">Customer name</label><input id="s-name" class="input" value="${esc(s.name)}" autocomplete="off" data-input="name" ${e.name ? 'aria-invalid="true"' : ''}>${e.name ? `<span class="ferr">${e.name}</span>` : ''}</div>
       ${addrList}
-      <div class="field"><label for="s-notes">Order notes <span class="muted">(optional)</span></label><input id="s-notes" class="input" value="${esc(s.notes)}" placeholder="e.g. call on arrival, extra napkins" data-input="notes" maxlength="500"></div>
+      ${s.type === 'delivery' ? `<div class="field"><label for="s-dnote">Note for the driver <span class="muted">(optional, printed under the address)</span></label><input id="s-dnote" class="input" value="${esc(s.dnote)}" placeholder="e.g. side door, call on arrival" data-input="dnote" maxlength="200" autocomplete="off"></div>` : ''}
+      <div class="field"><label for="s-notes">Note for the whole order <span class="muted">(optional, for the kitchen)</span></label><input id="s-notes" class="input" value="${esc(s.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="notes" maxlength="500"></div>
       ${hist}
     </div>
   </div>`;
@@ -255,7 +256,7 @@ async function startGo(reorderIdx = null) {
   const s = U.start;
   s.tried = true;
   if (Object.keys(startErrors()).length) { renderModal(); return; }
-  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), slot: s.slot };
+  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), slot: s.slot };
   if (s.edit) {
     Object.assign(U.draft, fields);
     touch();

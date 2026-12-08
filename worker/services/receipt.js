@@ -38,10 +38,13 @@ const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
 const asap = (o) => !/\d/.test(o.delivery_time_slot || '');
 const slotText = (o) => (asap(o) ? 'ASAP' : plain(slotDateText(o.delivery_time_slot, o.created_at).replace(/\s*·\s*/, ', ')));
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
+// Deliveries stay in town: the slips leave out the city.
+const street = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '');
 const customer = (o) => (o.delivery_type === 'dinein' ? [] : [
   ...(o.customer_name ? [[o.customer_name, {}]] : []),
   ...(o.customer_phone ? [[o.customer_phone, { em: true }]] : []),
-  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[o.delivery_address, {}]] : []),
+  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[street(o.delivery_address), {}]] : []),
+  ...(o.delivery_type === 'delivery' && o.delivery_note ? [[`Note: ${o.delivery_note}`, { em: true }]] : []),
 ]);
 
 /** Splits text into lines of at most `width` characters, at spaces where possible. */
@@ -137,14 +140,16 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
-  s.head([[orderNo(o), { small: true }], [typeText(o), { small: true }]], customer(o)).rule();
-  s.row('Date', stamp(o.created_at));
+  s.head([[orderNo(o), { small: true }], [typeText(o), { small: true }]], [[stamp(o.created_at), {}], ...customer(o)]);
   if (o.delivery_type !== 'dinein') {
+    s.rule();
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
     s.row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', slotText(o), { em: !asap(o) });
   }
-  if (o.customer_notes) s.line(`NOTE: ${o.customer_notes}`, { align: 'center', em: true });
+  // A note for the whole order stands above the first dish and again below the last one, on both slips.
+  const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
+  note();
   for (const it of o.items) {
     const short = kitchenName(it.id, it.name), full = shortName(it.name);
     s.dish(it.qty, isGf(it), short || full, it.free ? 'FREE' : money(it.price * it.qty), { em: true });
@@ -154,6 +159,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
     if (it.note) s.indent(`* ${it.note}`);
     if (it.disc) s.row(`  ${discLabel(it.disc)}`, `-${money(it.disc_amount)}`);
   }
+  note();
   s.rule();
   const itemDisc = o.items.reduce((sum, it) => sum + Math.round((it.disc_amount || 0) * 100), 0);
   const orderDisc = Math.round(o.discount * 100) - itemDisc;
@@ -179,7 +185,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
 }
 
 // Only on the kitchen slip: dishes without a "short" in menu.json, and set-dinner choices, as the kitchen writes them.
-const KITCHEN_DISH = { 95: 'COMBO', 94: 'DINNER 2', 96: 'PLATTER 3+', 92: 'DINNER 4', 91: 'DINNER 5', 93: 'DINNER 6', 90: 'DINNER 8',
+const KITCHEN_DISH = { 95: 'COMBO', 94: 'DIN 2', 96: 'DIN 3', 92: 'DIN 4', 91: 'DIN 5', 93: 'DIN 6', 90: 'DIN 8',
   47: 'Spicy Egg FR', 63: 'SHR TOMATO', 80: 'SHR EGG' };
 const KITCHEN_MOD = { 'Sweet & Sour Pork': 'S/S PK', 'Chicken Balls': 'CKB' };
 function slipDish(it) {
@@ -200,7 +206,6 @@ export function ticketXml(t, o, { again = false } = {}) {
     s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, mid);
   }
   s.rule('=');
-  // A note for the whole order stands above the first dish and again below the last one.
   const notes = [o.customer_notes, t.note].filter(Boolean);
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }

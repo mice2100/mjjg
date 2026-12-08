@@ -93,8 +93,8 @@ export async function createOrder(db, input, ctx) {
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone, customer_email,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
            delivery_fee_cents, tax_cents, tip_cents, tip_choice, total_cents, coupon_code, payment_status, public_token,
-           created_at, updated_at)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           created_at, updated_at, delivery_note)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, quote.delivery_type, customerId, name, phone, email || null,
@@ -104,7 +104,8 @@ export async function createOrder(db, input, ctx) {
         JSON.stringify(items),
         quote.subtotal_cents, quote.discount_cents, quote.delivery_fee_cents, quote.tax_cents,
         quote.tip_cents, source === 'Web' ? quote.tip_choice : null, quote.total_cents,
-        quote.coupon?.code || null, paymentStatus, publicToken, at, at
+        quote.coupon?.code || null, paymentStatus, publicToken, at, at,
+        quote.delivery_type === 'delivery' ? cleanText(input.delivery_note, 200) || null : null
       ),
   ];
   // Online orders join the customer's stats and saved addresses once paid (markOrderPaid).
@@ -268,7 +269,8 @@ export function toStaffOrder(row, payments = []) {
     customer_email: row.customer_email || '',
     delivery_address: row.delivery_address || '',
     delivery_time_slot: row.delivery_time_slot || '',
-    customer_notes: row.customer_notes || '',
+    customer_notes: row.customer_notes || '', // about the food, for the whole order
+    delivery_note: row.delivery_note || '', // for the driver
     items: items.map((it, i) => ({
       id: it.id ?? null, // menu id; null for WooCommerce imports
       code: it.code || '',

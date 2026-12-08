@@ -131,11 +131,19 @@ test('kitchen slip: short names, no prices, no set-dinner contents, the order no
     { qty: 1, name: 'Dinner for Two', mods: ['Sweet & Sour Pork'], components: [{ name: 'SpR', qty: 2 }], note: '' },
     { qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }] }, o));
   assert.ok(!t.some((l) => /\$|SpR|PRE-ORDER/.test(l)));
-  assert.ok(t.includes('1x DINNER 2') && t.includes('  - S/S PK') && t.includes('  ** no onion') && t.some((l) => /^2x  GF  /.test(l)));
+  assert.ok(t.includes('1x DIN 2') && t.includes('  - S/S PK') && t.includes('  ** no onion') && t.some((l) => /^2x  GF  /.test(l)));
   assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 21));
   const at = t.flatMap((l, i) => (l === '** No extra MSG **' ? [i] : []));
-  assert.ok(at.length === 2 && at[0] < t.indexOf('1x DINNER 2') && at[1] > t.indexOf('  ** no onion'));
+  assert.ok(at.length === 2 && at[0] < t.indexOf('1x DIN 2') && at[1] > t.indexOf('  ** no onion'));
   assert.equal(t[0], 'ORD-1Zoe'); // same line, the name is moved to the right edge
+});
+
+test('delivery: street only, the driver note below it, the order note around the dishes', () => {
+  const c = paper(receiptXml({ ...ORDER, delivery_type: 'delivery', delivery_address: 'Best Western Plus Moose Jaw, 350 Diefenbaker Dr, Room 111, Moose Jaw, SK S6J 1N2', delivery_note: 'Side door', customer_notes: 'No onion' }, 'customer'));
+  assert.ok(!c.some((l) => /S6J|, SK$|^Moose Jaw/.test(l)) && c.some((l) => l.endsWith('Best Western Plus Moose Jaw,')));
+  assert.ok(c.indexOf('Note: Side door') > c.findIndex((l) => l.includes('Room 111')));
+  const at = c.flatMap((l, i) => (l === '** No onion **' ? [i] : [])), dish = c.findIndex((l) => l.startsWith('1x'));
+  assert.ok(at.length === 2 && at[0] < dish && at[1] > dish && c[at[0] - 1].startsWith('=='));
 });
 
 test('ordered ahead: marked, with the day', () => {

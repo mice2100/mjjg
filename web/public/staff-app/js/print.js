@@ -33,6 +33,9 @@ document.addEventListener('click', (e) => {
   else if (e.target.closest('.pmitem')) wrap.classList.remove('open');
 });
 
+// Deliveries stay in town: receipts leave out the city (street() in worker/services/receipt.js).
+const streetOnly = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '');
+
 function thermalHtml(o, mm, copy = 'customer') {
   const merchant = copy === 'merchant';
   const money = (n) => '$' + Number(n).toFixed(2);
@@ -60,6 +63,7 @@ function thermalHtml(o, mm, copy = 'customer') {
   const pays = (o.payments || []).map((p) => row(`${esc(p.label)} ${esc(p.method.toUpperCase())}`, money(p.amount))
     + (p.tendered != null ? row('&nbsp;&nbsp;Cash received', money(p.tendered)) + row('&nbsp;&nbsp;Change', money(p.change)) : '')).join('');
   const stamp = o.payment_status === 'paid' ? 'PAID ONLINE' : o.balance <= 0 ? 'PAID' : ''; // unpaid: the total says it
+  const note = o.customer_notes ? `<div class="note">** ${esc(o.customer_notes)} **</div>` : ''; // whole order: above and below the dishes
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(orderNo(o))}</title><style>
     @page { size: ${mm}mm auto; margin: 0; }
     * { box-sizing: border-box; color: #000 !important; background: none !important; }
@@ -82,7 +86,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     .sub { padding-left: 14px; font-size: ${mm === 58 ? 11 : 12}px; }
     .gf { display: inline-block; border: 2px solid #000; padding: 0 4px; font: 800 ${mm === 58 ? 11 : 13}px/1.2 Arial, sans-serif; }
     .grand { font: 800 ${mm === 58 ? 15 : 18}px/1.3 Arial, Helvetica, sans-serif; margin-top: 3px; }
-    .note { border: 2px solid #000; padding: 3px 5px; margin: 5px 0; font-weight: 700; text-align: center; }
+    .note { padding: 0 5px; margin: 5px 0; font-weight: 700; text-align: center; }
     .pay { text-align: center; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; border: 2px solid #000; padding: 4px; margin-top: 6px; }
     .foot { margin-top: 8px; font-size: ${mm === 58 ? 10 : 11}px; }
   </style></head><body>
@@ -90,14 +94,13 @@ function thermalHtml(o, mm, copy = 'customer') {
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
     <div class="head"><div class="no">${esc(orderNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
-      ${o.delivery_type !== 'dinein' ? `<div class="who">${[esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : '', o.delivery_type === 'delivery' ? esc(o.delivery_address || '') : ''].filter(Boolean).join('<br>')}</div>` : ''}</div>
-    <hr>
-    ${row('Date', `${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`)}
+      ${o.delivery_type !== 'dinein' ? `<div class="who">${[`${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`, esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : '', o.delivery_type === 'delivery' ? esc(streetOnly(o.delivery_address || '')) : '',
+        o.delivery_type === 'delivery' && o.delivery_note ? `<b>Note: ${esc(o.delivery_note)}</b>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
+    ${o.delivery_type !== 'dinein' ? '<hr>' : ''}
     ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
     ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', /\d/.test(o.delivery_time_slot || '') ? `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at))}</b>` : 'ASAP') : ''}
-    ${o.customer_notes ? `<div class="note">NOTE: ${esc(o.customer_notes)}</div>` : ''}
     <hr class="solid">
-    ${items}
+    ${note}${items}${note}
     <hr>
     ${totals}
     <hr class="solid">

@@ -299,6 +299,7 @@ function render() {
   $('[data-to-checkout]').disabled = count === 0 || !canOrder();
   $$('.seg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === state.delivery_type)));
   $('[data-address-field]').hidden = state.delivery_type !== 'delivery';
+  $('[data-delivery-note]').hidden = state.delivery_type !== 'delivery';
   $$('[data-add]').forEach((b) => {
     const id = Number(b.dataset.add);
     const q = qtyOf(id);
@@ -462,6 +463,7 @@ async function placeOrder(event) {
     customer_email: form.customer_email.value.trim(),
     delivery_address: form.delivery_address.value.trim(),
     customer_notes: form.customer_notes.value.trim(),
+    delivery_note: state.delivery_type === 'delivery' ? form.delivery_note.value.trim() : '',
     time_slot: timeChoice,
     tip: state.tip,
     marketing_opt_in: form.marketing_opt_in.checked,

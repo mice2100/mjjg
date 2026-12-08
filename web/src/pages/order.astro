@@ -136,12 +136,13 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
               <ul class="street-list" id="street-list" role="listbox" aria-label="Matching streets" data-street-list hidden></ul>
               <small class="hint">Apartment, condo or hotel? The unit or room number is required, e.g. 123 Main St N, Apt 4.</small>
             </div>
+            <div class="field" data-delivery-note hidden><label for="f-dnote">Note for the driver (optional)</label><input id="f-dnote" name="delivery_note" maxlength="200" autocomplete="off" placeholder="e.g. side door, please call when you arrive" /></div>
             <div class="field" data-time-field hidden>
               <label for="f-time" data-time-label>Pickup time</label>
               <select id="f-time" name="time_slot"></select>
               <span class="time-note" role="status" data-time-note hidden></span>
             </div>
-            <div class="field"><label for="f-notes">Notes for the kitchen (optional)</label><textarea id="f-notes" name="customer_notes" rows="2" maxlength="500"></textarea></div>
+            <div class="field"><label for="f-notes">Note for the kitchen, whole order (optional)</label><textarea id="f-notes" name="customer_notes" rows="2" maxlength="500" placeholder="e.g. no onion"></textarea></div>
             <label class="check"><input type="checkbox" name="marketing_opt_in" /> <span>Email me about new dishes and special offers from Jade Garden. You can unsubscribe at any time.</span></label>
             <div class="tips" role="group" aria-labelledby="tips-head">
               <div class="tips-head" id="tips-head">Add a tip for our team</div>

@@ -236,8 +236,8 @@ export async function createStaffOrder(db, body) {
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
            delivery_fee_cents, tax_cents, tip_cents, total_cents, payment_status, table_id, guests,
-           staff_discount_json, created_at, updated_at)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'in_store', ?, ?, ?, ?, ?)`
+           staff_discount_json, created_at, updated_at, delivery_note)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'in_store', ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, deliveryType, customerId, cust.name, cust.phone || null, cust.address || null,
@@ -245,7 +245,8 @@ export async function createStaffOrder(db, body) {
         cleanText(body.customer_notes, 500) || null,
         JSON.stringify(stored), totals.subtotal_cents, totals.discount_cents, totals.delivery_fee_cents,
         totals.tax_cents, totals.total_cents, tableId, guests,
-        orderDiscount ? JSON.stringify(orderDiscount) : null, at, at
+        orderDiscount ? JSON.stringify(orderDiscount) : null, at, at,
+        deliveryType === 'delivery' ? cleanText(body.delivery_note, 200) || null : null
       ),
     ...afterOrderChange(db, { status: 'pending', payment_status: 'in_store', delivery_type: deliveryType,
       delivery_address: cust.address, created_at: at }, customerId),
@@ -326,7 +327,7 @@ export async function updateStaffOrder(db, id, body) {
         `UPDATE orders SET delivery_type = ?, customer_id = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
            customer_notes = ?, delivery_time_slot = ?, items_json = ?, subtotal_cents = ?, discount_cents = ?, delivery_fee_cents = ?,
            tax_cents = ?, total_cents = ?, table_id = ?, guests = ?, staff_discount_json = ?, pending_voids_json = ?,
-           updated_at = ?
+           delivery_note = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`
       )
       .bind(
@@ -340,6 +341,7 @@ export async function updateStaffOrder(db, id, body) {
         body.guests !== undefined ? Math.floor(Number(body.guests)) || null : row.guests,
         orderDiscount ? JSON.stringify(orderDiscount) : null,
         body.send || !pendingVoids.length ? null : JSON.stringify(pendingVoids),
+        deliveryType !== 'delivery' ? null : body.delivery_note !== undefined ? cleanText(body.delivery_note, 200) || null : row.delivery_note,
         at, id
       )
   );
