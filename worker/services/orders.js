@@ -5,6 +5,7 @@ import { placeOfFee, cleanText, formatLocalDate, formatLocalTime, normalizeEmail
 import { buildQuote } from './pricing.js';
 import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
+import { inSlipOrder } from '../lib/menu.js';
 import { wooView } from '../lib/wooView.js';
 import { shownSlot } from '../../web/src/lib/slots.js';
 import { findPaidOrders, isCloverConfigured } from './clover.js';
@@ -275,7 +276,7 @@ export function toStaffOrder(row, payments = []) {
     delivery_time_slot: shownSlot(row.delivery_time_slot, row.delivery_type, row.paid_at || row.created_at),
     customer_notes: row.customer_notes || '', // about the food, for the whole order
     delivery_note: row.delivery_note || '', // for the driver
-    items: items.map((it, i) => ({
+    items: inSlipOrder(items.map((it, i) => ({
       id: it.id ?? null, // menu id; null for WordPress dishes we do not have (wooView.js)
       code: it.code || '',
       name: it.free ? `${it.name} (FREE)` : it.name,
@@ -290,7 +291,7 @@ export function toStaffOrder(row, payments = []) {
       note: it.note || '',
       disc: it.disc || null,
       disc_amount: toDollars(it.disc_cents),
-    })),
+    }))),
     subtotal: toDollars(row.subtotal_cents),
     discount: toDollars(row.discount_cents),
     coupon_code: row.coupon_code || '',

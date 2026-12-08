@@ -10,7 +10,7 @@
 // changed since the last send (NEW, ADD, VOID or CHANGE).
 
 import { HttpError } from '../lib/http.js';
-import { getMenuItem, priceCents } from '../lib/menu.js';
+import { getMenuItem, inSlipOrder, priceCents } from '../lib/menu.js';
 import { MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { loadComboMap, withComponents } from './combos.js';
@@ -424,7 +424,7 @@ export const toTicket = (r) => ({
   id: r.id,
   order_id: r.order_id,
   kind: r.kind,
-  items: parse(r.items_json, []),
+  items: inSlipOrder(parse(r.items_json, [])),
   voids: parse(r.voids_json, []),
   note: r.note || '',
   created_at: r.created_at,

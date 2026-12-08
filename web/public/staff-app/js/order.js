@@ -226,7 +226,7 @@ function orderPanel(d) {
       <div class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: <b class="${d.slot ? 'st-unsent' : ''}">${esc(d.slot || S.slots.soonText(d.type))}</b></div>
       ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;
   }
-  const lines = d.lines.map((l) => {
+  const lines = [...d.lines].sort((a, b) => lastRank(a) - lastRank(b)).map((l) => {
     const nq = l.qty - l.sent;
     const chip = l.sent === 0 ? '<span class="pill st-new">New</span>' : nq > 0 ? `<span class="pill st-new">+${nq} new</span>` : '<span class="pill st-sent">Sent</span>';
     return `<div class="line">
