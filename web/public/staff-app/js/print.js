@@ -2,11 +2,11 @@
 // a narrow black-and-white receipt goes through a hidden frame, so the staff screen is never
 // printed. In the print dialog choose the receipt printer and set Margins to "None".
 // The paper width is remembered per device (the "Paper: 80 mm" button in the top bar).
-// Two copies: the customer receipt (plain dish names) and the merchant receipt (the restaurant's
-// copy: set-dinner contents with counts, as staff read them, and a signature line when unpaid).
+// Two copies with the same layout (owner, 2026-12): the merchant receipt also lists what is in a
+// set dinner, with counts, as staff read them. "Gluten free" is only the GF badge, not a second line.
 'use strict';
 
-const RESTAURANT = { name: 'JADE GARDEN', sub: 'RESTAURANT', address: '471 Main St N, Moose Jaw, SK S6H 0W5', phone: '(306) 694-5566' };
+const RESTAURANT = { name: 'JADE GARDEN RESTAURANT', address: '471 Main St N, Moose Jaw, SK S6H 0W5', phone: '(306) 694-5566' };
 
 function receiptMm() {
   try { return localStorage.getItem('jg_receipt_mm') === '58' ? 58 : 80; } catch { return 80; }
@@ -41,11 +41,8 @@ function thermalHtml(o, mm, copy = 'customer') {
   const items = o.items.map((it) => `
     <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(shortOf(it.id ?? it.name) || shortName(it.name))}</b>`, it.free ? 'FREE' : money(it.price * it.qty))}
       ${shortOf(it.id ?? it.name) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
-      ${(it.mods || []).map((m) => `<div class="sub">- ${gfText(m.n) ? `<b>${esc(m.n.toUpperCase())}</b>` : esc(m.n)}${m.price ? ' +' + money(m.price) : ''}</div>`).join('')}
-      ${/* customer copy: plain dish names, no counts, sauces or containers; merchant copy: as staff read them */ ''}
-      ${merchant
-    ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('')
-    : (it.components || []).map((c) => (S.names ? S.names.customerName(c.name) : shortName(c.name))).filter(Boolean).map((n) => `<div class="sub">- ${esc(n)}</div>`).join('')}
+      ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price ? ' +' + money(m.price) : ''}</div>`).join('')}
+      ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}
       ${it.note ? `<div class="sub">* ${esc(it.note)}</div>` : ''}
       ${it.disc ? row(`&nbsp;&nbsp;${discLabel(it.disc)}`, '-' + money(it.disc_amount)) : ''}
     </div>`).join('');
@@ -61,16 +58,17 @@ function thermalHtml(o, mm, copy = 'customer') {
   ].join('');
   const pays = (o.payments || []).map((p) => row(`${esc(p.label)} ${esc(p.method.toUpperCase())}`, money(p.amount))
     + (p.tendered != null ? row('&nbsp;&nbsp;Cash received', money(p.tendered)) + row('&nbsp;&nbsp;Change', money(p.change)) : '')).join('');
-  const stamp = o.payment_status === 'paid' ? 'PAID ONLINE' : o.balance <= 0 ? 'PAID' : `COLLECT ${money(o.balance)}`;
+  const stamp = o.payment_status === 'paid' ? 'PAID ONLINE' : o.balance <= 0 ? 'PAID' : ''; // unpaid: the total says it
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(orderNo(o))}</title><style>
     @page { size: ${mm}mm auto; margin: 0; }
     * { box-sizing: border-box; color: #000 !important; background: none !important; }
     html, body { margin: 0; padding: 0; }
     body { width: ${mm === 58 ? 48 : 72}mm; margin: 0 auto; padding: 3mm 0 6mm; font: ${mm === 58 ? 11 : 13}px/1.35 "Courier New", Courier, monospace; }
     .c { text-align: center; }
-    .brand { font: 800 ${mm === 58 ? 18 : 22}px/1.1 Arial, Helvetica, sans-serif; letter-spacing: 1px; }
-    .big { font: 800 ${mm === 58 ? 20 : 26}px/1.2 Arial, Helvetica, sans-serif; margin: 4px 0; }
-    .tag { display: inline-block; border: 2px solid #000; padding: 1px 10px; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; margin: 2px 0; }
+    .brand { font: 800 ${mm === 58 ? 12 : 18}px/1.3 Arial, Helvetica, sans-serif; white-space: nowrap; }
+    .addr { font: ${mm === 58 ? 9.5 : 13}px/1.35 Arial, Helvetica, sans-serif; white-space: nowrap; }
+    .big { font: 800 ${mm === 58 ? 14 : 17}px/1.2 Arial, Helvetica, sans-serif; margin: 2px 0; }
+    .tag { display: inline-block; border: 2px solid #000; padding: 1px 8px; font: 800 ${mm === 58 ? 11 : 13}px Arial, sans-serif; margin: 2px 0; }
     .phone { font: 800 ${mm === 58 ? 15 : 18}px Arial, sans-serif; }
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
     hr.solid { border-top: 2px solid #000; }
@@ -83,14 +81,12 @@ function thermalHtml(o, mm, copy = 'customer') {
     .grand { font: 800 ${mm === 58 ? 15 : 18}px/1.3 Arial, Helvetica, sans-serif; margin-top: 3px; }
     .note { border: 2px solid #000; padding: 3px 5px; margin: 5px 0; font-weight: 700; }
     .pay { text-align: center; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; border: 2px solid #000; padding: 4px; margin-top: 6px; }
-    .copy { font: 800 ${mm === 58 ? 12 : 14}px Arial, sans-serif; letter-spacing: 2px; margin-bottom: 2px; }
-    .sign { margin-top: 18px; border-top: 1px solid #000; padding-top: 2px; text-align: center; font-size: ${mm === 58 ? 10 : 11}px; }
     .foot { margin-top: 8px; font-size: ${mm === 58 ? 10 : 11}px; }
   </style></head><body>
-    <div class="c"><div class="brand">${RESTAURANT.name}</div><div>${RESTAURANT.sub}</div>
-      <div>${RESTAURANT.address}</div><div>${RESTAURANT.phone}</div></div>
+    <div class="c"><div class="brand">${RESTAURANT.name}</div>
+      <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
-    <div class="c"><div class="copy">${merchant ? 'MERCHANT COPY' : 'CUSTOMER COPY'}</div><div class="big">${esc(orderNo(o))}</div><div class="tag">${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div></div>
+    <div class="c"><div class="big">${esc(orderNo(o))}</div><div class="tag">${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div></div>
     ${row('Date', `${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`)}
     ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', esc(o.delivery_time_slot && !/^(ASAP|Pick Up)$/i.test(o.delivery_time_slot) ? o.delivery_time_slot : 'ASAP')) : ''}
     ${o.delivery_type !== 'dinein' ? `<hr>
@@ -104,9 +100,8 @@ function thermalHtml(o, mm, copy = 'customer') {
     ${totals}
     <hr class="solid">
     ${row('TOTAL', money(o.total), 'grand')}
-    ${pays ? '<hr>' + pays : ''}
-    <div class="pay">${stamp}</div>
-    ${merchant && o.balance > 0 && o.payment_status !== 'paid' ? '<div class="sign">Signature</div>' : ''}
+    ${pays ? '<hr>' + pays + (stamp ? '' : row('<b>Balance due</b>', `<b>${money(o.balance)}</b>`)) : ''}
+    ${stamp ? `<div class="pay">${stamp}</div>` : ''}
     <div class="c foot">Thank you!<br>Printed ${printed}</div>
   </body></html>`;
 }

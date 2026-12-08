@@ -58,7 +58,7 @@ const itemCount = () => state.lines.reduce((a, l) => a + l.qty, 0);
 const qtyOf = (id) => state.lines.filter((l) => l.id === id).reduce((a, l) => a + l.qty, 0);
 
 // ---- dish options (same groups as the POS; the server checks and prices them) ----
-const groupsFor = (id) => groups.filter((g) => g.item_ids.includes(id));
+const groupsFor = (id) => groups.filter((g) => g.item_ids.includes(id)).sort((a, b) => (b.id === 'gluten_free') - (a.id === 'gluten_free')); // gluten free first
 // A dish opens the choice window when it has a required choice or an option that costs extra.
 // Spicy dishes (chilli icon) and gluten free dishes (GF badge) open it too: spice level / gluten free.
 const needsChoice = (id) => groupsFor(id).some((g) => g.min > 0 || g.id === 'spice' || g.id === 'gluten_free' || g.options.some((o) => o.price_cents > 0));

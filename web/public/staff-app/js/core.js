@@ -130,7 +130,8 @@ const MINE = new Set(); // orders created on this device (no ringtone for them)
 // ---------- money (mirror of worker/services/staffOrders.js) ----------
 const discCents = (d, base) => (!d ? 0 : d.t === 'pct' ? Math.round((base * d.v) / 100) : Math.min(d.v, base));
 const discLabel = (d) => (d.t === 'pct' ? (d.v >= 100 ? 'Comp' : d.v + '% off') : $c(d.v) + ' off');
-function groupsFor(itemId) { return S.groups.filter((g) => g.item_ids.includes(itemId)); }
+// Gluten free is always the first option (owner, 2026-12); the others keep their order.
+function groupsFor(itemId) { return S.groups.filter((g) => g.item_ids.includes(itemId)).sort((a, b) => (b.id === 'gluten_free') - (a.id === 'gluten_free')); }
 // Dishes that can be made gluten free (the gluten_free option group).
 const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_ids.includes(itemId));
 // Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
