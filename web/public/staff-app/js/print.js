@@ -76,8 +76,9 @@ function thermalHtml(o, mm, copy = 'customer') {
     .row .l { flex: 1; word-break: break-word; }
     .row .r { white-space: nowrap; text-align: right; }
     .item { margin: 4px 0; font-size: ${mm === 58 ? 12 : 14}px; }
+    .item .l b { font: 800 ${mm === 58 ? 12 : 14}px/1.35 Arial, Helvetica, sans-serif; } /* narrow: "GF Gluten Free Combo" fits one line on 80 mm */
     .sub { padding-left: 14px; font-size: ${mm === 58 ? 11 : 12}px; }
-    .gf { display: inline-block; border: 2px solid #000; padding: 0 4px; font: 800 ${mm === 58 ? 12 : 14}px/1.2 Arial, sans-serif; }
+    .gf { display: inline-block; border: 2px solid #000; padding: 0 4px; font: 800 ${mm === 58 ? 11 : 13}px/1.2 Arial, sans-serif; }
     .grand { font: 800 ${mm === 58 ? 15 : 18}px/1.3 Arial, Helvetica, sans-serif; margin-top: 3px; }
     .note { border: 2px solid #000; padding: 3px 5px; margin: 5px 0; font-weight: 700; }
     .pay { text-align: center; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; border: 2px solid #000; padding: 4px; margin-top: 6px; }
