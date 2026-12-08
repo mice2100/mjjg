@@ -188,7 +188,7 @@ function aptInput(e) {
 
 function startErrors() {
   const s = U.start, e = {};
-  if (s.skip && !s.skipNo.trim()) e.skip = 'Enter the order number shown on the Skip tablet.';
+  if (s.skip && !/^\d{5}$/.test(s.skipNo)) e.skip = 'Enter the 5-digit order number shown on the Skip tablet.';
   if (s.phone && s.phone.length !== 10) e.phone = 'Enter all 10 digits, or clear it for a walk-in.';
   if (s.type === 'delivery' && s.phone.length !== 10) e.phone = 'Delivery needs a phone number.';
   if (s.type === 'pickup' && !s.skip && !s.phone && !s.name.trim()) e.name = 'Enter a name or a phone number.';
@@ -203,7 +203,7 @@ function startErrors() {
 
 function skipModal() {
   const s = U.start, e = s.tried ? startErrors() : {};
-  const body = `<div class="field"><label for="s-skip">Skip order number <span class="req">*</span></label><input id="s-skip" class="input" value="${esc(s.skipNo)}" placeholder="As shown on the Skip tablet" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" data-input="skipno" ${e.skip ? 'aria-invalid="true"' : ''}>${e.skip ? `<span class="ferr">${e.skip}</span>` : ''}</div>
+  const body = `<div class="field"><label for="s-skip">Skip order number <span class="req">*</span></label><input id="s-skip" class="input" value="${esc(s.skipNo)}" placeholder="5 digits, as shown on the Skip tablet" inputmode="numeric" autocomplete="off" data-input="skipno" ${e.skip ? 'aria-invalid="true"' : ''}>${e.skip ? `<span class="ferr">${e.skip}</span>` : ''}</div>
     <div class="field"><label for="s-name">Customer name <span class="muted">(optional)</span></label><input id="s-name" class="input" value="${esc(s.name)}" autocomplete="off" data-input="name"></div>
     ${slotsHtml()}
     <div class="field"><label for="s-notes">Note for the whole order <span class="muted">(optional, for the kitchen)</span></label><input id="s-notes" class="input" value="${esc(s.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="notes" maxlength="500"></div>`;
@@ -271,7 +271,7 @@ async function startGo(reorderIdx = null) {
   const s = U.start;
   s.tried = true;
   if (Object.keys(startErrors()).length) { renderModal(); return; }
-  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), slot: s.slot, skip: s.skip ? s.skipNo.trim().replace(/^#\s*/, '').toUpperCase() : '' };
+  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), slot: s.slot, skip: s.skip ? s.skipNo : '' };
   if (s.edit) {
     Object.assign(U.draft, fields);
     touch();

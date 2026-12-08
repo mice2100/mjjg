@@ -161,7 +161,8 @@ function receiptHtml(o) {
     + (it.mods || []).map((m) => `<div class="s">${modHtml(m.n, m.price ? ' +' + $m(m.price) : '')}</div>`).join('')
     + (it.components || []).map((c) => `<div class="s">↳ ${c.qty * it.qty}× ${esc(shortName(c.name))}</div>`).join('')
     + (it.note ? `<div class="s">Note: ${esc(it.note)}</div>` : '')
-    + (it.disc ? r(`&nbsp;&nbsp;${discLabel(it.disc)}`, '−' + $m(it.disc_amount)) : '')).join('');
+    + (it.disc ? r(`&nbsp;&nbsp;${discLabel(it.disc)}`, '−' + $m(it.disc_amount)) : '')).join('')
+    + (o.utensils || []).map((u) => r(`<b>${u.qty} ${esc(u.name)}</b>`, '')).join('');
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
   const orderDisc = cents(o.discount) - itemDisc;
   return `<div class="receipt">

@@ -292,6 +292,8 @@ export function toStaffOrder(row, payments = []) {
       disc: it.disc || null,
       disc_amount: toDollars(it.disc_cents),
     }))),
+    // Skip customers ask for these; below the drinks on screens and slips.
+    utensils: [['cutlery', 'Cutlery'], ['chopsticks', 'Chopsticks']].filter(([k]) => row[k] > 0).map(([k, name]) => ({ k, name, qty: row[k] })),
     subtotal: toDollars(row.subtotal_cents),
     discount: toDollars(row.discount_cents),
     coupon_code: row.coupon_code || '',

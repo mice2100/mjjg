@@ -162,7 +162,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
-  s.head([[orderNo(o), { small: true }], [typeText(o), { small: true }]], [[stamp(o.created_at), {}], ...customer(o, true)]);
+  s.head([[orderNo(o), o.skip_no ? { em: true, h: 2 } : { small: true }], [typeText(o), { small: true }]], [[stamp(o.created_at), {}], ...customer(o, true)]);
   if (o.delivery_type !== 'dinein') {
     s.rule();
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
@@ -181,6 +181,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
     if (it.note) s.indent(`* ${it.note}`);
     if (it.disc && prices) s.row(`  ${discLabel(it.disc)}`, `-${money(it.disc_amount)}`);
   }
+  for (const u of o.utensils || []) s.dish(u.qty, false, u.name, '', { em: true });
   note();
   s.rule();
   if (!prices) {
@@ -251,6 +252,7 @@ export function ticketXml(t, o, { again = false } = {}) {
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, mid);
   });
+  for (const u of o.utensils || []) s.gap(10).dish(u.qty, false, u.name, '', big);
   if (notes.length) { s.rule(); note(); }
   // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
   if (o.delivery_type === 'delivery') {

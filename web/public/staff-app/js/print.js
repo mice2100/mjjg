@@ -54,7 +54,7 @@ function thermalHtml(o, mm, copy = 'customer') {
       ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}
       ${it.note ? `<div class="sub">* ${esc(it.note)}</div>` : ''}
       ${it.disc && prices ? row(`&nbsp;&nbsp;${discLabel(it.disc)}`, '-' + money(it.disc_amount)) : ''}
-    </div>`).join('');
+    </div>`).join('') + (o.utensils || []).map((u) => `<div class="item">${row(`<b>${u.qty} &times; ${esc(u.name)}</b>`, '')}</div>`).join('');
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
   const orderDisc = cents(o.discount) - itemDisc;
   const totals = [
@@ -79,6 +79,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     .addr { font: ${mm === 58 ? 9.5 : 13}px/1.35 Arial, Helvetica, sans-serif; white-space: nowrap; }
     .head { display: flex; justify-content: space-between; gap: 8px; }
     .head .no { font-size: ${mm === 58 ? 9.5 : 11}px; white-space: nowrap; }
+    .head .skipno { font: 800 ${mm === 58 ? 14 : 18}px/1.2 Arial, Helvetica, sans-serif; }
     .head .to { font: 800 ${mm === 58 ? 12 : 15}px/1.25 Arial, Helvetica, sans-serif; }
     .head .who { text-align: right; max-width: 70%; }
     .tag { display: inline-block; border: 2px solid #000; padding: 1px 8px; font: 800 ${mm === 58 ? 11 : 13}px Arial, sans-serif; margin: 2px 0; }
@@ -99,7 +100,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     <div class="c"><div class="brand">${RESTAURANT.name}</div>
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
-    <div class="head"><div class="no">${esc(paperNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
+    <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
       ${o.delivery_type !== 'dinein' ? `<div class="who">${[`${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
         o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' ? '<hr>' : ''}

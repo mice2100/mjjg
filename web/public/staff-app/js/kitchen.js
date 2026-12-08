@@ -26,6 +26,7 @@ function ticketHtml(t) {
       ${e.mods.length ? `<div class="tk-mods">${e.mods.map((n) => modHtml(n)).join(', ')}</div>` : ''}
       ${(e.components || []).map((c) => `<div class="tk-comp">↳ ${c.qty * e.qty}× ${esc(shortName(c.name))}</div>`).join('')}
       ${e.note ? `<div class="tk-note">** ${esc(e.note)}</div>` : ''}</li>`).join('');
+  const utensils = t.whole || t.kind === 'NEW' ? (o.utensils || []).map((u) => `<li class="tk-item"><b>${u.qty}×</b> ${esc(u.name)}</li>`).join('') : '';
   const voids = t.voids.map((e) => `<li class="void"><b>${e.qty}×</b> ${esc(shortName(e.name))}</li>`).join('');
   const dine = o.delivery_type === 'dinein';
   const pay = t.whole ? (o.payment_status === 'paid' ? `<span class="tk-pay ok">${o.skip_no ? 'PAID ON SKIP' : 'PAID ONLINE'}</span>` : o.balance > 0 ? `<span class="tk-pay due">COLLECT ${$m(o.balance)}</span>` : '') : '';
@@ -37,7 +38,7 @@ function ticketHtml(t) {
       <div class="tk-sub"><span>${esc(orderLabel(o))}</span><span class="kind ${t.kind}">${kl}</span></div>
       <div class="tk-sub"><span>${sourceTag(o)} ${o.delivery_type !== 'dinein' && o.delivery_time_slot ? esc(o.delivery_time_slot) : ''}</span><span>${fmtTime(t.created_at)}</span></div>
     </header>
-    <ul>${t.note ? `<li class="chg">!! ${esc(t.note)}</li>` : ''}${notes}${items}${voids ? `<li class="muted">— VOID —</li>${voids}` : ''}</ul>
+    <ul>${t.note ? `<li class="chg">!! ${esc(t.note)}</li>` : ''}${notes}${items}${utensils}${voids ? `<li class="muted">— VOID —</li>${voids}` : ''}</ul>
     <footer><span class="ttype">${(TYPES[o.delivery_type] || '').toUpperCase()}</span>${pay}
       ${t.whole && !isPos(o) && !o.received_at && !t.done_at ? `<button class="btn sm accent" data-act="received" data-id="${esc(o.id)}">Received</button>` : ''}
       ${!can.bump && !t.whole ? '' : t.done_at ? `<button class="btn sm" data-act="recall" data-id="${doneId}" data-whole="${t.whole ? 1 : 0}">Recall</button>`

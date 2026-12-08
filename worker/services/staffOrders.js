@@ -173,9 +173,9 @@ function customerFields(body, deliveryType, skipNo = '') {
 
 // SkipTheDishes order typed in by hand: needs Skip's number, and the same one is not taken twice (two tablets).
 async function checkSkip(db, value, orderId = '') {
-  const no = cleanText(value, 20).replace(/^#\s*/, '').toUpperCase();
+  const no = cleanText(value, 20).replace(/^#\s*/, '');
   if (!no) throw new HttpError(400, 'Enter the Skip order number.');
-  if (!/^[A-Z0-9][A-Z0-9 -]*$/.test(no)) throw new HttpError(400, 'The Skip order number can only have letters and numbers.');
+  if (!/^\d{5}$/.test(no)) throw new HttpError(400, 'The Skip order number has 5 digits.');
   const same = await db
     .prepare(`SELECT id FROM orders WHERE skip_no = ? AND id != ? AND status != 'cancelled' AND created_at > ? LIMIT 1`)
     .bind(no, orderId, new Date(Date.now() - 12 * 3600 * 1000).toISOString())
@@ -183,6 +183,8 @@ async function checkSkip(db, value, orderId = '') {
   if (same) throw new HttpError(409, `Skip order ${no} is already entered (${same.id}).`);
   return no;
 }
+
+const count = (v) => Math.min(50, Math.max(0, Math.floor(Number(v)) || 0)); // cutlery, chopsticks (Skip orders)
 
 async function checkTable(db, tableId, orderId) {
   if (!tableId) return null;
@@ -251,8 +253,8 @@ export async function createStaffOrder(db, body) {
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
            delivery_fee_cents, tax_cents, tip_cents, total_cents, table_id, guests,
-           staff_discount_json, created_at, updated_at, delivery_note, payment_status, skip_no)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           staff_discount_json, created_at, updated_at, delivery_note, payment_status, skip_no, cutlery, chopsticks)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, deliveryType, customerId, cust.name, cust.phone || null, cust.address || null,
@@ -261,7 +263,8 @@ export async function createStaffOrder(db, body) {
         JSON.stringify(stored), totals.subtotal_cents, totals.discount_cents, totals.delivery_fee_cents,
         totals.tax_cents, totals.total_cents, tableId, guests,
         orderDiscount ? JSON.stringify(orderDiscount) : null, at, at,
-        deliveryType === 'delivery' ? cleanText(body.delivery_note, 200) || null : null, paymentStatus, skipNo
+        deliveryType === 'delivery' ? cleanText(body.delivery_note, 200) || null : null, paymentStatus, skipNo,
+        skipNo ? count(body.cutlery) : 0, skipNo ? count(body.chopsticks) : 0
       ),
     ...afterOrderChange(db, { status: 'pending', payment_status: paymentStatus, delivery_type: deliveryType,
       delivery_address: cust.address, created_at: at }, customerId),
@@ -344,7 +347,7 @@ export async function updateStaffOrder(db, id, body) {
         `UPDATE orders SET delivery_type = ?, customer_id = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
            customer_notes = ?, delivery_time_slot = ?, items_json = ?, subtotal_cents = ?, discount_cents = ?, delivery_fee_cents = ?,
            tax_cents = ?, total_cents = ?, table_id = ?, guests = ?, staff_discount_json = ?, pending_voids_json = ?,
-           delivery_note = ?, skip_no = ?, updated_at = ?
+           delivery_note = ?, skip_no = ?, cutlery = ?, chopsticks = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`
       )
       .bind(
@@ -359,7 +362,7 @@ export async function updateStaffOrder(db, id, body) {
         orderDiscount ? JSON.stringify(orderDiscount) : null,
         body.send || !pendingVoids.length ? null : JSON.stringify(pendingVoids),
         deliveryType !== 'delivery' ? null : body.delivery_note !== undefined ? cleanText(body.delivery_note, 200) || null : row.delivery_note,
-        skipNo, at, id
+        skipNo, skipNo ? count(body.cutlery ?? row.cutlery) : 0, skipNo ? count(body.chopsticks ?? row.chopsticks) : 0, at, id
       )
   );
   if (ticket) batch.push(ticket);

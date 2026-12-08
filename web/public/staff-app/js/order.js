@@ -5,15 +5,16 @@
 
 function newDraft(type, extra = {}) {
   return {
-    id: null, type, source: type === 'dinein' ? 'Walk-in' : 'Phone', skip: '', table: null,
+    id: null, type, source: type === 'dinein' ? 'Walk-in' : 'Phone', skip: '', cutlery: 0, chopsticks: 0, table: null,
     name: '', phone: '', addr: '', place: 'house', notes: '', dnote: '', slot: '', lines: [], disc: null, paid: 0,
     pendingVoids: [], removed: [], dirty: false, created_at: new Date().toISOString(), ...extra,
   };
 }
 
 function draftFromOrder(o) {
+  const utensil = (k) => (o.utensils || []).find((u) => u.k === k)?.qty || 0;
   return {
-    id: o.id, type: o.delivery_type, source: o.source, skip: o.skip_no || '', table: o.table_id,
+    id: o.id, type: o.delivery_type, source: o.source, skip: o.skip_no || '', cutlery: utensil('cutlery'), chopsticks: utensil('chopsticks'), table: o.table_id,
     name: o.customer_name, phone: digitsOf(o.customer_phone), addr: o.delivery_address, notes: o.customer_notes, dnote: o.delivery_note || '',
     place: o.delivery_place || guessPlace(o.delivery_address),
     slot: /^(ASAP|Pick Up|Dine-in)$/i.test(o.delivery_time_slot || '') ? '' : o.delivery_time_slot || '',
@@ -76,7 +77,7 @@ function setQty(l, q) {
 const countFromNow = (slot) => { const m = /\(in (\d+) min\)/.exec(slot); return m ? pickupIn(m[1]) : slot; };
 function draftBody(d, send) {
   return {
-    delivery_type: d.type, source: d.source, ...(d.skip ? { skip_no: d.skip } : {}), table_id: d.type === 'dinein' ? d.table : null,
+    delivery_type: d.type, source: d.source, ...(d.skip ? { skip_no: d.skip, cutlery: d.cutlery, chopsticks: d.chopsticks } : {}), table_id: d.type === 'dinein' ? d.table : null,
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
     delivery_time_slot: d.type === 'dinein' ? '' : d.id ? d.slot : countFromNow(d.slot),
     customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
@@ -245,6 +246,9 @@ function orderPanel(d) {
       </div>
     </div>`;
   }).join('');
+  // Skip customers may ask for these: always below the drinks.
+  const utensils = !d.skip ? '' : [['cutlery', 'Cutlery'], ['chopsticks', 'Chopsticks']].map(([k, n]) => `<div class="line"><span class="lname">${n}</span>
+      <span class="step"><button data-act="utensil" data-k="${k}" data-d="-1" aria-label="One less ${n}">−</button><span>${d[k]}</span><button data-act="utensil" data-k="${k}" data-d="1" aria-label="One more ${n}">+</button></span></div>`).join('');
   const voids = voidRows(d).map((v) => `<div class="voidrow"><span>Void for kitchen: ${v.qty}× ${esc(shortName(v.name))}</span></div>`).join('');
   const paidInfo = T.paid ? `<div class="trow"><span>Paid so far</span><span>−${$c(T.paid)}</span></div><div class="trow"><b>Balance due</b><b>${$c(T.balance)}</b></div>` : '';
   const doneLabel = d.type === 'delivery' ? 'Out for delivery' : d.type === 'dinein' ? 'Close check' : 'Picked up';
@@ -260,7 +264,7 @@ function orderPanel(d) {
       <div class="field wide"><label for="f-note">Note for the whole order <span class="muted">(printed for the kitchen)</span></label>
         <input id="f-note" class="input" value="${esc(d.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="onote" maxlength="200" autocomplete="off">
         <div class="chips">${ORDER_NOTES.map((n) => `<button class="chip ${hasNote(d, n) ? 'on' : ''}" data-act="onote" data-n="${esc(n)}" aria-pressed="${hasNote(d, n)}">${esc(n)}</button>`).join('')}</div></div></div>
-    <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${voids}</div>
+    <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${utensils}${voids}</div>
     </div>
     <div class="totals">
       <div class="trow"><span>Food subtotal</span><span>${$c(T.sub)}</span></div>
@@ -274,7 +278,7 @@ function orderPanel(d) {
     <div class="actions">
       <button class="btn" data-act="orderDisc" ${!can ? 'disabled' : ''}>Discount</button>
       <button class="btn primary" data-act="send" ${!pend || saving ? 'disabled' : ''}>${pend ? `Send to kitchen · ${pend}` : 'All sent to kitchen'}</button>
-      ${d.skip ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id || '')}" ${!d.id || d.dirty || pend ? 'disabled' : ''}>Paid on Skip · Picked up</button>`
+      ${d.skip ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id || '')}" ${!d.id || pend ? 'disabled' : ''}>Paid on Skip · Picked up</button>`
         : can && T.balance <= 0 && d.id && !d.dirty ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id)}">Paid · ${doneLabel}</button>`
         : d.type !== 'dinein' ? `<div class="payrow"><button class="btn" data-act="payAdvance" ${!can ? 'disabled' : ''}>Pay in advance</button><button class="btn accent" data-act="pay" ${!can ? 'disabled' : ''}>Pay ${$c(T.balance)}</button></div>`
         : `<button class="btn accent pay" data-act="pay" ${!can ? 'disabled' : ''}>Pay ${$c(T.balance)}</button>`}

@@ -12,19 +12,22 @@ function makeDb() {
   const st = (q, a = []) => ({ bind: (...b) => st(q, b), first: async () => d.prepare(q).get(...a) ?? null, all: async () => ({ results: d.prepare(q).all(...a) }), run: async () => d.prepare(q).run(...a) });
   return { prepare: (q) => st(q), batch: async (l) => { const out = []; for (const x of l) out.push(await x.all()); return out; } };
 }
-const body = (extra) => ({ source: 'Skip', skip_no: '#ab12', delivery_type: 'delivery', lines: [{ uid: 'a', id: 1, qty: 2, mods: [] }], send: true, ...extra });
+const body = (extra) => ({ source: 'Skip', skip_no: '#48213', cutlery: 2, chopsticks: 3, delivery_type: 'delivery', lines: [{ uid: 'a', id: 1, qty: 2, mods: [] }], send: true, ...extra });
 const paper = (xml) => [...xml.matchAll(/<text>([^<]*)<\/text>/g)].map((m) => m[1]).join('').replace(/&#10;/g, '\n').split('\n');
 
 test('a Skip order: its own number, picked up by the courier, already paid, no fee', async () => {
   const db = makeDb(), o = toStaffOrder(await createStaffOrder(db, body()));
-  assert.deepEqual([o.source, o.skip_no, o.delivery_type, o.payment_status, o.delivery_fee, o.balance, o.status], ['Skip', 'AB12', 'pickup', 'paid', 0, 0, 'pending']);
+  assert.deepEqual([o.source, o.skip_no, o.delivery_type, o.payment_status, o.delivery_fee, o.balance, o.status], ['Skip', '48213', 'pickup', 'paid', 0, 0, 'pending']);
   await assert.rejects(addPayment(db, o.id, { method: 'cash', amount: 5 }), /paid online/);
-  await assert.rejects(createStaffOrder(db, body({ skip_no: 'AB12' })), /already entered/);
+  await assert.rejects(createStaffOrder(db, body({ skip_no: '48213' })), /already entered/);
   await assert.rejects(createStaffOrder(db, body({ skip_no: ' ' })), /Enter the Skip order number/);
-  const u = toStaffOrder(await updateStaffOrder(db, o.id, { ...body({ skip_no: 'AB13' }), lines: [{ uid: 'a', id: 1, qty: 3, mods: [] }] }));
-  assert.deepEqual([u.skip_no, u.items[0].qty, u.delivery_type, u.balance], ['AB13', 3, 'pickup', 0]);
+  for (const bad of ['4821', '482135', 'AB123']) await assert.rejects(createStaffOrder(db, body({ skip_no: bad })), /5 digits/);
+  const u = toStaffOrder(await updateStaffOrder(db, o.id, { ...body({ skip_no: '48214' }), lines: [{ uid: 'a', id: 1, qty: 3, mods: [] }] }));
+  assert.deepEqual([u.skip_no, u.items[0].qty, u.delivery_type, u.balance], ['48214', 3, 'pickup', 0]);
   const keep = toStaffOrder(await updateStaffOrder(db, o.id, { send: true }));
-  assert.equal(keep.skip_no, 'AB13');
+  assert.equal(keep.skip_no, '48214');
+  assert.deepEqual(keep.utensils.map((x) => [x.name, x.qty]), [['Cutlery', 2], ['Chopsticks', 3]]);
+  assert.deepEqual(toStaffOrder(await updateStaffOrder(db, o.id, { cutlery: 0 })).utensils.map((x) => x.k), ['chopsticks']);
 });
 
 test('other POS orders are not Skip orders and stay unpaid', async () => {
@@ -35,10 +38,14 @@ test('other POS orders are not Skip orders and stay unpaid', async () => {
 });
 
 test('Skip slips: the Skip number, and no prices for the customer', async () => {
-  const o = toStaffOrder(await createStaffOrder(makeDb(), body()));
+  const o = toStaffOrder(await createStaffOrder(makeDb(), body({ lines: [{ uid: 'd', id: 30, qty: 1 }, ...body().lines] })));
   const k = paper(ticketXml({ note: '', created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o));
   const c = paper(receiptXml(o, 'customer')), m = paper(receiptXml(o, 'merchant'));
-  assert.ok([k, c, m].every((l) => l.some((x) => x.startsWith('Skip Order - AB12'))));
+  assert.ok([k, c, m].every((l) => l.some((x) => x.startsWith('Skip Order - 48213'))));
   assert.ok(![...k, ...c].some((l) => l.includes('$')) && c.includes('2x Egg Roll') && c.includes('PAID ON SKIP'));
+  for (const l of [k, c, m]) {
+    const at = ['2x ', '1x Coke', '2x Cutlery', '3x Chopsticks'].map((x) => l.findIndex((y) => y.startsWith(x)));
+    assert.ok(at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), at.join());
+  }
   assert.ok(m.some((l) => /^TOTAL +\$/.test(l)) && m.includes('PAID ON SKIP'));
 });
