@@ -664,3 +664,9 @@ label.btn{cursor:pointer}
   .anav .cat{background:var(--surface);border:1px solid var(--line);padding:8px 12px}
   .anav .cat.on{background:var(--navy);border-color:var(--navy);color:var(--navy-ink);box-shadow:none}
 }
+
+/* Gluten free order lines: a solid badge and a coloured option (order screen, register, kitchen). */
+.gfline{display:inline-block;background:#0B7A3B;color:#fff;font-family:var(--f-body,inherit);font-size:12px;font-weight:800;letter-spacing:.05em;line-height:1;padding:4px 7px;border-radius:5px;vertical-align:1px}
+.gfopt{display:inline-block;background:#CDEFD8;color:#075C2B;font-weight:800;padding:1px 7px;border-radius:5px}
+.ticket .gfline{font-size:15px}
+.tk-mods .gfopt{font-size:14px}

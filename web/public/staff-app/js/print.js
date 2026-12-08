@@ -39,9 +39,9 @@ function thermalHtml(o, mm, copy = 'customer') {
   const kind = o.delivery_type === 'delivery' ? 'DELIVERY' : o.delivery_type === 'dinein' ? 'DINE-IN' : 'PICK UP';
   const printed = new Date().toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' });
   const items = o.items.map((it) => `
-    <div class="item">${row(`<b>${it.qty} &times; ${esc(shortOf(it.id ?? it.name) || shortName(it.name))}</b>`, it.free ? 'FREE' : money(it.price * it.qty))}
+    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(shortOf(it.id ?? it.name) || shortName(it.name))}</b>`, it.free ? 'FREE' : money(it.price * it.qty))}
       ${shortOf(it.id ?? it.name) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
-      ${(it.mods || []).map((m) => `<div class="sub">- ${esc(m.n)}${m.price ? ' +' + money(m.price) : ''}</div>`).join('')}
+      ${(it.mods || []).map((m) => `<div class="sub">- ${gfText(m.n) ? `<b>${esc(m.n.toUpperCase())}</b>` : esc(m.n)}${m.price ? ' +' + money(m.price) : ''}</div>`).join('')}
       ${/* customer copy: plain dish names, no counts, sauces or containers; merchant copy: as staff read them */ ''}
       ${merchant
     ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('')
@@ -79,6 +79,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     .row .r { white-space: nowrap; text-align: right; }
     .item { margin: 4px 0; font-size: ${mm === 58 ? 12 : 14}px; }
     .sub { padding-left: 14px; font-size: ${mm === 58 ? 11 : 12}px; }
+    .gf { display: inline-block; border: 2px solid #000; padding: 0 4px; font: 800 ${mm === 58 ? 12 : 14}px/1.2 Arial, sans-serif; }
     .grand { font: 800 ${mm === 58 ? 15 : 18}px/1.3 Arial, Helvetica, sans-serif; margin-top: 3px; }
     .note { border: 2px solid #000; padding: 3px 5px; margin: 5px 0; font-weight: 700; }
     .pay { text-align: center; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; border: 2px solid #000; padding: 4px; margin-top: 6px; }

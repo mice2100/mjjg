@@ -220,8 +220,8 @@ function orderPanel(d) {
       <button class="lmain" data-act="editLine" data-u="${l.uid}" aria-label="Edit ${esc(itemName(l))}">
         <span class="lq">${l.qty}×</span>
         <span class="lbody">
-          <span class="lname">${dishHtml(itemName(l), l.id)} ${chip}</span>
-          ${l.mods.length ? `<span class="lmods">${l.mods.map((m) => esc(m.n) + (modPriceCents(m) ? ' +' + $c(modPriceCents(m)) : '')).join(' · ')}</span>` : ''}
+          <span class="lname">${dishHtml(itemName(l), l.id, 'dn', isGfLine({ name: itemName(l), mods: l.mods }))} ${chip}</span>
+          ${l.mods.length ? `<span class="lmods">${l.mods.map((m) => modHtml(m.n, modPriceCents(m) ? ' +' + $c(modPriceCents(m)) : '')).join(' · ')}</span>` : ''}
           ${l.note ? `<span class="lnote">Note: ${esc(l.note)}</span>` : ''}
           ${l.disc ? `<span class="ldisc">${discLabel(l.disc)} −${$c(lineDiscCents(l))}</span>` : ''}
         </span>
@@ -238,7 +238,7 @@ function orderPanel(d) {
   const can = d.lines.length > 0;
   return `<section class="panel" aria-label="Current order">
     <div class="ohead">
-      <div><div class="eyebrow">${d.id ? esc(d.id) : 'New order'} · ${esc(d.source)} · opened ${fmtTime(d.created_at)}${d.dirty ? ' · <span class="st-unsent">not saved</span>' : ''}</div><h2>${esc(draftLabel(d))}</h2></div>
+      <div><div class="eyebrow">${d.id ? esc(d.id) : 'New order'} · ${sourceText(d.source)}opened ${fmtTime(d.created_at)}${d.dirty ? ' · <span class="st-unsent">not saved</span>' : ''}</div><h2>${esc(draftLabel(d))}</h2></div>
       <button class="minbtn" data-act="minPanel" aria-label="Put this order aside" title="Put this order aside (it is kept)">−</button>
     </div>
     <div class="pscroll" data-keep="pscroll">

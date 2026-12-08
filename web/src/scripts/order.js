@@ -278,7 +278,13 @@ function render() {
     if (line.mods.length) {
       const small = document.createElement('small');
       small.className = 'ln-mods';
-      small.textContent = line.mods.map((m) => m.n).join(', ');
+      small.textContent = line.mods.filter((m) => m.g !== 'gluten_free').map((m) => m.n).join(', ');
+      if (line.mods.some((m) => m.g === 'gluten_free')) {
+        const gf = document.createElement('b');
+        gf.className = 'ln-gf';
+        gf.textContent = 'GF · Gluten free';
+        small.prepend(gf, ' ');
+      }
       li.querySelector('.ln').append(small);
     }
     li.querySelector('.qty span').textContent = qty;

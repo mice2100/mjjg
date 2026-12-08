@@ -22,8 +22,8 @@ function kitchenTickets() {
 function ticketHtml(t) {
   const o = t.order, m = mins(t.created_at), age = t.done_at ? '' : m >= 15 ? 'age-late' : m >= 10 ? 'age-warn' : '';
   const kl = { NEW: 'NEW', ADD: 'ADD-ON', VOID: 'VOID', CHANGE: 'CHANGE' }[t.kind];
-  const items = t.items.map((e) => `<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name)}
-      ${e.mods.length ? `<div class="tk-mods">${e.mods.map(esc).join(', ')}</div>` : ''}
+  const items = t.items.map((e) => `<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name, e.name, 'dn', isGfLine(e))}
+      ${e.mods.length ? `<div class="tk-mods">${e.mods.map((n) => modHtml(n)).join(', ')}</div>` : ''}
       ${(e.components || []).map((c) => `<div class="tk-comp">↳ ${c.qty * e.qty}× ${esc(shortName(c.name))}</div>`).join('')}
       ${e.note ? `<div class="tk-note">** ${esc(e.note)}</div>` : ''}</li>`).join('');
   const voids = t.voids.map((e) => `<li class="void"><b>${e.qty}×</b> ${esc(shortName(e.name))}</li>`).join('');

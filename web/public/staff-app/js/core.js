@@ -93,10 +93,17 @@ function shortOf(idOrName) {
   const item = typeof idOrName === 'number' ? S.byId.get(idOrName) : S.byName.get(String(idOrName || '').toLowerCase());
   return item?.short || '';
 }
-function dishHtml(name, idOrName = name, cls = 'dn') {
+// Gluten free lines get a solid "GF" badge before the dish and a coloured option, on every staff screen
+// and receipt. Found by text, so website, POS and WordPress orders all match ("Gluten free", "GF", "Option: Gluten free").
+const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
+const isGfLine = (it) => (it.mods || []).some((m) => gfText(m.n ?? m)) || gfText(shortName(it.name));
+const GF_BADGE = '<span class="gfline" title="Gluten free">GF</span> ';
+const modHtml = (n, extra = '') => (gfText(n) ? `<span class="gfopt">${esc(n)}${extra}</span>` : esc(n) + extra);
+function dishHtml(name, idOrName = name, cls = 'dn', gf = false) {
   const short = shortOf(idOrName), full = shortName(name);
-  return short ? `<span class="${cls}"><b class="dn-short">${esc(short)}</b><span class="dn-full">${esc(full)}</span></span>`
-    : `<span class="${cls}"><b class="dn-short">${esc(full)}</b></span>`;
+  const badge = gf ? GF_BADGE : '';
+  return short ? `<span class="${cls}"><b class="dn-short">${badge}${esc(short)}</b><span class="dn-full">${esc(full)}</span></span>`
+    : `<span class="${cls}"><b class="dn-short">${badge}${esc(full)}</b></span>`;
 }
 
 // Order numbers as staff say them: WooCommerce imports show the WordPress number (#2565).
@@ -104,7 +111,9 @@ const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
 const isPos = (o) => o.source === 'Phone' || o.source === 'Walk-in';
 const sourceTag = (o) => o.source === 'Web' ? '<span class="src web">Online</span>'
   : o.source === 'WooCommerce' ? '<span class="src wc">WordPress</span>'
-  : `<span class="src">${esc(o.source)}</span>`;
+  : o.source === 'Walk-in' ? '' : `<span class="src">${esc(o.source)}</span>`;
+// "Phone · " before other details; nothing for walk-ins (owner, 2026-12).
+const sourceText = (source) => (source === 'Walk-in' ? '' : `${esc(source)} · `);
 
 // ---------- state ----------
 const S = {

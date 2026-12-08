@@ -30,7 +30,7 @@ function orderCard(o) {
     : o.delivery_type === 'delivery' ? line(o.delivery_address) + phone + (o.customer_name ? `<span class="oc-contact">${esc(o.customer_name)}</span>` : '')
     : line(o.customer_name) + phone;
   return `<button class="ocard ${open ? '' : 'closed'} ${U.sel === o.id ? 'sel' : ''}" data-act="viewOrder" data-id="${esc(o.id)}">
-    <span class="oc-top"><span class="dot ${o.delivery_type === 'dinein' ? 'k-dine' : 'k-togo'}"></span><span>${esc(orderNo(o))} · ${TYPES[o.delivery_type] || ''}</span><span class="oc-time">${time}</span></span>
+    <span class="oc-top"><span class="dot ${o.delivery_type === 'dinein' ? 'k-dine' : 'k-togo'}"></span><span>${esc(orderNo(o))} · ${TYPES[o.delivery_type] || ''}</span>${o.items.some(isGfLine) ? GF_BADGE : ''}<span class="oc-time">${time}</span></span>
     ${who}
     <span class="oc-items">${esc(items)}</span>
     <span class="oc-foot"><span class="st-${o.status === 'cancelled' ? 'muted' : ps.cls}">${o.status === 'cancelled' ? 'Cancelled' : ps.txt}</span>${pend ? `<span class="st-unsent">· ${pend} unsent</span>` : ''}<b class="num">${$m(o.total)}</b></span>
@@ -156,8 +156,8 @@ function receiptHtml(o) {
     o.customer_notes ? 'Notes: ' + esc(o.customer_notes) : ''].filter(Boolean).map((x) => `<div>${x}</div>`).join('');
   const paid = o.balance <= 0;
   const stamp = o.status === 'cancelled' ? 'CANCELLED' : o.payment_status === 'paid' ? 'PAID ONLINE' : paid ? (o.status === 'pending' ? 'PAID IN ADVANCE' : 'PAID') : 'BALANCE DUE ' + $m(o.balance);
-  const lines = o.items.map((it) => r(`<b>${it.qty} ${esc(shortName(it.name))}</b>`, `<b>${$m(it.price * it.qty)}</b>`)
-    + (it.mods || []).map((m) => `<div class="s">${esc(m.n)}${m.price ? ' +' + $m(m.price) : ''}</div>`).join('')
+  const lines = o.items.map((it) => r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${esc(shortName(it.name))}</b>`, `<b>${$m(it.price * it.qty)}</b>`)
+    + (it.mods || []).map((m) => `<div class="s">${modHtml(m.n, m.price ? ' +' + $m(m.price) : '')}</div>`).join('')
     + (it.components || []).map((c) => `<div class="s">↳ ${c.qty * it.qty}× ${esc(shortName(c.name))}</div>`).join('')
     + (it.note ? `<div class="s">Note: ${esc(it.note)}</div>` : '')
     + (it.disc ? r(`&nbsp;&nbsp;${discLabel(it.disc)}`, '−' + $m(it.disc_amount)) : '')).join('');
@@ -205,7 +205,7 @@ function orderDetail(o, inPanel) {
     btns.push(`${printButtons(o.id)}<button class="btn accent" data-act="${inPanel ? 'unsel' : 'close'}">Close</button>`);
   }
   const ps = payState(o);
-  const sub = `${esc(o.source)} · ${open ? 'Open · ' + mins(o.created_at) + ' min' : o.status === 'cancelled' ? 'Cancelled' : 'Closed ' + fmtTime(o.closed_at || o.updated_at)}`;
+  const sub = `${sourceText(o.source)}${open ? 'Open · ' + mins(o.created_at) + ' min' : o.status === 'cancelled' ? 'Cancelled' : 'Closed ' + fmtTime(o.closed_at || o.updated_at)}`;
   const confirm = U.confirmCancel === o.id
     ? `<div class="callout"><span>Cancel ${esc(orderNo(o))}?${o.payment_status === 'paid' ? ' It was paid online: refund it in Clover.' : o.paid > 0 ? ` ${$m(o.paid)} was paid in store: give it back.` : ''}</span>
        <span class="row"><button class="btn sm" data-act="keepOrder">Keep it</button><button class="btn sm danger" data-act="cancelOrder" data-id="${esc(o.id)}">Yes, cancel</button></span></div>` : '';
