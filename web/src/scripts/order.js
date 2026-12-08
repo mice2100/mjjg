@@ -131,15 +131,15 @@ function openChoice(id, gf = false) {
     const total = unitCents({ id, mods }) * qty;
     d.innerHTML = `<form method="dialog" class="opt-form">
       <header><h3></h3><button type="button" class="opt-x" aria-label="Close">✕</button></header>
-      <div class="opt-groups">${list.map((g) => isCounter(g) ? counterHtml(g, pick) : `<fieldset data-g="${g.id}"><legend>${g.name}${g.min ? ' <span class="opt-req">Required</span>' : ''}<small>${tickBox(g) ? 'Optional' : g.max === 1 ? (g.min ? 'Pick one' : 'Optional · pick one') : 'Pick any'}</small></legend>
+      <div class="opt-groups">${list.map((g) => isCounter(g) ? counterHtml(g, pick) : `<div class="opt-set" role="group" aria-labelledby="opt-h-${g.id}" data-g="${g.id}"><div class="opt-head" id="opt-h-${g.id}"><span>${g.name}</span>${g.min ? ' <span class="opt-req">Required</span>' : ''}<small>${tickBox(g) ? 'Optional' : g.max === 1 ? (g.min ? 'Pick one' : 'Optional · pick one') : 'Pick any'}</small></div>
         ${g.options.map((o) => `<label class="opt-row"><input type="${g.max === 1 && !tickBox(g) ? 'radio' : 'checkbox'}" name="g-${g.id}" value="${o.name.replace(/"/g, '&quot;')}" ${pick[g.id].includes(o.name) ? 'checked' : ''}>
-          <span class="opt-name"></span><span class="opt-price">${o.price_cents ? '+' + money(o.price_cents) : ''}</span></label>`).join('')}</fieldset>`).join('')}</div>
+          <span class="opt-name"></span><span class="opt-price">${o.price_cents ? '+' + money(o.price_cents) : ''}</span></label>`).join('')}</div>`).join('')}</div>
       <footer><span class="qty"><button type="button" data-q="-1" aria-label="One less">−</button><span>${qty}</span><button type="button" data-q="1" aria-label="One more">+</button></span>
         <button type="button" class="btn-add" ${missing.length ? 'disabled' : ''}>${missing.length ? `Pick: ${missing[0].name}` : `Add · ${money(total)}`}</button></footer>
     </form>`;
     d.querySelector('h3').textContent = item.name;
     // option names as text (they come from the restaurant's settings)
-    list.forEach((g) => d.querySelectorAll(`fieldset[data-g="${g.id}"] .opt-name`).forEach((el, i) => (el.textContent = g.options[i].name)));
+    list.forEach((g) => d.querySelectorAll(`.opt-set[data-g="${g.id}"] .opt-name`).forEach((el, i) => (el.textContent = g.options[i].name)));
     d.querySelector('.opt-x').onclick = () => d.close();
     d.querySelectorAll('input').forEach((inp) => (inp.onchange = () => {
       const g = list.find((x) => `g-${x.id}` === inp.name);

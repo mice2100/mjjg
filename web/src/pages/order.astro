@@ -143,8 +143,8 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
             </div>
             <div class="field"><label for="f-notes">Notes for the kitchen (optional)</label><textarea id="f-notes" name="customer_notes" rows="2" maxlength="500"></textarea></div>
             <label class="check"><input type="checkbox" name="marketing_opt_in" /> <span>Email me about new dishes and special offers from Jade Garden. You can unsubscribe at any time.</span></label>
-            <fieldset class="tips">
-              <legend>Add a tip for our team</legend>
+            <div class="tips" role="group" aria-labelledby="tips-head">
+              <div class="tips-head" id="tips-head">Add a tip for our team</div>
               <div class="tip-grid" role="radiogroup" aria-label="Tip">
                 <button type="button" role="radio" data-tip="none"><span>No tip</span><small data-tip-amount></small></button>
                 <button type="button" role="radio" data-tip="5"><span>5%</span><small data-tip-amount></small></button>
@@ -152,7 +152,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
                 <button type="button" role="radio" data-tip="15"><span>15%</span><small data-tip-amount></small></button>
                 <button type="button" role="radio" data-tip="round"><span>Round up</span><small data-tip-amount></small></button>
               </div>
-            </fieldset>
+            </div>
             <div data-turnstile></div>
             <dl class="totals" data-totals></dl>
             <p class="pay-note" data-pay-note>You’ll pay securely by card on the next page (Clover). <strong>Please pay with a credit card or Visa Debit.</strong> Debit Mastercard and Interac cards may be declined online.</p>
@@ -273,11 +273,11 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .opt-x { border: none; background: none; font-size: 18px; cursor: pointer; width: 40px; height: 40px; }
   .paper-link { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--jade-800); }
   .opt-groups { overflow-y: auto; padding: 0 20px; display: grid; gap: 14px; }
-  .opt-groups fieldset { border: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
-  /* A rendered <legend> shrinks to its narrowest width, which stacked the words one per line: make it full width. */
-  .opt-groups legend { font-weight: 700; margin-bottom: 6px; padding: 0; width: 100%; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-  .opt-groups legend small, .opt-req { white-space: nowrap; }
-  .opt-groups legend small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  /* No <fieldset>/<legend> here: some browsers shrink a legend to its narrowest width and stack the words. */
+  .opt-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+  .opt-head { font-weight: 700; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+  .opt-head small, .opt-req { white-space: nowrap; }
+  .opt-head small { font-weight: 400; color: var(--muted); font-size: 13px; }
   .opt-req { font-size: 11px; font-weight: 800; color: #9a3412; background: #fdecdc; border-radius: 999px; padding: 1px 7px; }
   .opt-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .opt-row:has(input:checked) { border-color: var(--jade-600); background: var(--jade-50); }
@@ -316,8 +316,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .pay-note { font-size: 13px; color: var(--muted); }
   .pay-note strong { color: var(--ink, inherit); }
   .tips { border: none; margin: 0; padding: 0; min-width: 0; }
-  .tips legend { display: block; width: 100%; float: left; padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 15px; }
-  .tips legend + * { clear: both; }
+  .tips-head { margin-bottom: 8px; font-weight: 700; font-size: 15px; }
   .tip-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .tip-grid button { display: grid; gap: 2px; justify-items: center; align-content: center; min-height: 52px; padding: 6px 2px; border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font-weight: 700; font-size: 14px; cursor: pointer; }
   .tip-grid button small { font-weight: 500; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1em; }
