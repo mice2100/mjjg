@@ -9,6 +9,8 @@ import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/
 
 const COLS = 42;
 const CHAR_DOTS = 12; // one character of font A
+const SMALL_COLS = 56; // font B
+const SMALL_DOTS = 9;
 const HEAD_RIGHT = 30; // customer column at the top
 const RESTAURANT = ['JADE GARDEN RESTAURANT', '471 Main St N, Moose Jaw, SK S6H 0W5', '(306) 694-5566'];
 
@@ -38,12 +40,17 @@ const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
 const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
 const chosen = (o) => /\d/.test(o.delivery_time_slot || '') && !isQuickTime(o.delivery_time_slot);
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
-// Deliveries stay in town: the slips leave out the city.
-const street = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '');
-const customer = (o) => (o.delivery_type === 'dinein' ? [] : [
-  ...(o.customer_name ? [[o.customer_name, {}]] : []),
-  ...(o.customer_phone ? [[o.customer_phone, { em: true }]] : []),
-  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[street(o.delivery_address), {}]] : []),
+// Deliveries stay in town: the slips leave out the city, also in hotel names ("Best Western Plus Moose Jaw").
+const street = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '').replace(/\s+Moose Jaw(?=,|$)/gi, '');
+// oneLine: name and phone together when they fit.
+const nameAndPhone = (o, oneLine) => {
+  const both = `${o.customer_name}  ${o.customer_phone}`;
+  if (oneLine && o.customer_name && o.customer_phone && plain(both).length < HEAD_RIGHT) return [[both, { em: true }]];
+  return [...(o.customer_name ? [[o.customer_name, {}]] : []), ...(o.customer_phone ? [[o.customer_phone, { em: true }]] : [])];
+};
+const customer = (o, oneLine = false) => (o.delivery_type === 'dinein' ? [] : [
+  ...nameAndPhone(o, oneLine),
+  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[street(o.delivery_address), { em: true }]] : []),
   ...(o.delivery_type === 'delivery' && o.delivery_note ? [[`Note: ${o.delivery_note}`, { em: true }]] : []),
 ]);
 
@@ -81,13 +88,20 @@ class Slip {
     return this;
   }
   // Top of both slips: order number and type on the left, customer on the right (right-aligned).
+  // Below the left side the whole width is free: the address takes one line, in the small font if it must.
   head(left, right) {
-    const rows = right.flatMap(([text, style]) => wrap(text, HEAD_RIGHT).map((l) => [l, style]));
+    const rows = [];
+    for (const [text, style] of right) {
+      if (rows.length < left.length) { for (const l of wrap(text, HEAD_RIGHT)) rows.push([l, style]); continue; }
+      const small = plain(text).trim().length > COLS;
+      for (const l of wrap(text, small ? SMALL_COLS : COLS)) rows.push([l, { ...style, small }]);
+    }
     for (let i = 0; i < Math.max(left.length, rows.length); i++) {
       if (left[i]) this.style(left[i][1]).raw(left[i][0]);
       if (rows[i]) {
-        this.style(rows[i][1]).out.push(`<text x="${(COLS - rows[i][0].length) * CHAR_DOTS}"/>`);
-        this.raw(rows[i][0]);
+        const [text, style] = rows[i];
+        this.style(style).out.push(`<text x="${COLS * CHAR_DOTS - text.length * (style.small ? SMALL_DOTS : CHAR_DOTS)}"/>`);
+        this.raw(text);
       }
       this.nl();
     }
@@ -140,7 +154,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
-  s.head([[orderNo(o), { small: true }], [typeText(o), { small: true }]], [[stamp(o.created_at), {}], ...customer(o)]);
+  s.head([[orderNo(o), { small: true }], [typeText(o), { small: true }]], [[stamp(o.created_at), {}], ...customer(o, true)]);
   if (o.delivery_type !== 'dinein') {
     s.rule();
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
@@ -151,7 +165,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   s.rule('=');
   note();
   for (const it of o.items) {
-    const short = kitchenName(it.id, it.name), full = shortName(it.name);
+    const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
     s.dish(it.qty, isGf(it), short || full, it.free ? 'FREE' : money(it.price * it.qty), { em: true });
     if (short) s.indent(full);
     for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price ? ` +${money(m.price)}` : ''}`);

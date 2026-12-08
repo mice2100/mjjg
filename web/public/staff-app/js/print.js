@@ -34,7 +34,7 @@ document.addEventListener('click', (e) => {
 });
 
 // Deliveries stay in town: receipts leave out the city (street() in worker/services/receipt.js).
-const streetOnly = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '');
+const streetOnly = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '').replace(/\s+Moose Jaw(?=,|$)/gi, '');
 
 function thermalHtml(o, mm, copy = 'customer') {
   const merchant = copy === 'merchant';
@@ -42,9 +42,10 @@ function thermalHtml(o, mm, copy = 'customer') {
   const row = (l, r, cls = '') => `<div class="row ${cls}"><span class="l">${l}</span><span class="r">${r}</span></div>`;
   const kind = o.delivery_type === 'delivery' ? 'DELIVERY' : o.delivery_type === 'dinein' ? 'DINE-IN' : 'PICK UP';
   const printed = new Date().toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' });
+  const short = (it) => (merchant ? shortOf(it.id ?? it.name) : ''); // customers read full names
   const items = o.items.map((it) => `
-    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(shortOf(it.id ?? it.name) || shortName(it.name))}</b>`, it.free ? 'FREE' : money(it.price * it.qty))}
-      ${shortOf(it.id ?? it.name) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
+    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}</b>`, it.free ? 'FREE' : money(it.price * it.qty))}
+      ${short(it) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
       ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price ? ' +' + money(m.price) : ''}</div>`).join('')}
       ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}
       ${it.note ? `<div class="sub">* ${esc(it.note)}</div>` : ''}
@@ -94,7 +95,7 @@ function thermalHtml(o, mm, copy = 'customer') {
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
     <div class="head"><div class="no">${esc(orderNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
-      ${o.delivery_type !== 'dinein' ? `<div class="who">${[`${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`, esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : '', o.delivery_type === 'delivery' ? esc(streetOnly(o.delivery_address || '')) : '',
+      ${o.delivery_type !== 'dinein' ? `<div class="who">${[`${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? esc(streetOnly(o.delivery_address || '')) : '',
         o.delivery_type === 'delivery' && o.delivery_note ? `<b>Note: ${esc(o.delivery_note)}</b>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' ? '<hr>' : ''}
     ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}

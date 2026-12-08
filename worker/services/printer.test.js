@@ -122,7 +122,7 @@ test('receipt: lines fit the paper, GF once, contents only on the merchant copy'
   assert.equal(dish.length, 42);
   assert.ok(!c.includes('  - Gluten free') && c.includes('  - Hot'));
   assert.ok(!c.includes('  - 2x Rice') && m.includes('  - 2x Rice'));
-  assert.ok(!c.some((l) => /PAID/.test(l)) && c.some((l) => l.endsWith('Zoe')));
+  assert.ok(!c.some((l) => /PAID/.test(l)) && c.some((l) => l.endsWith('Zoe (306) 555-1234')));
 });
 
 test('kitchen slip: short names, no prices, no set-dinner contents, the order note on top and below', () => {
@@ -140,10 +140,16 @@ test('kitchen slip: short names, no prices, no set-dinner contents, the order no
 
 test('delivery: street only, the driver note below it, the order note around the dishes', () => {
   const c = paper(receiptXml({ ...ORDER, delivery_type: 'delivery', delivery_address: 'Best Western Plus Moose Jaw, 350 Diefenbaker Dr, Room 111, Moose Jaw, SK S6J 1N2', delivery_note: 'Side door', customer_notes: 'No onion' }, 'customer'));
-  assert.ok(!c.some((l) => /S6J|, SK$|^Moose Jaw/.test(l)) && c.some((l) => l.endsWith('Best Western Plus Moose Jaw,')));
+  assert.ok(!c.some((l) => /S6J|, SK$|^Moose Jaw/.test(l)) && c.includes('Best Western Plus, 350 Diefenbaker Dr, Room 111'));
   assert.ok(c.indexOf('Note: Side door') > c.findIndex((l) => l.includes('Room 111')));
   const at = c.flatMap((l, i) => (l === '** No onion **' ? [i] : [])), dish = c.findIndex((l) => l.startsWith('1x'));
   assert.ok(at.length === 2 && at[0] < dish && at[1] > dish && c[at[0] - 1].startsWith('=='));
+});
+
+test('the customer reads full dish names, the merchant copy keeps the kitchen name', () => {
+  const o = { ...ORDER, items: [{ ...ORDER.items[0], name: 'A1. Egg Roll', mods: [] }] };
+  const c = paper(receiptXml(o, 'customer')), m = paper(receiptXml(o, 'merchant'));
+  assert.ok(c.some((l) => /^1x Egg Roll /.test(l)) && !c.some((l) => /EGG/.test(l)) && m.some((l) => /^1x EGG /.test(l)));
 });
 
 test('ordered ahead: marked, with the day', () => {
