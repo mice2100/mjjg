@@ -150,7 +150,8 @@ test('ordered ahead: marked, with the day', () => {
   const pre = (slot) => paper(receiptXml({ ...ORDER, delivery_time_slot: slot }, 'customer'));
   assert.ok(pre('Wed Dec 9 · 11:30 AM – 12:00 PM').includes(' PRE-ORDER '));
   assert.ok(pre('6:30 – 7:00 PM').some((l) => /Tue Dec 8, 6:30 - 7:00 PM$/.test(l)) && pre('6:30 – 7:00 PM').includes(' PRE-ORDER '));
-  assert.ok(!pre('12:30 – 1:00 PM').includes(' PRE-ORDER ') && !pre('ASAP').includes(' PRE-ORDER ')); // ordered at noon
+  assert.ok(!pre('12:30 – 1:00 PM').includes(' PRE-ORDER ') && !pre('ASAP').includes(' PRE-ORDER ') && !pre('1:15 PM (in 75 min)').includes(' PRE-ORDER ')); // ordered at noon
+  assert.ok(pre('ASAP').some((l) => /^Pick up at +12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
 });
 
 test('text is reduced to what the printer has', () => {

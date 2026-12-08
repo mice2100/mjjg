@@ -98,7 +98,7 @@ function thermalHtml(o, mm, copy = 'customer') {
         o.delivery_type === 'delivery' && o.delivery_note ? `<b>Note: ${esc(o.delivery_note)}</b>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' ? '<hr>' : ''}
     ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
-    ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', /\d/.test(o.delivery_time_slot || '') ? `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at))}</b>` : 'ASAP') : ''}
+    ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', S.slots.isQuickTime(o.delivery_time_slot) ? esc(o.delivery_time_slot.replace('(in ', '(')) : `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at))}</b>`) : ''}
     <hr class="solid">
     ${note}${items}${note}
     <hr>

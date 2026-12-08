@@ -5,7 +5,7 @@
 
 import { getMenu, getMenuItem } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
-import { isPreOrder, slotDateText } from '../../web/src/lib/slots.js';
+import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
 const COLS = 42;
 const CHAR_DOTS = 12; // one character of font A
@@ -35,8 +35,8 @@ const when = (iso, opts) => plain(new Date(iso).toLocaleString('en-US', { timeZo
 const stamp = (iso) => when(iso, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const KIND = { delivery: 'DELIVERY', dinein: 'DINE-IN', pickup: 'PICK UP' };
 const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
-const asap = (o) => !/\d/.test(o.delivery_time_slot || '');
-const slotText = (o) => (asap(o) ? 'ASAP' : plain(slotDateText(o.delivery_time_slot, o.created_at).replace(/\s*·\s*/, ', ')));
+const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
+const chosen = (o) => /\d/.test(o.delivery_time_slot || '') && !isQuickTime(o.delivery_time_slot);
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
 // Deliveries stay in town: the slips leave out the city.
 const street = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '');
@@ -144,7 +144,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (o.delivery_type !== 'dinein') {
     s.rule();
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
-    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', slotText(o), { em: !asap(o) });
+    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', slotText(o), { em: chosen(o) });
   }
   // A note for the whole order stands above the first dish and again below the last one, on both slips.
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);

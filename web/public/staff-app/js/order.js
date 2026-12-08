@@ -72,11 +72,13 @@ function setQty(l, q) {
 }
 
 // ---------- saving ----------
+// "in 20 min" was picked when the call started: count it from the first save.
+const countFromNow = (slot) => { const m = /\(in (\d+) min\)/.exec(slot); return m ? pickupIn(m[1]) : slot; };
 function draftBody(d, send) {
   return {
     delivery_type: d.type, source: d.source, table_id: d.type === 'dinein' ? d.table : null,
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
-    delivery_time_slot: d.type === 'dinein' ? '' : d.slot,
+    delivery_time_slot: d.type === 'dinein' ? '' : d.id ? d.slot : countFromNow(d.slot),
     customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
     lines: d.lines.map((l) => ({ uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
   };
@@ -221,7 +223,7 @@ function orderPanel(d) {
     fields = `<div class="field wide"><label>Customer</label>
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${who}${d.type === 'delivery' ? `<br><span class="muted">${d.addr ? esc(d.addr) : '<span class="st-danger">No delivery address</span>'}${d.dnote ? `<br>Driver: ${esc(d.dnote)}` : ''}</span>` : ''}</span>
       <button class="btn sm" data-act="editCustomer">${d.name || d.phone ? 'Edit' : 'Add'}</button></div>
-      <div class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: <b class="${d.slot ? 'st-unsent' : ''}">${esc(d.slot || 'ASAP')}</b></div>
+      <div class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: <b class="${d.slot ? 'st-unsent' : ''}">${esc(d.slot || S.slots.soonText(d.type))}</b></div>
       ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;
   }
   const lines = d.lines.map((l) => {

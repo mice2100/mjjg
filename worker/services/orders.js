@@ -5,6 +5,7 @@ import { placeOfFee, cleanText, formatLocalDate, formatLocalTime, normalizeEmail
 import { buildQuote } from './pricing.js';
 import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
+import { shownSlot } from '../../web/src/lib/slots.js';
 import { findPaidOrders, isCloverConfigured } from './clover.js';
 import { loadComboMap, withComponents } from './combos.js';
 import { reserveOrderTime } from './storeHours.js';
@@ -238,7 +239,7 @@ export async function getPublicOrderStatus(db, id, token) {
     delivery_type: row.delivery_type,
     total_cents: row.total_cents,
     tip_cents: row.tip_cents,
-    time_slot: /^\d/.test(row.delivery_time_slot || '') ? row.delivery_time_slot : '', // '' = as soon as possible
+    time_slot: /^\d/.test(row.delivery_time_slot || '') ? row.delivery_time_slot : '', // '' = the shortest time (slots.js soonText)
   };
 }
 
@@ -268,7 +269,7 @@ export function toStaffOrder(row, payments = []) {
     customer_phone: formatPhone(row.customer_phone),
     customer_email: row.customer_email || '',
     delivery_address: row.delivery_address || '',
-    delivery_time_slot: row.delivery_time_slot || '',
+    delivery_time_slot: shownSlot(row.delivery_time_slot, row.delivery_type, row.paid_at || row.created_at),
     customer_notes: row.customer_notes || '', // about the food, for the whole order
     delivery_note: row.delivery_note || '', // for the driver
     items: items.map((it, i) => ({

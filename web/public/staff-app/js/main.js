@@ -90,6 +90,7 @@ const A = {
   pickChoice: ({ id }) => { closeModal(); tapItem(id); },
   type: ({ t }) => {
     const d = U.draft;
+    if (t !== d.type && S.slots.isQuickTime(d.slot)) d.slot = '';
     d.type = t;
     if (t === 'dinein') d.source = 'Walk-in';
     touch();
@@ -141,9 +142,14 @@ const A = {
   table: ({ id }) => seatTable(id),
   key: ({ k }) => keypad(k),
   area: ({ c }) => areaCode(c),
-  stype: ({ t }) => { U.start.type = t; renderModal(); },
+  stype: ({ t }) => {
+    const s = U.start;
+    if (t !== s.type && s.tmode === 'off') { s.tmode = 'soon'; s.slot = ''; } // 20 min is for pickup only
+    s.type = t;
+    renderModal();
+  },
   splace: ({ p }) => { U.start.place = p; renderModal(); },
-  tmode: ({ m }) => { const s = U.start; s.tmode = m; if (m === 'asap' || m === 'date') s.slot = ''; if (m === 'date') s.tdate = null; renderModal(); },
+  tmode: ({ m }) => { const s = U.start; s.tmode = m; if (m === 'soon' || m === 'date') s.slot = ''; if (m === 'date') s.tdate = null; renderModal(); },
   toff: ({ n }) => { U.start.tmode = 'off'; U.start.slot = pickupIn(n); renderModal(); },
   tdate: ({ d }) => { U.start.tdate = d; U.start.slot = ''; renderModal(); },
   tcal: ({ d }) => { U.start.cal = Math.max(0, Math.min(2, U.start.cal + Number(d))); renderModal(); },

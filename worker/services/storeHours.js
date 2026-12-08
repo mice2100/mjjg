@@ -106,7 +106,7 @@ export async function currentOrderTimes(db, { now = new Date(), mine } = {}) {
 
 /**
  * Checks the time a website order asks for ('asap' or a slot's start minute) and returns the text to
- * store on the order ('' = as soon as possible). Throws 409 { slot_error: true } when the store is
+ * store on the order ('' = the shortest time, 15 min for pickup and 45+ min for delivery). Throws 409 { slot_error: true } when the store is
  * closed or that half hour is full; the customer then picks another time (we never move it silently).
  * Two customers pressing the button in the same instant can exceed the limit by one; that is accepted.
  */

@@ -129,15 +129,28 @@ export function orderSlot(text, createdAt) {
   return { ymd, min: Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES };
 }
 
+/** Nobody is promised "ASAP" (owner, 2026-12): an order without a chosen time is ready this long after it was placed. */
+export const PICKUP_LEAD_MIN = 15;
+export const soonText = (deliveryType) => (deliveryType === 'delivery' ? `${DELIVERY_LEAD_MIN}+ min` : `${PICKUP_LEAD_MIN} min`);
+/** Times counted in minutes: "3:28 PM (in 15 min)", "4:00 PM (in 45+ min)". */
+export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
+
+/** The time staff see and slips print. Orders stored without one ("ASAP", "Pick Up") get the clock time. */
+export function shownSlot(text, deliveryType, placedAt) {
+  if (deliveryType === 'dinein' || /\d/.test(text || '')) return text || '';
+  const min = localClock(placedAt).min + (deliveryType === 'delivery' ? DELIVERY_LEAD_MIN : PICKUP_LEAD_MIN);
+  return `${timeLabel(min % 1440)} (in ${soonText(deliveryType)})`;
+}
+
 /** A chosen time with its day, also for today: "Tue Dec 8 · 6:30 – 7:00 PM". */
 export function slotDateText(text, createdAt) {
   const raw = String(text || '');
-  return raw.includes('·') || !/\d/.test(raw) ? raw : `${dayName(localClock(createdAt).ymd)} · ${raw}`;
+  return isQuickTime(raw) || raw.includes('·') || !/\d/.test(raw) ? raw : `${dayName(localClock(createdAt).ymd)} · ${raw}`;
 }
 
 /** Ordered ahead: for another day, or for a time an hour or more after the order was placed. */
 export function isPreOrder(text, createdAt) {
-  if (!/\d/.test(text || '')) return false;
+  if (!/\d/.test(text || '') || isQuickTime(text)) return false;
   const placed = localClock(createdAt), slot = orderSlot(text, createdAt);
   return slot.ymd > placed.ymd || (slot.ymd === placed.ymd && slot.min - placed.min >= 60);
 }
@@ -159,6 +172,7 @@ export function orderTimes(settings, counts, now = new Date()) {
     const current = Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES;
     const slots = [];
     for (let s = current + SLOT_MINUTES; s + SLOT_MINUTES <= hours.to; s += SLOT_MINUTES) {
+      if (s - min < PICKUP_LEAD_MIN) continue;
       slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= DELIVERY_LEAD_MIN });
     }
     return { open: true, message: '', asap: !isFull(current), slots };

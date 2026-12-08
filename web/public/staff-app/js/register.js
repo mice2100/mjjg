@@ -140,12 +140,12 @@ function floorHtml() {
 
 // ---------- order details ----------
 // On screen the order starts with the customer (the restaurant header is only on the printed
-// customer receipt). Time = date and time: a bare slot ("17:00 - 17:30") or ASAP gets the order's day.
+// customer receipt). Time = date and time: a bare slot ("17:00 - 17:30") gets the order's day.
 const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Regina', weekday: 'short', month: 'short', day: 'numeric' });
 function whenText(o) {
   const slot = String(o.delivery_time_slot || '').trim();
   if (o.delivery_type === 'dinein') return `${fmtDay(o.created_at)} · ${fmtTime(o.created_at)}`;
-  if (!slot || /^(ASAP|Pick ?Up)$/i.test(slot)) return `${fmtDay(o.created_at)} · ASAP (ordered ${fmtTime(o.created_at)})`;
+  if (!slot || /^(ASAP|Pick ?Up)$/i.test(slot)) return `${fmtDay(o.created_at)} · ordered ${fmtTime(o.created_at)}`;
   return /^\d{1,2}:\d{2}/.test(slot) ? `${fmtDay(o.created_at)} · ${slot}` : slot;
 }
 function receiptHtml(o) {
