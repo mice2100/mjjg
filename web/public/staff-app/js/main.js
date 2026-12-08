@@ -83,6 +83,7 @@ const A = {
   },
   // order screen
   cat: ({ c }) => { U.cat = c; U.q = ''; render(); const it = $('items'); if (it) it.scrollTop = 0; },
+  onote: ({ n }) => toggleOrderNote(n),
   clearQ: () => { U.q = ''; render(); },
   item: ({ id }) => tapItem(id),
   choices: ({ g }) => { U.choices = g; U.modal = 'choices'; renderModal(); },
@@ -317,6 +318,7 @@ const INPUT = {
   phone: (v) => setStartPhone(digitsOf(v)),
   name: (v) => { U.start.name = v; },
   notes: (v) => { U.start.notes = v; },
+  onote: (v) => { U.draft.notes = v; touch(); },
   apt: (v) => {
     const had = startPlace();
     U.start.apt = v;

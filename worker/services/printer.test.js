@@ -56,6 +56,14 @@ test('automatic slips print once and follow the switches', async () => {
   assert.deepEqual(db.jobs().slice(4).map((j) => j.kind), ['kitchen']);
 });
 
+test('a change sent later prints a corrected receipt but no kitchen slip', async () => {
+  const db = fakeDb();
+  await newPrinterToken(db);
+  await db.prepare("UPDATE kitchen_tickets SET kind = 'CHANGE'").run();
+  await autoPrintTickets(db, { id: 'WEB-1', source: 'Phone', delivery_type: 'pickup' });
+  assert.deepEqual(db.jobs().map((j) => j.kind), ['customer']);
+});
+
 test('dine-in prints only the kitchen ticket', async () => {
   const db = fakeDb();
   await newPrinterToken(db);
@@ -114,15 +122,27 @@ test('receipt: lines fit the paper, GF once, contents only on the merchant copy'
   assert.equal(dish.length, 42);
   assert.ok(!c.includes('  - Gluten free') && c.includes('  - Hot'));
   assert.ok(!c.includes('  - 2x Rice') && m.includes('  - 2x Rice'));
-  assert.ok(!c.some((l) => /PAID/.test(l)) && c.includes('Zoe'));
+  assert.ok(!c.some((l) => /PAID/.test(l)) && c.some((l) => l.endsWith('Zoe')));
 });
 
-test('kitchen ticket: no prices, voids marked, large lines fit', () => {
-  const xml = ticketXml({ kind: 'CHANGE', items: [{ qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }], voids: [{ qty: 1, name: 'Rice' }], note: '', created_at: ORDER.created_at }, ORDER);
-  const t = paper(xml);
-  assert.ok(!t.some((l) => l.includes('$')));
-  assert.ok(t.includes('  ** no onion') && t.some((l) => /DO NOT MAKE/.test(l)) && t.some((l) => /^2x  GF  /.test(l)));
+test('kitchen slip: short names, no prices, no set-dinner contents, the order note on top and below', () => {
+  const o = { ...ORDER, customer_notes: 'No extra MSG' };
+  const t = paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [
+    { qty: 1, name: 'Dinner for Two', mods: ['Sweet & Sour Pork'], components: [{ name: 'SpR', qty: 2 }], note: '' },
+    { qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }] }, o));
+  assert.ok(!t.some((l) => /\$|SpR|PRE-ORDER/.test(l)));
+  assert.ok(t.includes('1x DINNER 2') && t.includes('  - S/S PK') && t.includes('  ** no onion') && t.some((l) => /^2x  GF  /.test(l)));
   assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 21));
+  const at = t.flatMap((l, i) => (l === '** No extra MSG **' ? [i] : []));
+  assert.ok(at.length === 2 && at[0] < t.indexOf('1x DINNER 2') && at[1] > t.indexOf('  ** no onion'));
+  assert.equal(t[0], 'ORD-1Zoe'); // same line, the name is moved to the right edge
+});
+
+test('ordered ahead: marked, with the day', () => {
+  const pre = (slot) => paper(receiptXml({ ...ORDER, delivery_time_slot: slot }, 'customer'));
+  assert.ok(pre('Wed Dec 9 · 11:30 AM – 12:00 PM').includes(' PRE-ORDER '));
+  assert.ok(pre('6:30 – 7:00 PM').some((l) => /Tue Dec 8, 6:30 - 7:00 PM$/.test(l)) && pre('6:30 – 7:00 PM').includes(' PRE-ORDER '));
+  assert.ok(!pre('12:30 – 1:00 PM').includes(' PRE-ORDER ') && !pre('ASAP').includes(' PRE-ORDER ')); // ordered at noon
 });
 
 test('text is reduced to what the printer has', () => {

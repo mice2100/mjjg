@@ -68,9 +68,10 @@ function thermalHtml(o, mm, copy = 'customer') {
     .c { text-align: center; }
     .brand { font: 800 ${mm === 58 ? 12 : 18}px/1.3 Arial, Helvetica, sans-serif; white-space: nowrap; }
     .addr { font: ${mm === 58 ? 9.5 : 13}px/1.35 Arial, Helvetica, sans-serif; white-space: nowrap; }
-    .big { font: 800 ${mm === 58 ? 14 : 17}px/1.2 Arial, Helvetica, sans-serif; margin: 2px 0; }
+    .head { display: flex; justify-content: space-between; gap: 8px; }
+    .head .no { font-size: ${mm === 58 ? 9.5 : 11}px; white-space: nowrap; }
+    .head .who { text-align: right; max-width: 70%; }
     .tag { display: inline-block; border: 2px solid #000; padding: 1px 8px; font: 800 ${mm === 58 ? 11 : 13}px Arial, sans-serif; margin: 2px 0; }
-    .phone { font: 800 ${mm === 58 ? 15 : 18}px Arial, sans-serif; }
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
     hr.solid { border-top: 2px solid #000; }
     .row { display: flex; justify-content: space-between; gap: 8px; }
@@ -81,20 +82,19 @@ function thermalHtml(o, mm, copy = 'customer') {
     .sub { padding-left: 14px; font-size: ${mm === 58 ? 11 : 12}px; }
     .gf { display: inline-block; border: 2px solid #000; padding: 0 4px; font: 800 ${mm === 58 ? 11 : 13}px/1.2 Arial, sans-serif; }
     .grand { font: 800 ${mm === 58 ? 15 : 18}px/1.3 Arial, Helvetica, sans-serif; margin-top: 3px; }
-    .note { border: 2px solid #000; padding: 3px 5px; margin: 5px 0; font-weight: 700; }
+    .note { border: 2px solid #000; padding: 3px 5px; margin: 5px 0; font-weight: 700; text-align: center; }
     .pay { text-align: center; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; border: 2px solid #000; padding: 4px; margin-top: 6px; }
     .foot { margin-top: 8px; font-size: ${mm === 58 ? 10 : 11}px; }
   </style></head><body>
     <div class="c"><div class="brand">${RESTAURANT.name}</div>
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
-    <div class="c"><div class="big">${esc(orderNo(o))}</div><div class="tag">${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div></div>
+    <div class="head"><div class="no">${esc(orderNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
+      ${o.delivery_type !== 'dinein' ? `<div class="who">${[esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : '', o.delivery_type === 'delivery' ? esc(o.delivery_address || '') : ''].filter(Boolean).join('<br>')}</div>` : ''}</div>
+    <hr>
     ${row('Date', `${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`)}
-    ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', esc(o.delivery_time_slot && !/^(ASAP|Pick Up)$/i.test(o.delivery_time_slot) ? o.delivery_time_slot : 'ASAP')) : ''}
-    ${o.delivery_type !== 'dinein' ? `<hr>
-    ${o.delivery_type === 'delivery' && o.delivery_address ? `<div><b>${esc(o.delivery_address)}</b></div>` : ''}
-    ${o.customer_phone ? `<div class="phone">${esc(o.customer_phone)}</div>` : ''}
-    ${o.customer_name ? `<div>${esc(o.customer_name)}</div>` : ''}` : ''}
+    ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
+    ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', /\d/.test(o.delivery_time_slot || '') ? `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at))}</b>` : 'ASAP') : ''}
     ${o.customer_notes ? `<div class="note">NOTE: ${esc(o.customer_notes)}</div>` : ''}
     <hr class="solid">
     ${items}

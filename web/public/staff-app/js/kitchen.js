@@ -29,7 +29,7 @@ function ticketHtml(t) {
   const voids = t.voids.map((e) => `<li class="void"><b>${e.qty}×</b> ${esc(shortName(e.name))}</li>`).join('');
   const dine = o.delivery_type === 'dinein';
   const pay = t.whole ? (o.payment_status === 'paid' ? '<span class="tk-pay ok">PAID ONLINE</span>' : o.balance > 0 ? `<span class="tk-pay due">COLLECT ${$m(o.balance)}</span>` : '') : '';
-  const notes = t.whole && o.customer_notes ? `<li class="chg">!! ${esc(o.customer_notes)}</li>` : '';
+  const notes = (t.whole || t.kind === 'NEW') && o?.customer_notes ? `<li class="chg">!! ${esc(o.customer_notes)}</li>` : '';
   const doneId = esc(t.whole ? o.id : t.id);
   return `<article class="ticket lane-${dine ? 'dine' : 'togo'} ${age} ${t.done_at ? 'done' : ''}">
     <header class="tk-head" data-act="viewOrder" data-id="${esc(o.id)}" title="Order details">

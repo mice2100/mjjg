@@ -194,6 +194,17 @@ function itemsHtml() {
   }).join('');
 }
 
+// One-tap notes for the whole order; tapping again takes it out.
+const ORDER_NOTES = ['No extra MSG', 'No onion', 'Less oil', 'Less salt'];
+const noteParts = (d) => d.notes.split(',').map((x) => x.trim()).filter(Boolean);
+const hasNote = (d, n) => noteParts(d).some((x) => x.toLowerCase() === n.toLowerCase());
+function toggleOrderNote(n) {
+  const d = U.draft;
+  d.notes = (hasNote(d, n) ? noteParts(d).filter((x) => x.toLowerCase() !== n.toLowerCase()) : [...noteParts(d), n]).join(', ');
+  touch();
+  render();
+}
+
 function orderPanel(d) {
   const T = draftTotals(d), pend = unsentCount(d);
   const seg = Object.entries(TYPES).map(([k, n]) => `<button class="${d.type === k ? 'on' : ''}" data-act="type" data-t="${k}" aria-pressed="${d.type === k}">${n}</button>`).join('');
@@ -243,7 +254,10 @@ function orderPanel(d) {
     </div>
     <div class="pscroll" data-keep="pscroll">
     <div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Order type">${seg}</div>
-    <div class="ofields">${fields}</div>
+    <div class="ofields">${fields}
+      <div class="field wide"><label for="f-note">Note for the whole order <span class="muted">(printed for the kitchen)</span></label>
+        <input id="f-note" class="input" value="${esc(d.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="onote" maxlength="200" autocomplete="off">
+        <div class="chips">${ORDER_NOTES.map((n) => `<button class="chip ${hasNote(d, n) ? 'on' : ''}" data-act="onote" data-n="${esc(n)}" aria-pressed="${hasNote(d, n)}">${esc(n)}</button>`).join('')}</div></div></div>
     <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${voids}</div>
     </div>
     <div class="totals">

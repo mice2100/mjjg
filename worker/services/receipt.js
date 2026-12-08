@@ -5,8 +5,11 @@
 
 import { getMenu, getMenuItem } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
+import { isPreOrder, slotDateText } from '../../web/src/lib/slots.js';
 
 const COLS = 42;
+const CHAR_DOTS = 12; // one character of font A
+const HEAD_RIGHT = 30; // customer column at the top
 const RESTAURANT = ['JADE GARDEN RESTAURANT', '471 Main St N, Moose Jaw, SK S6H 0W5', '(306) 694-5566'];
 
 export const plain = (s) => String(s ?? '')
@@ -18,10 +21,11 @@ const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 
 const shortName = (name) => String(name || '').replace(/^[A-Z]{1,2}\d+[A-Za-z]?\.?\s+/, '');
 let byName = null;
-function kitchenName(id, name) {
+function menuByName(name) {
   byName ||= new Map(getMenu().map((m) => [m.name.toLowerCase(), m]));
-  return (id != null ? getMenuItem(id) : byName.get(String(name || '').toLowerCase()))?.short || '';
+  return byName.get(String(name || '').toLowerCase());
 }
+const kitchenName = (id, name) => (id != null ? getMenuItem(id) : menuByName(name))?.short || '';
 // Same rule as gfText / isGfLine in staff-app core.js.
 const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
 const isGf = (it) => (it.mods || []).some((m) => gfText(m.n ?? m)) || gfText(shortName(it.name));
@@ -31,7 +35,14 @@ const when = (iso, opts) => plain(new Date(iso).toLocaleString('en-US', { timeZo
 const stamp = (iso) => when(iso, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const KIND = { delivery: 'DELIVERY', dinein: 'DINE-IN', pickup: 'PICK UP' };
 const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
-const slotText = (o) => (o.delivery_time_slot && !/^(ASAP|Pick ?Up|Dine-in)$/i.test(o.delivery_time_slot) ? o.delivery_time_slot : 'ASAP');
+const asap = (o) => !/\d/.test(o.delivery_time_slot || '');
+const slotText = (o) => (asap(o) ? 'ASAP' : plain(slotDateText(o.delivery_time_slot, o.created_at).replace(/\s*·\s*/, ', ')));
+const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
+const customer = (o) => (o.delivery_type === 'dinein' ? [] : [
+  ...(o.customer_name ? [[o.customer_name, {}]] : []),
+  ...(o.customer_phone ? [[o.customer_phone, { em: true }]] : []),
+  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[o.delivery_address, {}]] : []),
+]);
 
 /** Splits text into lines of at most `width` characters, at spaces where possible. */
 export function wrap(text, width) {
@@ -57,19 +68,34 @@ class Slip {
     this.now = {};
   }
   // Text attributes stay on until changed, so only changes are sent.
-  style({ align = 'left', w = 1, h = 1, em = false, rev = false } = {}) {
+  style({ align = 'left', w = 1, h = 1, em = false, rev = false, small = false } = {}) {
     const n = this.now;
     if (n.align !== align) this.out.push(`<text align="${align}"/>`);
+    if (Boolean(n.small) !== small) this.out.push(`<text font="${small ? 'font_b' : 'font_a'}"/>`);
     if (n.w !== w || n.h !== h) this.out.push(`<text width="${w}" height="${h}"/>`);
     if (n.em !== em || n.rev !== rev) this.out.push(`<text reverse="${rev}" ul="false" em="${em}" color="color_1"/>`);
-    this.now = { align, w, h, em, rev };
+    this.now = { align, w, h, em, rev, small };
+    return this;
+  }
+  // Top of both slips: order number and type on the left, customer on the right (right-aligned).
+  head(left, right) {
+    const rows = right.flatMap(([text, style]) => wrap(text, HEAD_RIGHT).map((l) => [l, style]));
+    for (let i = 0; i < Math.max(left.length, rows.length); i++) {
+      if (left[i]) this.style(left[i][1]).raw(left[i][0]);
+      if (rows[i]) {
+        this.style(rows[i][1]).out.push(`<text x="${(COLS - rows[i][0].length) * CHAR_DOTS}"/>`);
+        this.raw(rows[i][0]);
+      }
+      this.nl();
+    }
     return this;
   }
   // Text that already went through plain(): padding and indents are kept.
   raw(text) { if (text) this.out.push(`<text>${xml(text)}</text>`); return this; }
   nl() { this.out.push('<text>&#10;</text>'); return this; }
   line(text, style = {}) {
-    for (const l of wrap(text, Math.floor(COLS / (style.w || 1)))) this.style(style).raw(l).nl();
+    // White on black gets a space on both sides.
+    for (const l of wrap(text, Math.floor(COLS / (style.w || 1)) - (style.rev ? 2 : 0))) this.style(style).raw(style.rev ? ` ${l} ` : l).nl();
     return this;
   }
   indent(text, style = {}, by = 2) {
@@ -111,16 +137,13 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
-  s.line(orderNo(o), { align: 'center', em: true, h: 2 });
-  s.line(`[ ${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''} ]`, { align: 'center', em: true });
+  s.head([[orderNo(o), { small: true }], [typeText(o), { small: true }]], customer(o)).rule();
   s.row('Date', stamp(o.created_at));
   if (o.delivery_type !== 'dinein') {
-    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', slotText(o)).rule();
-    if (o.delivery_type === 'delivery' && o.delivery_address) s.line(o.delivery_address, { em: true });
-    if (o.customer_phone) s.line(o.customer_phone, { em: true, h: 2 });
-    if (o.customer_name) s.line(o.customer_name);
+    if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
+    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', slotText(o), { em: !asap(o) });
   }
-  if (o.customer_notes) s.line(`NOTE: ${o.customer_notes}`, { em: true });
+  if (o.customer_notes) s.line(`NOTE: ${o.customer_notes}`, { align: 'center', em: true });
   s.rule('=');
   for (const it of o.items) {
     const short = kitchenName(it.id, it.name), full = shortName(it.name);
@@ -155,33 +178,39 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   return s.gap().line('Thank you!', { align: 'center' }).line(`Printed ${stamp(at)}`, { align: 'center' }).done();
 }
 
-const TICKET = { NEW: '', ADD: 'ADD-ON', VOID: 'VOID', CHANGE: 'CHANGE' };
+// Only on the kitchen slip: dishes without a "short" in menu.json, and set-dinner choices, as the kitchen writes them.
+const KITCHEN_DISH = { 95: 'COMBO', 94: 'DINNER 2', 96: 'PLATTER 3+', 92: 'DINNER 4', 91: 'DINNER 5', 93: 'DINNER 6', 90: 'DINNER 8',
+  47: 'Spicy Egg FR', 63: 'SHR TOMATO', 80: 'SHR EGG' };
+const KITCHEN_MOD = { 'Sweet & Sour Pork': 'S/S PK', 'Chicken Balls': 'CKB' };
+function slipDish(it) {
+  const id = it.id ?? menuByName(it.name)?.id;
+  return KITCHEN_DISH[id] || kitchenName(id ?? null, it.name) || shortName(it.name);
+}
 
-/** t: toTicket shape (mods are names). Large letters, no prices. */
+/** Kitchen slip, printed once per order (owner, 2026-12): short names only, no prices, no set-dinner
+ *  contents. Later changes are not printed: staff correct the paper by hand. t: toTicket shape. */
 export function ticketXml(t, o, { again = false } = {}) {
-  const s = new Slip(), big = { em: true, w: 2, h: 2 };
+  const s = new Slip(), big = { em: true, w: 2, h: 2 }, mid = { em: true, h: 2 };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
-  if (TICKET[t.kind]) s.line(` ${TICKET[t.kind]} `, { ...big, align: 'center', rev: true });
-  s.line(orderNo(o), { ...big, align: 'center' });
-  s.line(`${KIND[o.delivery_type] || ''}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`, { ...big, align: 'center' });
-  s.row(o.delivery_type === 'dinein' ? 'Dine-in' : o.customer_name || o.customer_phone || '', stamp(t.created_at));
-  if (o.delivery_type !== 'dinein') s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { em: true, h: 2 });
+  s.head([[orderNo(o), { em: true }], [typeText(o), { em: true }]], customer(o)).gap(8);
+  s.line(stamp(t.created_at));
+  if (o.delivery_type === 'dinein') s.line(typeText(o), mid);
+  else {
+    if (isPreOrder(o.delivery_time_slot, o.created_at)) s.line('PRE-ORDER', { ...big, rev: true });
+    s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, mid);
+  }
   s.rule('=');
-  if (t.note) s.line(`!! ${t.note}`, { em: true, h: 2 });
-  if (o.customer_notes && t.kind === 'NEW') s.line(`NOTE: ${o.customer_notes}`, { em: true, h: 2 });
-  for (const it of t.items) {
-    const short = kitchenName(it.id ?? null, it.name), full = shortName(it.name);
-    s.dish(it.qty, isGf(it), short || full, '', big);
-    if (short) s.indent(full);
-    for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${m}`, { em: true, h: 2 });
-    for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`, { h: 2 });
-    if (it.note) s.indent(`** ${it.note}`, { em: true, h: 2 });
-    s.gap(10);
-  }
-  if (t.voids.length) {
-    s.line(' VOID - DO NOT MAKE ', { em: true, h: 2, rev: true });
-    for (const v of t.voids) s.dish(v.qty, false, kitchenName(null, v.name) || shortName(v.name), '', big);
-  }
+  // A note for the whole order stands above the first dish and again below the last one.
+  const notes = [o.customer_notes, t.note].filter(Boolean);
+  const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
+  if (notes.length) { note(); s.rule(); }
+  t.items.forEach((it, i) => {
+    if (i) s.gap(10);
+    s.dish(it.qty, isGf(it), slipDish(it), '', big);
+    for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, mid);
+    if (it.note) s.indent(`** ${it.note}`, mid);
+  });
+  if (notes.length) { s.rule(); note(); }
   return s.done();
 }
 

@@ -129,6 +129,19 @@ export function orderSlot(text, createdAt) {
   return { ymd, min: Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES };
 }
 
+/** A chosen time with its day, also for today: "Tue Dec 8 · 6:30 – 7:00 PM". */
+export function slotDateText(text, createdAt) {
+  const raw = String(text || '');
+  return raw.includes('·') || !/\d/.test(raw) ? raw : `${dayName(localClock(createdAt).ymd)} · ${raw}`;
+}
+
+/** Ordered ahead: for another day, or for a time an hour or more after the order was placed. */
+export function isPreOrder(text, createdAt) {
+  if (!/\d/.test(text || '')) return false;
+  const placed = localClock(createdAt), slot = orderSlot(text, createdAt);
+  return slot.ymd > placed.ymd || (slot.ymd === placed.ymd && slot.min - placed.min >= 60);
+}
+
 /**
  * What the website may offer right now. counts: Map(slot start minute -> orders) for today.
  * { open, message, asap, slots: [{ start_min, label, full, delivery }] }: ASAP fills the current half hour;

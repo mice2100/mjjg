@@ -107,10 +107,11 @@ async function auto(db, order, fn) {
 }
 
 /** After "Send to kitchen": every ticket of this order from the last minutes that has no slip yet, and
- *  the receipt. Changes sent later print what changed for the kitchen and a new, corrected receipt. */
+ *  the receipt. Changes sent later print no kitchen slip (staff correct the paper by hand),
+ *  only a corrected receipt. */
 export const autoPrintTickets = (db, order) => auto(db, order, async (add) => {
-  const { results } = await db.prepare('SELECT id FROM kitchen_tickets WHERE order_id = ? AND created_at > ? ORDER BY id').bind(order.id, iso(Date.now() - 2 * 60 * 1000)).all();
-  for (const t of results) await add('kitchen', `ticket:${t.id}`, t.id);
+  const { results } = await db.prepare('SELECT id, kind FROM kitchen_tickets WHERE order_id = ? AND created_at > ? ORDER BY id').bind(order.id, iso(Date.now() - 2 * 60 * 1000)).all();
+  for (const t of results) if (t.kind === 'NEW') await add('kitchen', `ticket:${t.id}`, t.id);
   if (results.length) await add('customer', `receipt:${results.at(-1).id}`);
 });
 
