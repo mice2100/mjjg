@@ -1,0 +1,124 @@
+// Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { autoPrintReceived, autoPrintTickets, disconnectPrinter, newPrinterToken, parseResults, printerRequest, printerStatus, queuePrint, savePrinterSettings } from './printer.js';
+import { plain, receiptXml, ticketXml, wrap } from './receipt.js';
+
+function fakeDb() {
+  const sql = new DatabaseSync(':memory:');
+  sql.exec(`CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT);
+    CREATE TABLE orders (id TEXT, source TEXT, status TEXT, delivery_type TEXT, items_json TEXT, total_cents INTEGER, payment_status TEXT, created_at TEXT, customer_notes TEXT);
+    CREATE TABLE order_payments (id INTEGER, order_id TEXT, method TEXT, amount_cents INTEGER, label TEXT, tendered_cents INTEGER, change_cents INTEGER, created_at TEXT);
+    CREATE TABLE kitchen_tickets (id INTEGER PRIMARY KEY, order_id TEXT, kind TEXT, items_json TEXT, voids_json TEXT, note TEXT, created_at TEXT, done_at TEXT, updated_at TEXT)`);
+  sql.exec(readFileSync(new URL('../../migrations/0018_print_jobs.sql', import.meta.url), 'utf8'));
+  const stmt = (q, p) => ({ first: async () => sql.prepare(q).get(...p) ?? null, all: async () => ({ results: sql.prepare(q).all(...p) }), run: async () => sql.prepare(q).run(...p) });
+  const at = new Date().toISOString();
+  sql.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?)').run('WEB-1', 'Web', 'pending', 'pickup', JSON.stringify([{ id: null, name: 'A1. Egg <Roll>', price_cents: 500, qty: 2 }]), 1110, 'paid', at, '');
+  sql.prepare('INSERT INTO kitchen_tickets VALUES (7,?,?,?,?,?,?,NULL,?)').run('WEB-1', 'NEW', JSON.stringify([{ qty: 1, name: 'Soup', mods: ['Gluten free'], note: 'hot' }]), '[]', '', at, at);
+  return { prepare: (q) => ({ ...stmt(q, []), bind: (...p) => stmt(q, p) }), jobs: () => sql.prepare('SELECT * FROM print_jobs ORDER BY id').all() };
+}
+const GET = new URLSearchParams('ConnectionType=GetRequest&ID=');
+const answer = (job, ok, code = '') => new URLSearchParams({ ConnectionType: 'SetResponse', ResponseFile: `<PrintResponseInfo Version="2.00"><ePOSPrint><Parameter><devid>local_printer</devid><printjobid>${job}</printjobid></Parameter><PrintResponse><response success="${ok}" code="${code}" status="1"/></PrintResponse></ePOSPrint></PrintResponseInfo>` });
+const jobIds = (xml) => [...xml.matchAll(/<printjobid>(.*?)</g)].map((m) => m[1]);
+
+test('only the current secret address gets slips', async () => {
+  const db = fakeDb();
+  assert.deepEqual(await printerStatus(db), { on: false });
+  await assert.rejects(printerRequest(db, 'a'.repeat(48), GET), (e) => e.status === 404);
+  const old = await newPrinterToken(db), token = await newPrinterToken(db);
+  await assert.rejects(printerRequest(db, old, GET), (e) => e.status === 404);
+  assert.equal((await printerStatus(db)).online, false);
+  assert.equal(await printerRequest(db, token, GET), '');
+  assert.equal((await printerStatus(db)).online, true);
+  assert.equal((await printerStatus(db, Date.now() + 4 * 60000)).online, false);
+  await disconnectPrinter(db);
+  await assert.rejects(printerRequest(db, token, GET), (e) => e.status === 404);
+});
+
+test('automatic slips print once and follow the switches', async () => {
+  const db = fakeDb(), order = { id: 'WEB-1', source: 'Web' };
+  await autoPrintReceived(db, order); // no printer: nothing queued
+  assert.equal(db.jobs().length, 0);
+  const token = await newPrinterToken(db);
+  await autoPrintReceived(db, order); await autoPrintReceived(db, order);
+  await autoPrintTickets(db, 'WEB-1'); await autoPrintTickets(db, 'WEB-1');
+  assert.deepEqual(db.jobs().map((j) => j.kind), ['merchant', 'kitchen']);
+  const xml = await printerRequest(db, token, GET);
+  assert.deepEqual(jobIds(xml), db.jobs().map((j) => `JG-${j.id}-1`));
+  assert.match(xml, /Egg &lt;Roll&gt;/);
+  assert.equal(await printerRequest(db, token, GET), ''); // waiting for the result
+  await printerRequest(db, token, answer('JG-1-1', true));
+  assert.deepEqual(db.jobs().map((j) => j.status), ['done', 'sent']);
+  await savePrinterSettings(db, { auto_received: false });
+  await autoPrintReceived(db, { id: 'WC-9', source: 'WooCommerce' });
+  assert.equal(db.jobs().length, 2);
+});
+
+test('out of paper: staff see it, and the slip prints after it is fixed', async () => {
+  const db = fakeDb(), token = await newPrinterToken(db), now = Date.now() + 1000;
+  await queuePrint(db, 'customer', 'WEB-1');
+  for (let i = 0; i < 6; i++) {
+    const t = now + i * 20000;
+    const [id] = jobIds(await printerRequest(db, token, GET, t));
+    assert.ok(id, `try ${i}`);
+    await printerRequest(db, token, answer(id, false, 'EPTR_REC_EMPTY'), t);
+    assert.equal((await printerStatus(db, t)).problem, 'Out of paper');
+  }
+  const xml = await printerRequest(db, token, GET, now + 200000);
+  assert.doesNotMatch(xml, /DUPLICATE/);
+  await printerRequest(db, token, answer(jobIds(xml)[0], true), now + 200000);
+  assert.equal(db.jobs()[0].status, 'done');
+});
+
+test('no result: sent again as a possible duplicate, at most 3 times; old slips never print', async () => {
+  const db = fakeDb(), token = await newPrinterToken(db), now = Date.now() + 1000;
+  await queuePrint(db, 'merchant', 'WEB-1');
+  assert.doesNotMatch(await printerRequest(db, token, GET, now), /DUPLICATE/);
+  assert.match(await printerRequest(db, token, GET, now + 100000), /POSSIBLE DUPLICATE/);
+  assert.match(await printerRequest(db, token, GET, now + 200000), /POSSIBLE DUPLICATE/);
+  assert.equal(await printerRequest(db, token, GET, now + 300000), '');
+  assert.equal(db.jobs()[0].status, 'failed');
+  await queuePrint(db, 'test');
+  assert.equal(await printerRequest(db, token, GET, now + 2 * 3600000), '');
+});
+
+test('unknown orders and bad data are refused', async () => {
+  const db = fakeDb();
+  await assert.rejects(queuePrint(db, 'test'), (e) => e.status === 409);
+  await newPrinterToken(db);
+  await assert.rejects(queuePrint(db, 'customer', 'X-1'), (e) => e.status === 404);
+  await assert.rejects(queuePrint(db, '', 'WEB-1'), (e) => e.status === 400);
+  assert.deepEqual(parseResults('<junk>'), []);
+});
+
+// What the paper shows: text elements only, style tags dropped.
+const paper = (xml) => [...xml.matchAll(/<text>([^<]*)<\/text>/g)].map((m) => m[1]).join('').replace(/&#10;/g, '\n').split('\n');
+const ORDER = { id: 'ORD-1', status: 'pending', delivery_type: 'pickup', delivery_time_slot: 'Pick Up', created_at: '2026-12-08T18:00:00Z', customer_name: 'Zoë', customer_phone: '(306) 555-1234', customer_notes: '',
+  items: [{ id: null, name: 'Gluten Free Combo', qty: 1, price: 14.95, mods: [{ n: 'Gluten free' }, { n: 'Hot' }], components: [{ name: 'Rice', qty: 2 }], note: '' }],
+  subtotal: 14.95, discount: 0, tax: 1.64, total: 16.59, delivery_fee: 0, tip: 0, payments: [], balance: 16.59, payment_status: 'in_store' };
+
+test('receipt: lines fit the paper, GF once, contents only on the merchant copy', () => {
+  const c = paper(receiptXml(ORDER, 'customer')), m = paper(receiptXml(ORDER, 'merchant'));
+  assert.ok([...c, ...m].every((l) => l.length <= 42));
+  const dish = c.find((l) => l.includes('Gluten Free Combo'));
+  assert.match(dish, /^1x  GF  Gluten Free Combo +\$14\.95$/);
+  assert.equal(dish.length, 42);
+  assert.ok(!c.includes('  - Gluten free') && c.includes('  - Hot'));
+  assert.ok(!c.includes('  - 2x Rice') && m.includes('  - 2x Rice'));
+  assert.ok(!c.some((l) => /PAID/.test(l)) && c.includes('Zoe'));
+});
+
+test('kitchen ticket: no prices, voids marked, large lines fit', () => {
+  const xml = ticketXml({ kind: 'CHANGE', items: [{ qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }], voids: [{ qty: 1, name: 'Rice' }], note: '', created_at: ORDER.created_at }, ORDER);
+  const t = paper(xml);
+  assert.ok(!t.some((l) => l.includes('$')));
+  assert.ok(t.includes('  ** no onion') && t.some((l) => /DO NOT MAKE/.test(l)) && t.some((l) => /^2x  GF  /.test(l)));
+  assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 21));
+});
+
+test('text is reduced to what the printer has', () => {
+  assert.equal(plain('Café × 2 – “ok”\n\u0007 炒饭'), 'Cafe x 2 - "ok" ? ?');
+  assert.deepEqual(wrap('abcdefgh ij', 4), ['abcd', 'efgh', 'ij']);
+});

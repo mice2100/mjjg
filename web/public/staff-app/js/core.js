@@ -222,6 +222,7 @@ async function refresh({ full = false } = {}) {
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     S.tickets = delta ? mergeById(S.tickets, data.tickets, (t) => !t.done_at || t.created_at >= tcut) : data.tickets;
     S.sold = new Set(data.sold_out || []);
+    S.printer = data.printer;
     if (!delta) lastFull = Date.now();
     lastServerTime = data.server_time;
 

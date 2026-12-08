@@ -461,6 +461,8 @@ textarea.input{resize:vertical;min-height:60px}
 .ringrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .ringbar .btn{min-height:36px}
 .ringbar .btn.accent{background:#fff;color:var(--hot);border-color:#fff}
+.printbar{background:var(--danger);color:#fff;padding:8px max(16px,env(safe-area-inset-left,0px))}
+.pr-sw{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 /* order cards: customer line normal, phone bold and bigger underneath */
 .ocard .oc-cust{font-size:16px;font-weight:400;margin-top:2px}
 .ocard .oc-phone{font-family:var(--f-display);font-size:21px;font-weight:700;letter-spacing:.01em}

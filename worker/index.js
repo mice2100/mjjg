@@ -9,6 +9,7 @@ import * as account from './routes/account.js';
 import * as staff from './routes/staff.js';
 import * as pin from './routes/pin.js';
 import * as paperMenu from './routes/paperMenu.js';
+import * as printer from './routes/printer.js';
 import * as storeHours from './routes/storeHours.js';
 import { postCloverWebhook, postWooWebhook } from './routes/webhooks.js';
 import { syncWooOrders } from './services/woocommerce.js';
@@ -54,6 +55,14 @@ const ROUTES = [
   ['POST', '/api/admin/paper-menu/publish', paperMenu.publishPaperMenu, { staff: 'admin' }],
   ['DELETE', '/api/admin/paper-menu', paperMenu.deletePaperMenu, { staff: 'admin' }],
 
+  // Receipt printer: it polls its secret address itself (services/printer.js); set up on the admin site.
+  ['POST', '/api/print/:token', printer.postPrinter],
+  ['GET', '/api/admin/printer', printer.getPrinter, { staff: 'admin' }],
+  ['PUT', '/api/admin/printer', printer.putPrinter, { staff: 'admin' }],
+  ['DELETE', '/api/admin/printer', printer.deletePrinter, { staff: 'admin' }],
+  ['POST', '/api/admin/printer/address', printer.postPrinterAddress, { staff: 'admin' }],
+  ['POST', '/api/admin/printer/test', printer.postPrinterTest, { staff: 'admin' }],
+
   // Staff API: one Cloudflare Access application per role (worker/auth/staff.js).
   //   kitchen  /staff/   → /api/kitchen/*     pos  /pos/  → /api/pos/*     admin  /jadmin/ → /api/admin/*
   ...staffRoutes([
@@ -64,6 +73,7 @@ const ROUTES = [
     ['PATCH', 'orders/:id', staff.patchOrder, ['kitchen', 'pos']], // status, or {received:true}
     ['POST', 'orders/:id/payments', staff.postPayment, ['pos']],
     ['PATCH', 'tickets/:id', staff.patchTicket, ['kitchen']],
+    ['POST', 'print', printer.postPrint, ['kitchen', 'pos']], // {order_id, copy} on the receipt printer
     ['GET', 'customers/lookup', staff.getCustomerLookup, ['pos']],
     ['GET', 'menu', staff.getMenuSettings, ['kitchen', 'pos', 'admin']], // option groups + sold out
     ['PUT', 'menu/:id/availability', staff.putAvailability, ['kitchen', 'pos', 'admin']],

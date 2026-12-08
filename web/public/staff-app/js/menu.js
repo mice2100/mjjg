@@ -55,6 +55,7 @@ const SECTIONS = [
   ['menu', 'Menu', dishesSection],
   ['combos', 'Combo Contents', combosSection],
   ['paper', 'Paper Menu', () => paperMenuCard()],
+  ['printer', 'Receipt Printer', () => printerSection()],
 ];
 
 function viewAdmin() {

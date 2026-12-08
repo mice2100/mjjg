@@ -7,22 +7,25 @@ import { createOrder, listStaffOrderChanges, listStaffOrders, listStaffOrdersFor
 import { addPayment, createStaffOrder, listTickets, setTicketDone, updateStaffOrder } from '../services/staffOrders.js';
 import { deleteOptionGroup, listOptionGroups, listSoldOut, saveOptionGroup, setSoldOut } from '../services/options.js';
 import { lookupCustomerByPhone } from '../services/customers.js';
+import { autoPrintReceived, autoPrintTickets, printerStatus } from '../services/printer.js';
 import { listCombos, saveCombo } from '../services/combos.js';
 
 // GET /api/<kitchen|pos>/orders            → open orders + the last 7 days, kitchen tickets, sold-out dishes
 // GET /api/<kitchen|pos>/orders?since=<iso> → only orders and tickets created or changed after that time
+const printerInfo = (env) => printerStatus(env.DB).catch((err) => { console.error('Printer status:', err.message); return { on: false }; });
+
 export async function getOrders(request, env) {
   const serverTime = new Date().toISOString();
   const since = new URL(request.url).searchParams.get('since');
   if (since) {
     if (Number.isNaN(Date.parse(since))) throw new HttpError(400, 'Invalid since');
-    const [orders, tickets, soldOut] = await Promise.all([
-      listStaffOrderChanges(env.DB, since), listTickets(env.DB, since), listSoldOut(env.DB),
+    const [orders, tickets, soldOut, printer] = await Promise.all([
+      listStaffOrderChanges(env.DB, since), listTickets(env.DB, since), listSoldOut(env.DB), printerInfo(env),
     ]);
-    return json({ success: true, changes: true, orders, tickets, sold_out: soldOut, server_time: serverTime });
+    return json({ success: true, changes: true, orders, tickets, sold_out: soldOut, printer, server_time: serverTime });
   }
-  const [orders, tickets, soldOut] = await Promise.all([listStaffOrders(env.DB), listTickets(env.DB), listSoldOut(env.DB)]);
-  return json({ success: true, orders, tickets, sold_out: soldOut, server_time: serverTime });
+  const [orders, tickets, soldOut, printer] = await Promise.all([listStaffOrders(env.DB), listTickets(env.DB), listSoldOut(env.DB), printerInfo(env)]);
+  return json({ success: true, orders, tickets, sold_out: soldOut, printer, server_time: serverTime });
 }
 
 // Register calendar: every order of one day (?date=YYYY-MM-DD, Moose Jaw time).
@@ -38,7 +41,9 @@ const staffOrder = async (env, row) => (await withPayments(env.DB, [row]))[0];
 export async function postOrder(request, env) {
   const body = await readJson(request);
   if (Array.isArray(body.lines)) {
-    return json({ success: true, order: await staffOrder(env, await createStaffOrder(env.DB, body)) }, { status: 201 });
+    const row = await createStaffOrder(env.DB, body);
+    if (body.send) await autoPrintTickets(env.DB, row.id);
+    return json({ success: true, order: await staffOrder(env, row) }, { status: 201 });
   }
   const source = body.source === 'Walk-in' ? 'Walk-in' : 'Phone';
   const order = await createOrder(env.DB, body, { source });
@@ -48,13 +53,19 @@ export async function postOrder(request, env) {
 
 export async function putOrder(request, env, { id }) {
   const body = await readJson(request);
-  return json({ success: true, order: await staffOrder(env, await updateStaffOrder(env.DB, id, body)) });
+  const row = await updateStaffOrder(env.DB, id, body);
+  if (body.send) await autoPrintTickets(env.DB, row.id);
+  return json({ success: true, order: await staffOrder(env, row) });
 }
 
 // {status} changes the kitchen status; {received:true} acknowledges a new online order.
 export async function patchOrder(request, env, { id }) {
   const body = await readJson(request);
-  if (body.received === true && body.status === undefined) return json({ success: true, order: await markReceived(env.DB, id) });
+  if (body.received === true && body.status === undefined) {
+    const order = await markReceived(env.DB, id);
+    await autoPrintReceived(env.DB, order);
+    return json({ success: true, order });
+  }
   return json({ success: true, order: await setOrderStatus(env.DB, id, body.status) });
 }
 

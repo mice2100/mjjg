@@ -1,3 +1,4 @@
+// The receipt printer draws the same layout itself (worker/services/receipt.js): change both together.
 // Receipt printing on a thermal roll printer (80 mm or 58 mm paper), from mice2100's version:
 // a narrow black-and-white receipt goes through a hidden frame, so the staff screen is never
 // printed. In the print dialog choose the receipt printer and set Margins to "None".
@@ -107,9 +108,11 @@ function thermalHtml(o, mm, copy = 'customer') {
   </body></html>`;
 }
 
+// On the receipt printer when it is connected (printer.js), otherwise through the browser's print window.
 function printReceipt(id, copy = 'customer') {
   const o = S.orders.find((x) => x.id === id);
   if (!o) return;
+  if (printerReady()) { printDirect(id, copy); return; }
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
   frame.srcdoc = thermalHtml(o, receiptMm(), copy);

@@ -26,6 +26,9 @@ function render() {
   $('ringbar').hidden = !waiting.length;
   $('ringbar').innerHTML = waiting.map((o) => `<div class="ringrow"><span><b>New online order ${esc(orderNo(o))}</b> · ${TYPES[o.delivery_type] || ''}${/\d/.test(o.delivery_time_slot || '') ? ` · <b>${esc(o.delivery_time_slot)}</b>` : ''}${o.customer_name ? ' · ' + esc(o.customer_name) : ''} · ${$m(o.total)}</span>
     <span class="row"><button class="btn sm" data-act="viewOrder" data-id="${esc(o.id)}">Details</button><button class="btn sm accent" data-act="received" data-id="${esc(o.id)}">Received</button></span></div>`).join('');
+  const trouble = printerBar();
+  $('printbar').hidden = !trouble;
+  $('printbar').innerHTML = trouble;
   const focus = $('modal').hidden ? captureFocus() : null;
   const keep = {};
   document.querySelectorAll('[data-keep]').forEach((e) => (keep[e.dataset.keep] = e.scrollTop));
@@ -178,6 +181,10 @@ const A = {
   reopen: async ({ id }) => { closeModal(); await setStatus(id, 'pending'); },
   print: ({ id }) => printReceipt(id || U.viewId || U.sel, 'customer'),
   printMerchant: ({ id }) => printReceipt(id || U.viewId || U.sel, 'merchant'),
+  printerAddress: () => newPrinterAddress(),
+  printerTest: () => printerDo('POST', '/test', {}, 'Test sent to the printer'),
+  printerOff: () => printerOff(),
+  printerCopy: () => copyPrinterUrl(),
   paper: () => { toggleReceiptMm(); render(); if (U.modal) renderModal(); },
   // payment
   pmode: ({ m }) => { U.pay.mode = m; renderModal(); },
@@ -388,7 +395,7 @@ async function loadReference() {
   S.canEditOptions = settings.can_edit;
   S.combos = new Map(combos.combos.map((c) => [c.combo_id, c.components]));
   S.canEditCombos = Boolean(combos.can_edit);
-  await Promise.all([loadHours(), loadStoreHours(), loadPinStatus(), loadPaperMenu()]); // all but loadHours: admin site only
+  await Promise.all([loadHours(), loadStoreHours(), loadPinStatus(), loadPaperMenu(), loadPrinter()]); // all but loadHours: admin site only
 }
 
 async function init() {
