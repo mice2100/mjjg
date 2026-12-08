@@ -2,7 +2,7 @@
 //   POST   /api/print/:token             the printer itself asks for slips and reports results (the secret address is the check)
 //   POST   /api/<kitchen|pos>/print      {order_id, copy:'customer'|'merchant'} queue a receipt
 //   GET    /api/admin/printer            status and settings
-//   PUT    /api/admin/printer            {auto_tickets, auto_received}
+//   PUT    /api/admin/printer            {auto_tickets, auto_customer}
 //   POST   /api/admin/printer/address    a new secret address (shown once; the old one stops working)
 //   POST   /api/admin/printer/test       queue a test slip
 //   DELETE /api/admin/printer            disconnect

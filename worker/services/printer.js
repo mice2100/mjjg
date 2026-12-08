@@ -2,7 +2,7 @@
 // POST /api/print/<token> every few seconds, so nothing has to reach into the restaurant's network.
 //   printer → ConnectionType=GetRequest                → we answer with the queued slips, or nothing
 //   printer → ConnectionType=SetResponse&ResponseFile= → result per slip (printed, out of paper, ...)
-// Settings: sync_state 'printer' {hash, auto_tickets, auto_received} (only a hash of the token is kept)
+// Settings: sync_state 'printer' {hash, auto_tickets, auto_customer} (only a hash of the token is kept)
 // and 'printer_seen' {at}. Queue: print_jobs (migration 0018).
 
 import { HttpError } from '../lib/http.js';
@@ -41,7 +41,7 @@ const writeState = (db, key, value, now = Date.now()) => db.prepare(
 export async function newPrinterToken(db) {
   const token = hex(crypto.getRandomValues(new Uint8Array(24)));
   const old = await readState(db, 'printer');
-  await writeState(db, 'printer', { auto_tickets: true, auto_received: true, ...old, hash: await sha(token) });
+  await writeState(db, 'printer', { auto_tickets: true, auto_customer: true, ...old, hash: await sha(token) });
   await db.prepare('DELETE FROM sync_state WHERE key = ?').bind('printer_seen').run();
   return token;
 }
@@ -50,7 +50,7 @@ export async function savePrinterSettings(db, body) {
   const old = await readState(db, 'printer');
   if (!old?.hash) throw new HttpError(409, 'No printer is connected');
   const next = { ...old };
-  for (const k of ['auto_tickets', 'auto_received']) if (typeof body[k] === 'boolean') next[k] = body[k];
+  for (const k of ['auto_tickets', 'auto_customer']) if (typeof body[k] === 'boolean') next[k] = body[k];
   await writeState(db, 'printer', next);
 }
 
@@ -71,7 +71,7 @@ export async function printerStatus(db, now = Date.now()) {
   const seen = JSON.parse(get('printer_seen')?.value || 'null')?.at || null;
   const waiting = get('waiting');
   return { on: true, online: Boolean(seen) && now - Date.parse(seen) < ONLINE_MS, seen_at: seen, waiting: Number(waiting?.n || 0),
-    problem: problemText(waiting?.value), auto_tickets: cfg.auto_tickets, auto_received: cfg.auto_received };
+    problem: problemText(waiting?.value), auto_tickets: cfg.auto_tickets !== false, auto_customer: cfg.auto_customer !== false };
 }
 
 // ---------- queue ----------
@@ -90,25 +90,35 @@ export async function queuePrint(db, kind, orderId = null) {
   await addJob(db, { kind, orderId });
 }
 
-// Automatic slips. A printing problem must never fail the order itself, so errors are only logged.
-async function auto(db, setting, fn) {
+// Automatic slips, two per order (owner, 2026-12): a kitchen ticket, and the customer's receipt that goes
+// in the bag. Dine-in gets only the kitchen ticket. Each has its own switch, on unless turned off.
+// A printing problem must never fail the order itself, so errors are only logged.
+async function auto(db, order, fn) {
   try {
     const cfg = await readState(db, 'printer');
-    if (cfg?.hash && cfg[setting]) await fn();
+    if (!cfg?.hash) return;
+    await fn((kind, key, ticketId = null) => {
+      if (kind === 'kitchen' ? cfg.auto_tickets === false : cfg.auto_customer === false || order.delivery_type === 'dinein') return null;
+      return addJob(db, { kind, orderId: order.id, ticketId, key });
+    });
   } catch (err) {
     console.error('Could not queue a print:', err.message);
   }
 }
 
-/** After "Send to kitchen": every ticket of this order from the last minutes that has no slip yet. */
-export const autoPrintTickets = (db, orderId, now = Date.now()) => auto(db, 'auto_tickets', async () => {
-  const { results } = await db.prepare('SELECT id FROM kitchen_tickets WHERE order_id = ? AND created_at > ? ORDER BY id').bind(orderId, iso(now - 2 * 60 * 1000)).all();
-  for (const t of results) await addJob(db, { kind: 'kitchen', orderId, ticketId: t.id, key: `ticket:${t.id}`, now });
+/** After "Send to kitchen": every ticket of this order from the last minutes that has no slip yet, and
+ *  the receipt. Changes sent later print what changed for the kitchen and a new, corrected receipt. */
+export const autoPrintTickets = (db, order) => auto(db, order, async (add) => {
+  const { results } = await db.prepare('SELECT id FROM kitchen_tickets WHERE order_id = ? AND created_at > ? ORDER BY id').bind(order.id, iso(Date.now() - 2 * 60 * 1000)).all();
+  for (const t of results) await add('kitchen', `ticket:${t.id}`, t.id);
+  if (results.length) await add('customer', `receipt:${results.at(-1).id}`);
 });
 
-/** After "Received" on an online order: one merchant receipt, however often it is tapped. */
-export const autoPrintReceived = (db, order) => auto(db, 'auto_received', async () => {
-  if (['Web', 'WooCommerce'].includes(order.source)) await addJob(db, { kind: 'merchant', orderId: order.id, key: `received:${order.id}` });
+/** After "Received" on an online order (it has no tickets): both slips, however often it is tapped. */
+export const autoPrintReceived = (db, order) => auto(db, order, async (add) => {
+  if (!['Web', 'WooCommerce'].includes(order.source)) return;
+  await add('kitchen', `received:${order.id}`);
+  await add('customer', `received-receipt:${order.id}`);
 });
 
 // ---------- the printer ----------
@@ -117,6 +127,10 @@ async function checkToken(db, token) {
   return Boolean(cfg?.hash) && /^[0-9a-f]{48}$/.test(token) && (await sha(token)) === cfg.hash;
 }
 
+// Online orders have no kitchen ticket: the whole order as one.
+const orderTicket = (o) => ({ kind: 'NEW', voids: [], note: '', created_at: o.created_at,
+  items: o.items.map((it) => ({ id: it.id, qty: it.qty, name: it.name, mods: it.mods.map((m) => m.n), note: it.note, components: it.components })) });
+
 async function slipXml(db, job) {
   const again = job.attempts > 1 && !job.error; // sent before, and the printer never said what happened
   if (job.kind === 'test') return testXml();
@@ -124,6 +138,7 @@ async function slipXml(db, job) {
   if (!row) return null;
   const [order] = await withPayments(db, [row]);
   if (job.kind !== 'kitchen') return receiptXml(order, job.kind, { again });
+  if (job.ticket_id == null) return ticketXml(orderTicket(order), order, { again });
   const ticket = await db.prepare('SELECT * FROM kitchen_tickets WHERE id = ?').bind(job.ticket_id).first();
   return ticket ? ticketXml(toTicket(ticket), order, { again }) : null;
 }

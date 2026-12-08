@@ -170,7 +170,7 @@ export function ticketXml(t, o, { again = false } = {}) {
   if (t.note) s.line(`!! ${t.note}`, { em: true, h: 2 });
   if (o.customer_notes && t.kind === 'NEW') s.line(`NOTE: ${o.customer_notes}`, { em: true, h: 2 });
   for (const it of t.items) {
-    const short = kitchenName(null, it.name), full = shortName(it.name);
+    const short = kitchenName(it.id ?? null, it.name), full = shortName(it.name);
     s.dish(it.qty, isGf(it), short || full, '', big);
     if (short) s.indent(full);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${m}`, { em: true, h: 2 });

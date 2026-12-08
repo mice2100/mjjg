@@ -42,7 +42,7 @@ export async function postOrder(request, env) {
   const body = await readJson(request);
   if (Array.isArray(body.lines)) {
     const row = await createStaffOrder(env.DB, body);
-    if (body.send) await autoPrintTickets(env.DB, row.id);
+    if (body.send) await autoPrintTickets(env.DB, row);
     return json({ success: true, order: await staffOrder(env, row) }, { status: 201 });
   }
   const source = body.source === 'Walk-in' ? 'Walk-in' : 'Phone';
@@ -54,7 +54,7 @@ export async function postOrder(request, env) {
 export async function putOrder(request, env, { id }) {
   const body = await readJson(request);
   const row = await updateStaffOrder(env.DB, id, body);
-  if (body.send) await autoPrintTickets(env.DB, row.id);
+  if (body.send) await autoPrintTickets(env.DB, row);
   return json({ success: true, order: await staffOrder(env, row) });
 }
 

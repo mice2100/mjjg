@@ -38,22 +38,29 @@ test('only the current secret address gets slips', async () => {
 });
 
 test('automatic slips print once and follow the switches', async () => {
-  const db = fakeDb(), order = { id: 'WEB-1', source: 'Web' };
+  const db = fakeDb(), order = { id: 'WEB-1', source: 'Web', delivery_type: 'pickup' };
   await autoPrintReceived(db, order); // no printer: nothing queued
   assert.equal(db.jobs().length, 0);
   const token = await newPrinterToken(db);
   await autoPrintReceived(db, order); await autoPrintReceived(db, order);
-  await autoPrintTickets(db, 'WEB-1'); await autoPrintTickets(db, 'WEB-1');
-  assert.deepEqual(db.jobs().map((j) => j.kind), ['merchant', 'kitchen']);
+  await autoPrintTickets(db, order); await autoPrintTickets(db, order);
+  assert.deepEqual(db.jobs().map((j) => j.kind), ['kitchen', 'customer', 'kitchen', 'customer']);
   const xml = await printerRequest(db, token, GET);
   assert.deepEqual(jobIds(xml), db.jobs().map((j) => `JG-${j.id}-1`));
-  assert.match(xml, /Egg &lt;Roll&gt;/);
+  assert.equal(xml.match(/Egg &lt;Roll&gt;/g).length, 3); // online kitchen slip + both receipts
   assert.equal(await printerRequest(db, token, GET), ''); // waiting for the result
   await printerRequest(db, token, answer('JG-1-1', true));
-  assert.deepEqual(db.jobs().map((j) => j.status), ['done', 'sent']);
-  await savePrinterSettings(db, { auto_received: false });
+  assert.deepEqual(db.jobs().map((j) => j.status), ['done', 'sent', 'sent', 'sent']);
+  await savePrinterSettings(db, { auto_customer: false });
   await autoPrintReceived(db, { id: 'WC-9', source: 'WooCommerce' });
-  assert.equal(db.jobs().length, 2);
+  assert.deepEqual(db.jobs().slice(4).map((j) => j.kind), ['kitchen']);
+});
+
+test('dine-in prints only the kitchen ticket', async () => {
+  const db = fakeDb();
+  await newPrinterToken(db);
+  await autoPrintTickets(db, { id: 'WEB-1', source: 'Walk-in', delivery_type: 'dinein' });
+  assert.deepEqual(db.jobs().map((j) => j.kind), ['kitchen']);
 });
 
 test('out of paper: staff see it, and the slip prints after it is fixed', async () => {
