@@ -4,10 +4,11 @@
 // Dine-in starts from the seat picker instead.
 'use strict';
 
+// Skip orders are typed in from the Skip tablet (type 'skip'): its order number instead of the phone, always picked up by Skip's courier.
 function openStart(type, { pendingItem = null, phone = '', edit = false } = {}) {
   const d = edit ? U.draft : null;
   U.start = {
-    edit, type: d ? d.type : type === 'delivery' ? 'delivery' : 'pickup',
+    edit, skip: d ? Boolean(d.skip) : type === 'skip', skipNo: d ? d.skip : '', type: d ? d.type : type === 'delivery' ? 'delivery' : 'pickup',
     phone: d ? d.phone : digitsOf(phone), name: d ? d.name : '', notes: d ? d.notes : '', dnote: d ? d.dnote : '',
     slot: d ? d.slot : '', tmode: timeMode(d ? d.slot : ''), tdate: null, cal: 0,
     savedAddr: d && d.type === 'delivery' ? d.addr : '', place: d ? d.place : null, addrIdx: -1, street: '', apt: '', hotel: null,
@@ -187,9 +188,10 @@ function aptInput(e) {
 
 function startErrors() {
   const s = U.start, e = {};
+  if (s.skip && !s.skipNo.trim()) e.skip = 'Enter the order number shown on the Skip tablet.';
   if (s.phone && s.phone.length !== 10) e.phone = 'Enter all 10 digits, or clear it for a walk-in.';
   if (s.type === 'delivery' && s.phone.length !== 10) e.phone = 'Delivery needs a phone number.';
-  if (s.type === 'pickup' && !s.phone && !s.name.trim()) e.name = 'Enter a name or a phone number.';
+  if (s.type === 'pickup' && !s.skip && !s.phone && !s.name.trim()) e.name = 'Enter a name or a phone number.';
   if (s.type === 'delivery' && !startAddress()) e.addr = 'Enter the delivery address.';
   if (s.type !== 'dinein' && s.tmode === 'date' && !s.slot) e.slot = s.tdate ? 'Pick a time for that date.' : 'Pick a date and a time.';
   if (startAddress() && needsUnit()) {
@@ -199,7 +201,18 @@ function startErrors() {
   return e;
 }
 
+function skipModal() {
+  const s = U.start, e = s.tried ? startErrors() : {};
+  const body = `<div class="field"><label for="s-skip">Skip order number <span class="req">*</span></label><input id="s-skip" class="input" value="${esc(s.skipNo)}" placeholder="As shown on the Skip tablet" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" data-input="skipno" ${e.skip ? 'aria-invalid="true"' : ''}>${e.skip ? `<span class="ferr">${e.skip}</span>` : ''}</div>
+    <div class="field"><label for="s-name">Customer name <span class="muted">(optional)</span></label><input id="s-name" class="input" value="${esc(s.name)}" autocomplete="off" data-input="name"></div>
+    ${slotsHtml()}
+    <div class="field"><label for="s-notes">Note for the whole order <span class="muted">(optional, for the kitchen)</span></label><input id="s-notes" class="input" value="${esc(s.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="notes" maxlength="500"></div>`;
+  return sheet('Skip order', s.edit ? esc(U.draft.id || 'New order') : 'Copy it from the Skip tablet · already paid', body,
+    `<button class="btn" data-act="close">Cancel</button><button class="btn accent" data-act="startGo">${s.edit ? 'Save' : 'Choose dishes'}</button>`);
+}
+
 function startModal() {
+  if (U.start.skip) return skipModal();
   const s = U.start, e = s.tried ? startErrors() : {}, c = s.lookup;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
   const pad = keys.map((k) => `<button type="button" class="${k.length > 1 ? 'fn' : ''}" data-act="key" data-k="${k}">${k === 'clear' ? 'Clear' : k === 'back' ? '⌫' : k}</button>`).join('');
@@ -258,19 +271,19 @@ async function startGo(reorderIdx = null) {
   const s = U.start;
   s.tried = true;
   if (Object.keys(startErrors()).length) { renderModal(); return; }
-  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), slot: s.slot };
+  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), slot: s.slot, skip: s.skip ? s.skipNo.trim().replace(/^#\s*/, '').toUpperCase() : '' };
   if (s.edit) {
     Object.assign(U.draft, fields);
     touch();
   } else {
     if (U.draft && !(await holdDraft())) return;
-    U.draft = newDraft(s.type, { ...fields, source: s.phone ? 'Phone' : 'Walk-in' });
+    U.draft = newDraft(s.type, { ...fields, source: s.skip ? 'Skip' : s.phone ? 'Phone' : 'Walk-in' });
     if (reorderIdx != null) copyOrder(s.lookup.orders[reorderIdx]);
   }
   const pi = s.pendingItem;
   U.start = null; U.modal = null; U.view = 'register'; U.fan = false;
   renderModal(); render();
-  if (!s.edit) toast(`${TYPES[U.draft.type]} order started`);
+  if (!s.edit) toast(`${U.draft.skip ? 'Skip' : TYPES[U.draft.type]} order started`);
   if (pi) tapItem(pi);
 }
 

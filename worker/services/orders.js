@@ -264,7 +264,8 @@ export function toStaffOrder(row, payments = []) {
   if (row.source === 'WooCommerce') ({ row, items } = wooView(row, items));
   return {
     id: row.id,
-    source: row.source,
+    source: row.skip_no ? 'Skip' : row.source, // Skip: typed into the POS by staff, paid on Skip
+    skip_no: row.skip_no || '',
     status: row.status,
     delivery_type: row.delivery_type,
     customer_name: row.customer_name || '',

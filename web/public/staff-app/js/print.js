@@ -37,22 +37,23 @@ document.addEventListener('click', (e) => {
 const streetOnly = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '').replace(/\s+Moose Jaw(?=,|$)/gi, '');
 
 // The order number on paper (orderNo() in worker/services/receipt.js).
-const paperNo = (o) => `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`;
+const paperNo = (o) => (o.skip_no ? `Skip Order - ${o.skip_no}` : `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`);
 
 function thermalHtml(o, mm, copy = 'customer') {
   const merchant = copy === 'merchant';
+  const prices = merchant || !o.skip_no; // Skip has its own prices
   const money = (n) => '$' + Number(n).toFixed(2);
   const row = (l, r, cls = '') => `<div class="row ${cls}"><span class="l">${l}</span><span class="r">${r}</span></div>`;
   const kind = o.delivery_type === 'delivery' ? 'DELIVERY' : o.delivery_type === 'dinein' ? 'DINE-IN' : 'PICK UP';
   const printed = new Date().toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' });
   const short = (it) => (merchant ? shortOf(it.id ?? it.name) : ''); // customers read full names
   const items = o.items.map((it) => `
-    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}</b>`, it.free ? 'FREE' : money(it.price * it.qty))}
+    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}</b>`, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty))}
       ${short(it) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
-      ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price ? ' +' + money(m.price) : ''}</div>`).join('')}
+      ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price && prices ? ' +' + money(m.price) : ''}</div>`).join('')}
       ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}
       ${it.note ? `<div class="sub">* ${esc(it.note)}</div>` : ''}
-      ${it.disc ? row(`&nbsp;&nbsp;${discLabel(it.disc)}`, '-' + money(it.disc_amount)) : ''}
+      ${it.disc && prices ? row(`&nbsp;&nbsp;${discLabel(it.disc)}`, '-' + money(it.disc_amount)) : ''}
     </div>`).join('');
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
   const orderDisc = cents(o.discount) - itemDisc;
@@ -66,7 +67,7 @@ function thermalHtml(o, mm, copy = 'customer') {
   ].join('');
   const pays = (o.payments || []).map((p) => row(`${esc(p.label)} ${esc(p.method.toUpperCase())}`, money(p.amount))
     + (p.tendered != null ? row('&nbsp;&nbsp;Cash received', money(p.tendered)) + row('&nbsp;&nbsp;Change', money(p.change)) : '')).join('');
-  const stamp = o.payment_status === 'paid' ? 'PAID ONLINE' : o.balance <= 0 ? 'PAID' : ''; // unpaid: the total says it
+  const stamp = o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : o.balance <= 0 ? 'PAID' : ''; // unpaid: the total says it
   const note = o.customer_notes ? `<div class="note">** ${esc(o.customer_notes)} **</div>` : ''; // whole order: above and below the dishes
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(orderNo(o))}</title><style>
     @page { size: ${mm}mm auto; margin: 0; }
@@ -107,9 +108,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     <hr class="solid">
     ${note}${items}${note}
     <hr>
-    ${totals}
-    <hr class="solid">
-    ${row('TOTAL', money(o.total), 'grand')}
+    ${prices ? `${totals}<hr class="solid">${row('TOTAL', money(o.total), 'grand')}` : ''}
     ${pays ? '<hr>' + pays + (stamp ? '' : row('<b>Balance due</b>', `<b>${money(o.balance)}</b>`)) : ''}
     ${stamp ? `<div class="pay">${stamp}</div>` : ''}
     <div class="c foot">Thank you!<br>Printed ${printed}</div>

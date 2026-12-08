@@ -323,6 +323,7 @@ const INPUT = {
   odv: (v) => { U.od.v = v; const t = $('od-amt'); if (t) t.textContent = '−' + $c(discCents(odValue(), draftTotals(U.draft).after)); },
   phone: (v) => setStartPhone(digitsOf(v)),
   name: (v) => { U.start.name = v; },
+  skipno: (v) => { U.start.skipNo = v; },
   notes: (v) => { U.start.notes = v; },
   dnote: (v) => { U.start.dnote = v; },
   onote: (v) => { U.draft.notes = v; touch(); },

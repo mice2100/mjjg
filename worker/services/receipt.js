@@ -37,7 +37,8 @@ const when = (iso, opts) => plain(new Date(iso).toLocaleString('en-US', { timeZo
 const stamp = (iso) => when(iso, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const KIND = { delivery: 'DELIVERY', dinein: 'DINE-IN', pickup: 'PICK UP' };
 // On paper: "Online Order - 1018" (website and WordPress), "Order - 1017" (POS).
-const orderNo = (o) => `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`;
+const orderNo = (o) => (o.skip_no ? `Skip Order - ${o.skip_no}` : `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`);
+const paidText = (o) => (o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID');
 const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
 const chosen = (o) => /\d/.test(o.delivery_time_slot || '') && !isQuickTime(o.delivery_time_slot);
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
@@ -157,6 +158,7 @@ const discLabel = (d) => (d.t === 'pct' ? (d.v >= 100 ? 'Comp' : `${d.v}% off`) 
 /** o: toStaffOrder shape (dollars). copy 'merchant' also lists what is in a set dinner. */
 export function receiptXml(o, copy, { again = false, at = new Date().toISOString() } = {}) {
   const s = new Slip();
+  const prices = !(o.skip_no && copy === 'customer'); // Skip has its own prices: the customer already paid those
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
@@ -172,15 +174,19 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   note();
   for (const it of o.items) {
     const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
-    s.dish(it.qty, isGf(it), short || full, it.free ? 'FREE' : money(it.price * it.qty), { em: true });
+    s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true });
     if (short) s.indent(full);
-    for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price ? ` +${money(m.price)}` : ''}`);
+    for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price && prices ? ` +${money(m.price)}` : ''}`);
     if (copy === 'merchant') for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`);
     if (it.note) s.indent(`* ${it.note}`);
-    if (it.disc) s.row(`  ${discLabel(it.disc)}`, `-${money(it.disc_amount)}`);
+    if (it.disc && prices) s.row(`  ${discLabel(it.disc)}`, `-${money(it.disc_amount)}`);
   }
   note();
   s.rule();
+  if (!prices) {
+    return s.gap().line(o.status === 'cancelled' ? 'CANCELLED' : paidText(o), { align: 'center', em: true, h: 2 })
+      .gap().line('Thank you!', { align: 'center' }).line(`Printed ${stamp(at)}`, { align: 'center' }).done();
+  }
   const itemDisc = o.items.reduce((sum, it) => sum + Math.round((it.disc_amount || 0) * 100), 0);
   const orderDisc = Math.round(o.discount * 100) - itemDisc;
   s.row('Food subtotal', money(o.subtotal));
@@ -200,7 +206,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
     if (!paid) s.row('Balance due', money(o.balance), { em: true });
   }
   if (o.status === 'cancelled') s.gap().line('CANCELLED', { align: 'center', em: true, h: 2 });
-  else if (paid) s.gap().line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { align: 'center', em: true, h: 2 });
+  else if (paid) s.gap().line(paidText(o), { align: 'center', em: true, h: 2 });
   return s.gap().line('Thank you!', { align: 'center' }).line(`Printed ${stamp(at)}`, { align: 'center' }).done();
 }
 

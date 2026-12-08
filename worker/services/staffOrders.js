@@ -158,7 +158,7 @@ async function ticketStatement(db, orderId, { items, voids, note, hadTickets, at
     .bind(orderId, kind, JSON.stringify(items), JSON.stringify(voids), note || null, at, at);
 }
 
-function customerFields(body, deliveryType) {
+function customerFields(body, deliveryType, skipNo = '') {
   const name = cleanText(body.customer_name, 100);
   const phone = normalizePhone(body.customer_phone);
   const address = cleanText(body.delivery_address, 300);
@@ -167,8 +167,21 @@ function customerFields(body, deliveryType) {
     if (!phone) throw new HttpError(400, 'A delivery order needs a phone number.');
     if (!address) throw new HttpError(400, 'Please enter a delivery address.');
   }
-  if (deliveryType === 'pickup' && !name && !phone) throw new HttpError(400, 'A pickup order needs a name or a phone number.');
+  if (deliveryType === 'pickup' && !name && !phone && !skipNo) throw new HttpError(400, 'A pickup order needs a name or a phone number.');
   return { name, phone, address: deliveryType === 'delivery' ? address : '' };
+}
+
+// SkipTheDishes order typed in by hand: needs Skip's number, and the same one is not taken twice (two tablets).
+async function checkSkip(db, value, orderId = '') {
+  const no = cleanText(value, 20).replace(/^#\s*/, '').toUpperCase();
+  if (!no) throw new HttpError(400, 'Enter the Skip order number.');
+  if (!/^[A-Z0-9][A-Z0-9 -]*$/.test(no)) throw new HttpError(400, 'The Skip order number can only have letters and numbers.');
+  const same = await db
+    .prepare(`SELECT id FROM orders WHERE skip_no = ? AND id != ? AND status != 'cancelled' AND created_at > ? LIMIT 1`)
+    .bind(no, orderId, new Date(Date.now() - 12 * 3600 * 1000).toISOString())
+    .first();
+  if (same) throw new HttpError(409, `Skip order ${no} is already entered (${same.id}).`);
+  return no;
 }
 
 async function checkTable(db, tableId, orderId) {
@@ -201,9 +214,11 @@ const nextOrderNumber = async (db) => {
 
 /** POST /api/pos/orders with `lines`. Returns the stored row. */
 export async function createStaffOrder(db, body) {
-  const deliveryType = STAFF_TYPES.includes(body.delivery_type) ? body.delivery_type : 'pickup';
+  const skipNo = body.source === 'Skip' ? await checkSkip(db, body.skip_no) : null; // Skip's courier picks it up, paid on Skip
+  const deliveryType = !skipNo && STAFF_TYPES.includes(body.delivery_type) ? body.delivery_type : 'pickup';
+  const paymentStatus = skipNo ? 'paid' : 'in_store';
   const source = body.source === 'Phone' ? 'Phone' : 'Walk-in';
-  const cust = customerFields(body, deliveryType);
+  const cust = customerFields(body, deliveryType, skipNo);
   const tableId = deliveryType === 'dinein' ? await checkTable(db, body.table_id, null) : null;
   const groups = await listOptionGroups(db);
   const { lines } = priceLines(body.lines, groups);
@@ -235,9 +250,9 @@ export async function createStaffOrder(db, body) {
       .prepare(
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
-           delivery_fee_cents, tax_cents, tip_cents, total_cents, payment_status, table_id, guests,
-           staff_discount_json, created_at, updated_at, delivery_note)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'in_store', ?, ?, ?, ?, ?, ?)`
+           delivery_fee_cents, tax_cents, tip_cents, total_cents, table_id, guests,
+           staff_discount_json, created_at, updated_at, delivery_note, payment_status, skip_no)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, deliveryType, customerId, cust.name, cust.phone || null, cust.address || null,
@@ -246,9 +261,9 @@ export async function createStaffOrder(db, body) {
         JSON.stringify(stored), totals.subtotal_cents, totals.discount_cents, totals.delivery_fee_cents,
         totals.tax_cents, totals.total_cents, tableId, guests,
         orderDiscount ? JSON.stringify(orderDiscount) : null, at, at,
-        deliveryType === 'delivery' ? cleanText(body.delivery_note, 200) || null : null
+        deliveryType === 'delivery' ? cleanText(body.delivery_note, 200) || null : null, paymentStatus, skipNo
       ),
-    ...afterOrderChange(db, { status: 'pending', payment_status: 'in_store', delivery_type: deliveryType,
+    ...afterOrderChange(db, { status: 'pending', payment_status: paymentStatus, delivery_type: deliveryType,
       delivery_address: cust.address, created_at: at }, customerId),
   ];
   if (body.send) {
@@ -278,14 +293,16 @@ export async function paidCents(db, orderId) {
  */
 export async function updateStaffOrder(db, id, body) {
   const row = await loadOpenPosOrder(db, id);
-  const deliveryType = STAFF_TYPES.includes(body.delivery_type) ? body.delivery_type : row.delivery_type;
+  const skipNo = !row.skip_no ? null : body.skip_no === undefined || body.skip_no === row.skip_no ? row.skip_no : await checkSkip(db, body.skip_no, id);
+  const deliveryType = skipNo ? 'pickup' : STAFF_TYPES.includes(body.delivery_type) ? body.delivery_type : row.delivery_type;
   const cust = customerFields(
     {
       customer_name: body.customer_name ?? row.customer_name,
       customer_phone: body.customer_phone ?? row.customer_phone,
       delivery_address: body.delivery_address ?? row.delivery_address,
     },
-    deliveryType
+    deliveryType,
+    skipNo
   );
   const tableId = deliveryType === 'dinein' ? await checkTable(db, body.table_id !== undefined ? body.table_id : row.table_id, id) : null;
   const prevLines = storedLines(row);
@@ -327,7 +344,7 @@ export async function updateStaffOrder(db, id, body) {
         `UPDATE orders SET delivery_type = ?, customer_id = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
            customer_notes = ?, delivery_time_slot = ?, items_json = ?, subtotal_cents = ?, discount_cents = ?, delivery_fee_cents = ?,
            tax_cents = ?, total_cents = ?, table_id = ?, guests = ?, staff_discount_json = ?, pending_voids_json = ?,
-           delivery_note = ?, updated_at = ?
+           delivery_note = ?, skip_no = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`
       )
       .bind(
@@ -342,7 +359,7 @@ export async function updateStaffOrder(db, id, body) {
         orderDiscount ? JSON.stringify(orderDiscount) : null,
         body.send || !pendingVoids.length ? null : JSON.stringify(pendingVoids),
         deliveryType !== 'delivery' ? null : body.delivery_note !== undefined ? cleanText(body.delivery_note, 200) || null : row.delivery_note,
-        at, id
+        skipNo, at, id
       )
   );
   if (ticket) batch.push(ticket);

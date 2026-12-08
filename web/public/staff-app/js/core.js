@@ -107,8 +107,8 @@ function dishHtml(name, idOrName = name, cls = 'dn', gf = false) {
 }
 
 // Order numbers as staff say them: WooCommerce imports show the WordPress number (#2565).
-const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
-const isPos = (o) => o.source === 'Phone' || o.source === 'Walk-in';
+const orderNo = (o) => (o.skip_no ? 'Skip ' + o.skip_no : o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
+const isPos = (o) => ['Phone', 'Walk-in', 'Skip'].includes(o.source);
 const sourceTag = (o) => o.source === 'Web' ? '<span class="src web">Online</span>'
   : o.source === 'WooCommerce' ? '<span class="src wc">WordPress</span>'
   : o.source === 'Walk-in' ? '' : `<span class="src">${esc(o.source)}</span>`;

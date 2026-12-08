@@ -11,7 +11,7 @@ function orderLabel(o) {
   return TYPES[o.delivery_type] + (o.customer_name ? ' · ' + o.customer_name : '');
 }
 function payState(o) {
-  if (o.payment_status === 'paid') return { cls: 'ok', txt: 'Paid online' };
+  if (o.payment_status === 'paid') return { cls: 'ok', txt: o.skip_no ? 'Paid on Skip' : 'Paid online' };
   if (o.balance <= 0) return { cls: 'ok', txt: o.status === 'pending' ? 'Paid in advance' : 'Paid' };
   if (o.paid > 0) return { cls: 'warn', txt: 'Part paid · ' + $m(o.balance) + ' due' };
   return { cls: 'danger', txt: 'Collect ' + $m(o.balance) };
@@ -156,7 +156,7 @@ function receiptHtml(o) {
     'Time: ' + esc(whenText(o)),
     o.customer_notes ? 'Notes: ' + esc(o.customer_notes) : ''].filter(Boolean).map((x) => `<div>${x}</div>`).join('');
   const paid = o.balance <= 0;
-  const stamp = o.status === 'cancelled' ? 'CANCELLED' : o.payment_status === 'paid' ? 'PAID ONLINE' : paid ? (o.status === 'pending' ? 'PAID IN ADVANCE' : 'PAID') : 'BALANCE DUE ' + $m(o.balance);
+  const stamp = o.status === 'cancelled' ? 'CANCELLED' : o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : paid ? (o.status === 'pending' ? 'PAID IN ADVANCE' : 'PAID') : 'BALANCE DUE ' + $m(o.balance);
   const lines = o.items.map((it) => r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${esc(shortName(it.name))}</b>`, `<b>${$m(it.price * it.qty)}</b>`)
     + (it.mods || []).map((m) => `<div class="s">${modHtml(m.n, m.price ? ' +' + $m(m.price) : '')}</div>`).join('')
     + (it.components || []).map((c) => `<div class="s">↳ ${c.qty * it.qty}× ${esc(shortName(c.name))}</div>`).join('')
@@ -208,11 +208,11 @@ function orderDetail(o, inPanel) {
   const ps = payState(o);
   const sub = `${sourceText(o.source)}${open ? 'Open · ' + mins(o.created_at) + ' min' : o.status === 'cancelled' ? 'Cancelled' : 'Closed ' + fmtTime(o.closed_at || o.updated_at)}`;
   const confirm = U.confirmCancel === o.id
-    ? `<div class="callout"><span>Cancel ${esc(orderNo(o))}?${o.payment_status === 'paid' ? ` It was paid online: refund it in ${o.source === 'WooCommerce' ? 'WordPress' : 'Clover'}.` : o.paid > 0 ? ` ${$m(o.paid)} was paid in store: give it back.` : ''}</span>
+    ? `<div class="callout"><span>Cancel ${esc(orderNo(o))}?${o.skip_no ? ' Cancel it on the Skip tablet too.' : o.payment_status === 'paid' ? ` It was paid online: refund it in ${o.source === 'WooCommerce' ? 'WordPress' : 'Clover'}.` : o.paid > 0 ? ` ${$m(o.paid)} was paid in store: give it back.` : ''}</span>
        <span class="row"><button class="btn sm" data-act="keepOrder">Keep it</button><button class="btn sm danger" data-act="cancelOrder" data-id="${esc(o.id)}">Yes, cancel</button></span></div>` : '';
   return {
     title: `${esc(orderNo(o))} · ${esc(orderLabel(o))}`, sub,
-    body: `${confirm}${o.status !== 'cancelled' ? `<div class="banner-pay ${ps.cls === 'ok' ? 'ok' : 'due'}">${o.payment_status === 'paid' ? 'Paid online · do not collect' : ps.txt}</div>` : ''}${receiptHtml(o)}`,
+    body: `${confirm}${o.status !== 'cancelled' ? `<div class="banner-pay ${ps.cls === 'ok' ? 'ok' : 'due'}">${o.payment_status === 'paid' ? `${ps.txt} · do not collect` : ps.txt}</div>` : ''}${receiptHtml(o)}`,
     btns: btns.join(''),
   };
 }

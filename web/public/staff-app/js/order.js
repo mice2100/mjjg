@@ -5,7 +5,7 @@
 
 function newDraft(type, extra = {}) {
   return {
-    id: null, type, source: type === 'dinein' ? 'Walk-in' : 'Phone', table: null,
+    id: null, type, source: type === 'dinein' ? 'Walk-in' : 'Phone', skip: '', table: null,
     name: '', phone: '', addr: '', place: 'house', notes: '', dnote: '', slot: '', lines: [], disc: null, paid: 0,
     pendingVoids: [], removed: [], dirty: false, created_at: new Date().toISOString(), ...extra,
   };
@@ -13,7 +13,7 @@ function newDraft(type, extra = {}) {
 
 function draftFromOrder(o) {
   return {
-    id: o.id, type: o.delivery_type, source: o.source, table: o.table_id,
+    id: o.id, type: o.delivery_type, source: o.source, skip: o.skip_no || '', table: o.table_id,
     name: o.customer_name, phone: digitsOf(o.customer_phone), addr: o.delivery_address, notes: o.customer_notes, dnote: o.delivery_note || '',
     place: o.delivery_place || guessPlace(o.delivery_address),
     slot: /^(ASAP|Pick Up|Dine-in)$/i.test(o.delivery_time_slot || '') ? '' : o.delivery_time_slot || '',
@@ -43,7 +43,7 @@ function syncDraftFromServer() {
 const touch = () => { U.draft.dirty = true; };
 
 const draftLabel = (d) => d.type === 'dinein' ? (d.table ? 'Table ' + d.table : 'Dine-in (no table)')
-  : TYPES[d.type] + (d.name ? ' · ' + d.name : d.phone ? ' · ' + formatPhone(d.phone) : '');
+  : (d.skip ? 'Skip ' + d.skip : TYPES[d.type]) + (d.name ? ' · ' + d.name : d.phone ? ' · ' + formatPhone(d.phone) : '');
 
 function voidRows(d) {
   const rows = [...d.pendingVoids, ...d.removed];
@@ -76,7 +76,7 @@ function setQty(l, q) {
 const countFromNow = (slot) => { const m = /\(in (\d+) min\)/.exec(slot); return m ? pickupIn(m[1]) : slot; };
 function draftBody(d, send) {
   return {
-    delivery_type: d.type, source: d.source, table_id: d.type === 'dinein' ? d.table : null,
+    delivery_type: d.type, source: d.source, ...(d.skip ? { skip_no: d.skip } : {}), table_id: d.type === 'dinein' ? d.table : null,
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
     delivery_time_slot: d.type === 'dinein' ? '' : d.id ? d.slot : countFromNow(d.slot),
     customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
@@ -219,10 +219,10 @@ function orderPanel(d) {
     }).join('');
     fields = `<div class="field wide"><label for="f-table">Table</label><select id="f-table" class="input" data-change="table"><option value="">No table</option>${opts}</select></div>`;
   } else {
-    const who = [d.name, d.phone ? formatPhone(d.phone) : ''].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No customer yet</span>';
+    const who = [d.name, d.phone ? formatPhone(d.phone) : ''].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No customer name</span>';
     fields = `<div class="field wide"><label>Customer</label>
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${who}${d.type === 'delivery' ? `<br><span class="muted">${d.addr ? esc(d.addr) : '<span class="st-danger">No delivery address</span>'}${d.dnote ? `<br>Driver: ${esc(d.dnote)}` : ''}</span>` : ''}</span>
-      <button class="btn sm" data-act="editCustomer">${d.name || d.phone ? 'Edit' : 'Add'}</button></div>
+      <button class="btn sm" data-act="editCustomer">${d.name || d.phone || d.skip ? 'Edit' : 'Add'}</button></div>
       <div class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: <b class="${d.slot ? 'st-unsent' : ''}">${esc(d.slot || S.slots.soonText(d.type))}</b></div>
       ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;
   }
@@ -255,7 +255,7 @@ function orderPanel(d) {
       <button class="minbtn" data-act="minPanel" aria-label="Put this order aside" title="Put this order aside (it is kept)">−</button>
     </div>
     <div class="pscroll" data-keep="pscroll">
-    <div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Order type">${seg}</div>
+    ${d.skip ? '' : `<div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Order type">${seg}</div>`}
     <div class="ofields">${fields}
       <div class="field wide"><label for="f-note">Note for the whole order <span class="muted">(printed for the kitchen)</span></label>
         <input id="f-note" class="input" value="${esc(d.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="onote" maxlength="200" autocomplete="off">
@@ -269,12 +269,13 @@ function orderPanel(d) {
       <div class="trow"><span>${TAX_NAME}</span><span>${$c(T.tax)}</span></div>
       ${T.fee ? `<div class="trow"><span>Delivery fee · ${PLACES[d.place] || PLACES.house}</span><span>${$c(T.fee)}</span></div>` : ''}
       <div class="trow big"><span>Total</span><span>${$c(T.total)}</span></div>
-      ${paidInfo}
+      ${d.skip ? '<div class="trow"><span class="muted">Our menu prices. The customer paid on Skip.</span></div>' : paidInfo}
     </div>
     <div class="actions">
       <button class="btn" data-act="orderDisc" ${!can ? 'disabled' : ''}>Discount</button>
       <button class="btn primary" data-act="send" ${!pend || saving ? 'disabled' : ''}>${pend ? `Send to kitchen · ${pend}` : 'All sent to kitchen'}</button>
-      ${can && T.balance <= 0 && d.id && !d.dirty ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id)}">Paid · ${doneLabel}</button>`
+      ${d.skip ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id || '')}" ${!d.id || d.dirty || pend ? 'disabled' : ''}>Paid on Skip · Picked up</button>`
+        : can && T.balance <= 0 && d.id && !d.dirty ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id)}">Paid · ${doneLabel}</button>`
         : d.type !== 'dinein' ? `<div class="payrow"><button class="btn" data-act="payAdvance" ${!can ? 'disabled' : ''}>Pay in advance</button><button class="btn accent" data-act="pay" ${!can ? 'disabled' : ''}>Pay ${$c(T.balance)}</button></div>`
         : `<button class="btn accent pay" data-act="pay" ${!can ? 'disabled' : ''}>Pay ${$c(T.balance)}</button>`}
     </div>
@@ -388,7 +389,7 @@ function odModal() {
 }
 
 // ---------- floating "new order" button ----------
-const FAN = [['dinein', 'Dine in', 102, 34], ['pickup', 'Pick Up', 130, 22], ['delivery', 'Delivery', 156, 10]];
+const FAN = [['dinein', 'Dine in', 98, 36], ['pickup', 'Pick Up', 125, 24], ['delivery', 'Delivery', 151, 12], ['skip', 'Skip', 177, 0]];
 function fanHtml() {
   const R = 150, rad = (x) => (x * Math.PI) / 180;
   return `<div class="fanwrap ${U.fan ? 'open' : ''}">
