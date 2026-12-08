@@ -58,6 +58,13 @@ test('a WordPress delivery on the kitchen slip', () => {
   assert.equal(paper({ ...row, customer_notes: 'No egg' }).filter((l) => l === '** No egg **').length, 2);
 });
 
+test('the WordPress delivery fee is shown with its tax, the total stays', () => {
+  const money = (fee, tax) => { const o = toStaffOrder({ id: 'WC-9', source: 'WooCommerce', delivery_type: 'delivery', created_at: '2026-12-05T20:00:00Z', items_json: '[]', delivery_fee_cents: fee, tax_cents: tax, total_cents: 7913 }); return [o.delivery_fee, o.tax, o.total]; };
+  assert.deepEqual(money(631, 752), [7, 6.83, 79.13]);
+  assert.deepEqual(money(700, 752), [7, 7.52, 79.13]); // already whole
+  assert.deepEqual(money(0, 752), [0, 7.52, 79.13]);
+});
+
 test('the kitchen slip always shows the choice, or asks for it', () => {
   const slip = (name, ...mods) => {
     const o = toStaffOrder({ id: 'WC-9', source: 'WooCommerce', status: 'pending', delivery_type: 'pickup', created_at: '2026-12-05T20:00:00Z', delivery_time_slot: '17:00 - 17:30', total_cents: 0,

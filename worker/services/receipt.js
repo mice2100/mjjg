@@ -36,7 +36,8 @@ const money = (n) => '$' + Number(n || 0).toFixed(2);
 const when = (iso, opts) => plain(new Date(iso).toLocaleString('en-US', { timeZone: RESTAURANT_TIME_ZONE, ...opts }));
 const stamp = (iso) => when(iso, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const KIND = { delivery: 'DELIVERY', dinein: 'DINE-IN', pickup: 'PICK UP' };
-const orderNo = (o) => (o.id.startsWith('WC-') ? '#' + o.id.slice(3) : o.id);
+// On paper: "Online Order - 1018" (website and WordPress), "Order - 1017" (POS).
+const orderNo = (o) => `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`;
 const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
 const chosen = (o) => /\d/.test(o.delivery_time_slot || '') && !isQuickTime(o.delivery_time_slot);
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
@@ -92,7 +93,12 @@ class Slip {
   head(left, right) {
     const rows = [];
     for (const [text, style] of right) {
-      if (rows.length < left.length) { for (const l of wrap(text, HEAD_RIGHT)) rows.push([l, style]); continue; }
+      const l0 = left[rows.length];
+      if (l0) {
+        const room = COLS - 1 - Math.ceil((plain(l0[0]).length * (l0[1].small ? SMALL_DOTS : CHAR_DOTS)) / CHAR_DOTS);
+        for (const l of wrap(text, Math.min(HEAD_RIGHT, room))) rows.push([l, style]);
+        continue;
+      }
       const small = style.small || plain(text).trim().length > COLS;
       for (const l of wrap(text, small ? SMALL_COLS : COLS)) rows.push([l, { ...style, small }]);
     }

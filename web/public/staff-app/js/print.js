@@ -36,6 +36,9 @@ document.addEventListener('click', (e) => {
 // Deliveries stay in town: receipts leave out the city (street() in worker/services/receipt.js).
 const streetOnly = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '').replace(/\s+Moose Jaw(?=,|$)/gi, '');
 
+// The order number on paper (orderNo() in worker/services/receipt.js).
+const paperNo = (o) => `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`;
+
 function thermalHtml(o, mm, copy = 'customer') {
   const merchant = copy === 'merchant';
   const money = (n) => '$' + Number(n).toFixed(2);
@@ -95,7 +98,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     <div class="c"><div class="brand">${RESTAURANT.name}</div>
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
-    <div class="head"><div class="no">${esc(orderNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
+    <div class="head"><div class="no">${esc(paperNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
       ${o.delivery_type !== 'dinein' ? `<div class="who">${[`${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
         o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' ? '<hr>' : ''}

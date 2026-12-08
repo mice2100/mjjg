@@ -135,7 +135,7 @@ test('kitchen slip: short names, no prices, no set-dinner contents, the order no
   assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 21));
   const at = t.flatMap((l, i) => (l === '** No extra MSG **' ? [i] : []));
   assert.ok(at.length === 2 && at[0] < t.indexOf('1x DIN 2') && at[1] > t.indexOf('  ** no onion'));
-  assert.equal(t[0], 'ORD-1Zoe'); // same line, the name is moved to the right edge
+  assert.equal(t[0], 'Order - 1Zoe'); // same line, the name is moved to the right edge
 });
 
 test('delivery: street only, the driver note below it, the order note around the dishes', () => {
@@ -155,6 +155,13 @@ test('kitchen slip: deliveries end with the amounts for the driver, other orders
   assert.deepEqual(due.filter((l) => l.includes('$')).map((l) => l.replace(/ +/, ' ')), ['Subtotal $14.95', 'Delivery $7.00', 'Tip $5.00', 'TOTAL $28.59']);
   assert.ok(t({ ...d, balance: 0 }).includes('PAID'));
   assert.ok(t({ ...d, balance: 0, payment_status: 'paid' }).includes('PAID ONLINE'));
+});
+
+test('order number on paper, and a long name never runs into it', () => {
+  const top = (id, customer_name) => paper(ticketXml({ note: '', created_at: ORDER.created_at, items: [] }, { ...ORDER, id, customer_name }));
+  assert.deepEqual(['WEB-1018', 'WC-2654', 'ORD-1017'].map((id) => top(id, '')[0].replace('(306) 555-1234', '')), ['Online Order - 1018', 'Online Order - 2654', 'Order - 1017']);
+  const long = top('WEB-1018', 'Bartholomew Featherstonehaugh');
+  assert.ok(long[0].length < 42 && long[1].includes('Featherstonehaugh'));
 });
 
 test('the customer reads full dish names, the merchant copy keeps the kitchen name', () => {

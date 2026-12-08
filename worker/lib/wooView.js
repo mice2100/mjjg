@@ -4,6 +4,7 @@
 // Dishes are matched by name, never by code.
 
 import { getMenu } from './menu.js';
+import { taxOn } from './util.js';
 import { localClock, orderSlot, timeLabel } from '../../web/src/lib/slots.js';
 
 const bare = (name) => String(name || '').replace(/^[A-Z]{1,2}\d+[A-Za-z]?\.?\s+/, '').toLowerCase().trim();
@@ -71,11 +72,18 @@ const DRIVER = /\b(doors?|doorbell|porch|steps?|drive ?way|alley|entrance|buzz(e
 const FOOD = /\b(sauces?|rice|noodles?|mein|soups?|wontons?|eggs?|rolls?|chicken|beef|pork|shrimps?|balls?|ribs|vegetables?|veg|veggies|mushrooms?|onions?|peppers?|garlic|ginger|broccoli|nuts?|peanuts?|almonds?|cashews?|spicy|spice|mild|hot|salt|soy|msg|gluten|gf|celiac|allerg\w*|dairy|oil|crispy|extra|instead|substitute|cook\w*|fried|chopsticks|cutlery|forks?|napkins?|packages?|packets?|plum|cookies?|pop|coke|pepsi|food allergy|dish|combo|dinner for)\b/i;
 export const isDriverNote = (note) => DRIVER.test(note) && !FOOD.test(note);
 
+// The old site taxes the delivery fee: $6.31 + 11% = the $7 customers pay. Staff read and settle $7, so that tax
+// moves from the tax line to the fee; the total stays the same. Fees that do not come out at whole dollars stay.
+function viewFee({ delivery_fee_cents: fee, tax_cents: tax }) {
+  const gross = fee + taxOn(fee);
+  return fee > 0 && gross % 100 === 0 && gross - fee <= tax ? { delivery_fee_cents: gross, tax_cents: tax - (gross - fee) } : {};
+}
+
 /** Row fields as staff should read them; everything else on the row stays. */
 export function wooView(row, items) {
   const driver = row.delivery_type === 'delivery' && !row.delivery_note && isDriverNote(row.customer_notes || '');
   return {
-    row: { ...row, delivery_time_slot: viewSlot(row.delivery_time_slot, row.created_at),
+    row: { ...row, ...viewFee(row), delivery_time_slot: viewSlot(row.delivery_time_slot, row.created_at),
       ...(driver ? { customer_notes: '', delivery_note: row.customer_notes } : {}) },
     items: items.map(viewItem),
   };
