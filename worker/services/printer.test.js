@@ -151,9 +151,9 @@ test('kitchen slip: deliveries end with the amounts for the driver, other orders
   const d = { delivery_type: 'delivery', delivery_address: '1 Main St', delivery_fee: 7, tip: 5, total: 28.59, balance: 28.59 };
   assert.ok(!t({}).some((l) => /\$|PAID|COLLECT/.test(l)));
   const due = t(d);
-  assert.ok(due.some((l) => /^Delivery \$7\.00 +Tip \$5\.00$/.test(l)) && due.some((l) => /^TOTAL +\$28\.59$/.test(l)) && due.includes(' COLLECT $28.59 '));
-  assert.equal(due.filter((l) => l.includes('$')).length, 3);
-  assert.ok(t({ ...d, balance: 10 }).includes(' COLLECT $10.00 ') && t({ ...d, balance: 0 }).includes('PAID'));
+  assert.ok(!due.some((l) => /PAID|COLLECT/.test(l)));
+  assert.deepEqual(due.filter((l) => l.includes('$')).map((l) => l.replace(/ +/, ' ')), ['Subtotal $14.95', 'Delivery $7.00', 'Tip $5.00', 'TOTAL $28.59']);
+  assert.ok(t({ ...d, balance: 0 }).includes('PAID'));
   assert.ok(t({ ...d, balance: 0, payment_status: 'paid' }).includes('PAID ONLINE'));
 });
 

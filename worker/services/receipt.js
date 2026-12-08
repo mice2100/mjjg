@@ -242,10 +242,8 @@ export function ticketXml(t, o, { again = false } = {}) {
   if (notes.length) { s.rule(); note(); }
   // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
   if (o.delivery_type === 'delivery') {
-    s.gap(10).rule().row(`Delivery ${money(o.delivery_fee)}`, `Tip ${money(o.tip)}`).row('TOTAL', money(o.total), mid);
-    if (o.payment_status === 'paid') s.line('PAID ONLINE', mid);
-    else if (o.balance <= 0) s.line('PAID', mid);
-    else s.line(`COLLECT ${money(o.balance)}`, { ...mid, rev: true });
+    s.gap(10).rule().row('Subtotal', money(o.subtotal)).row('Delivery', money(o.delivery_fee)).row('Tip', money(o.tip)).row('TOTAL', money(o.total), mid);
+    if (o.payment_status === 'paid' || o.balance <= 0) s.line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { ...mid, align: 'center' });
   }
   return s.done();
 }
