@@ -49,3 +49,11 @@ test('Skip slips: the Skip number, and no prices for the customer', async () => 
   }
   assert.ok(m.some((l) => /^TOTAL +\$/.test(l)) && m.includes('PAID ON SKIP'));
 });
+
+test('dine-in kitchen slip: the large type and table line is centred, white on black', async () => {
+  const o = toStaffOrder(await createStaffOrder(makeDb(), { delivery_type: 'dinein', table_id: 'W1', lines: body().lines, send: true }));
+  const xml = ticketXml({ note: '', created_at: o.created_at, items: [] }, o);
+  const before = xml.slice(0, xml.lastIndexOf('DINE-IN - TABLE W1'));
+  assert.match(before.slice(before.lastIndexOf('reverse=')), /^reverse="true"/);
+  assert.match(before.slice(before.lastIndexOf('align=')), /^align="center"/);
+});

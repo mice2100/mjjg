@@ -235,7 +235,7 @@ export function ticketXml(t, o, { again = false } = {}) {
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.head([[orderNo(o), { em: true }], [typeText(o), { em: true }]], customer(o)).gap(8);
   s.line(stamp(t.created_at));
-  if (o.delivery_type === 'dinein') s.line(typeText(o), mid);
+  if (o.delivery_type === 'dinein') s.gap(6).line(typeText(o), { ...big, align: 'center', rev: true }).gap(6); // owner, 2026-12
   else {
     const pre = isPreOrder(o.delivery_time_slot, o.created_at);
     if (pre) s.line('PRE-ORDER', { ...big, small: true, rev: true });
