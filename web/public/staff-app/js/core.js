@@ -124,6 +124,14 @@ const discLabel = (d) => (d.t === 'pct' ? (d.v >= 100 ? 'Comp' : d.v + '% off') 
 function groupsFor(itemId) { return S.groups.filter((g) => g.item_ids.includes(itemId)); }
 // Dishes that can be made gluten free (the gluten_free option group).
 const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_ids.includes(itemId));
+// Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
+const GF_CAT = 'Gluten Free';
+const dishesIn = (cat) => S.menu.filter((i) => (cat === GF_CAT ? isGf(i.id) : i.category === cat));
+function orderCats() {
+  const cats = [...S.cats], at = cats.findIndex((c) => c.startsWith('Traditional Chinese'));
+  if (dishesIn(GF_CAT).length) cats.splice(at < 0 ? cats.length : at, 0, GF_CAT);
+  return cats;
+}
 // Open the option picker when a dish is tapped: a required choice, or options that cost extra (extra people).
 // Tapping a dish opens its options when a choice is required or priced, and for spice level and
 // gluten free (so staff ask the customer). Requests stay on the line's edit window.

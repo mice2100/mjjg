@@ -10,9 +10,13 @@ const categories = [...new Set(MENU.map((m) => m.category))].map((name, i) => ({
   slug: `cat-${i}`,
   items: MENU.filter((m) => m.category === name),
 }));
+// "Gluten Free" lists every dish with the GF badge a second time, just before the traditional dishes.
+// Adding a dish from here ticks its "Gluten free" option (data-gf-cat in scripts/order.js).
+const traditional = categories.findIndex((c) => c.name.startsWith('Traditional Chinese'));
+categories.splice(traditional < 0 ? categories.length : traditional, 0, { name: 'Gluten Free', slug: 'gluten-free', items: MENU.filter((m) => m.gf), gf: true });
 // N1 / N2 / N3 noodles: a heading "with one choice of", then each choice with its own price.
 const firstOfGroup = (item, items) => item.group && items.find((m) => m.group === item.group) === item;
-const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayName(m), price: m.price, category: m.category }));
+const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayName(m), price: m.price, category: m.category, gf: m.gf }));
 ---
 <Base title="Order Online" description={`Order Chinese food online from ${SITE.name} in Moose Jaw for pickup or delivery.`}>
   <main class="order-page">
@@ -50,8 +54,9 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
         <PromoSlot placement="order-banner" limit={1} />
 
         {categories.map((c) => (
-          <section class="menu-cat" id={c.slug} data-cat>
+          <section class="menu-cat" id={c.slug} data-cat data-gf-cat={c.gf}>
             <h2>{c.name}</h2>
+            {c.gf && <p class="cat-note">These dishes can be made gluten free. “Gluten free” is already selected when you add one from this list.</p>}
             <ul class="menu-list">
               {c.items.map((item) => (<>
                 {firstOfGroup(item, c.items) && (
@@ -205,6 +210,7 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .order-grid { display: grid; grid-template-columns: 1fr 380px; gap: 32px; align-items: start; padding-top: 24px; }
   .menu-col { display: grid; gap: 28px; min-width: 0; }
   .menu-cat h2 { font-size: 26px; margin-bottom: 10px; }
+  .cat-note { margin: 0 0 10px; color: var(--muted); font-size: 15px; }
   .menu-list { list-style: none; margin: 0; padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
   .menu-item { display: grid; grid-template-columns: 72px 1fr auto auto; gap: 14px; align-items: center; padding: 12px 18px 12px 12px; border-top: 1px solid var(--line); }
   .mi-img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; background: var(--jade-50); }

@@ -124,8 +124,9 @@ async function holdDraft() {
 // ---------- views ----------
 function viewRegister() {
   const d = U.draft;
-  if (!U.cat || !S.cats.includes(U.cat)) U.cat = S.cats[0];
-  const cats = S.cats.map((c) => `<button class="cat ${!U.q && U.cat === c ? 'on' : ''}" data-act="cat" data-c="${esc(c)}">${esc(c)}<span>${S.menu.filter((i) => i.category === c).length}</span></button>`).join('');
+  const all = orderCats();
+  if (!U.cat || !all.includes(U.cat)) U.cat = all[0];
+  const cats = all.map((c) => `<button class="cat ${!U.q && U.cat === c ? 'on' : ''}" data-act="cat" data-c="${esc(c)}">${esc(c)}<span>${dishesIn(c).length}</span></button>`).join('');
   return `<div class="register ${d ? '' : 'min'}">
     <nav class="cats" aria-label="Menu categories">${cats}</nav>
     <div class="itemcol">
@@ -168,12 +169,12 @@ function choicesModal() {
 
 function itemsHtml() {
   const list = U.q && S.search ? S.search.searchMenu(S.menu, U.q).slice(0, 60).map((r) => r.item)
-    : S.menu.filter((i) => i.category === U.cat).sort((a, b) => tileRank(a) - tileRank(b));
+    : dishesIn(U.cat).sort((a, b) => tileRank(a) - tileRank(b));
   if (!list.length) return `<div class="empty">${U.q ? 'No dish matches “' + esc(U.q) + '”.' : 'No dishes.'}</div>`;
   // N1 / N2 / N3 noodles: one card per dish "with one choice of"; a search still finds each choice.
   const shown = new Set();
   return list.map((i) => {
-    if (i.group && !U.q) {
+    if (i.group && !U.q && U.cat !== GF_CAT) {
       if (shown.has(i.group)) return '';
       shown.add(i.group);
       return groupTile(i.group);
@@ -272,6 +273,8 @@ function openItem(itemId, lineUid) {
   const l = lineUid ? d.lines.find((x) => x.uid === lineUid) : null;
   const sel = {};
   for (const g of groupsFor(itemId)) sel[g.id] = l ? l.mods.filter((m) => m.g === g.id).map((m) => m.n) : [];
+  // A dish tapped in the Gluten Free category starts with that option on.
+  if (!l && !U.q && U.cat === GF_CAT && sel.gluten_free) sel.gluten_free = [S.groups.find((g) => g.id === 'gluten_free').options[0].name];
   U.mod = { itemId, lineUid, sel, qty: l ? l.qty : 1, note: l ? l.note : '', dt: l && l.disc ? l.disc.t : 'none',
     dv: l && l.disc ? (l.disc.t === 'amt' ? (l.disc.v / 100).toFixed(2) : String(l.disc.v)) : '', tried: false, item };
   U.modal = 'item';

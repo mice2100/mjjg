@@ -92,9 +92,11 @@ function setQty(id, qty) {
   if (line) setLineQty(line, qty);
   else if (qty > 0) addLine(id, [], qty);
 }
-function tapAdd(id) {
-  if (soldOut.has(id)) return;
-  if (needsChoice(id)) openChoice(id);
+const canBeGf = (id) => groupsFor(id).some((g) => g.id === 'gluten_free');
+// gf: added from the "Gluten Free" category, so that option starts ticked.
+function tapAdd(id, gf = false) {
+  if (soldOut.has(id) || (gf && !canBeGf(id))) return;
+  if (needsChoice(id)) openChoice(id, gf);
   else setQty(id, qtyOf(id) + 1);
 }
 
@@ -111,7 +113,7 @@ function counterHtml(g, pick) {
 const tickBox = (g) => g.min === 0 && g.options.length === 1;
 
 let choiceDialog = null;
-function openChoice(id) {
+function openChoice(id, gf = false) {
   const item = menu.get(id);
   if (!choiceDialog) {
     choiceDialog = document.createElement('dialog');
@@ -120,7 +122,7 @@ function openChoice(id) {
     choiceDialog.addEventListener('click', (e) => e.target === choiceDialog && choiceDialog.close());
   }
   const list = groupsFor(id);
-  const pick = Object.fromEntries(list.map((g) => [g.id, []]));
+  const pick = Object.fromEntries(list.map((g) => [g.id, gf && g.id === 'gluten_free' ? [g.options[0].name] : []]));
   let qty = 1;
   const d = choiceDialog;
   const draw = () => {
@@ -311,7 +313,8 @@ function render() {
     step.hidden = !stepper;
     step.querySelector('span').textContent = q;
     b.hidden = stepper;
-    b.disabled = out;
+    // In "Gluten Free" a dish waits for its option to load, so it is never added as a regular dish.
+    b.disabled = out || (Boolean(b.closest('[data-gf-cat]')) && !canBeGf(id));
     b.classList.toggle('in-cart', Boolean(q) && choice);
     b.textContent = out ? 'Sold out' : q && choice ? `Add · ${q} in cart` : 'Add';
   });
@@ -601,12 +604,14 @@ function resumePayment(params = new URLSearchParams(location.search)) {
 function setUpSearch() {
   const input = $('[data-search]');
   const items = [...menu.values()];
-  const rows = new Map($$('[data-item]').map((li) => [Number(li.dataset.item), li]));
+  const rows = $$('[data-item]').map((li) => [Number(li.dataset.item), li]);
   const original = new Map($$('[data-cat]').map((cat) => [cat, $$('[data-item], [data-group-head]', cat)])); // headings stay in place
 
   input.addEventListener('input', () => {
     const q = input.value.trim();
-    const results = searchMenu(items, q);
+    // "gluten free" or "gf" shows that whole category; other searches skip it (its dishes are in their own category too).
+    const gfOnly = /^(gf|glut)/i.test(q);
+    const results = gfOnly ? items.filter((m) => m.gf).map((item) => ({ item })) : searchMenu(items, q);
     const rank = new Map(results.map((r, i) => [r.item.id, i]));
     const hits = new Map(results.map((r) => [r.item.id, r]));
 
@@ -625,7 +630,7 @@ function setUpSearch() {
       list.append(...ordered);
       lis.forEach((li) => { if (li.dataset.groupHead !== undefined) li.hidden = Boolean(q); });
       const best = Math.min(...lis.map((li) => rank.get(+li.dataset.item) ?? 1e9));
-      cat.hidden = best === 1e9;
+      cat.hidden = best === 1e9 || (q !== '' && (cat.dataset.gfCat !== undefined) !== gfOnly);
       cat.style.order = q && !cat.hidden ? String(best) : '';
       const link = $(`[data-cat-link="${cat.id}"]`);
       if (link) link.hidden = cat.hidden;
@@ -772,7 +777,7 @@ export function initOrderPage() {
   if (params.get('code')) state.coupon_code = params.get('code').toUpperCase();
   save();
 
-  $$('[data-add]').forEach((b) => (b.onclick = () => tapAdd(Number(b.dataset.add))));
+  $$('[data-add]').forEach((b) => (b.onclick = () => tapAdd(Number(b.dataset.add), Boolean(b.closest('[data-gf-cat]')))));
   // Dish options (chicken balls or sweet & sour pork, extra people, …). Until they load, dishes add plainly.
   // Set dinners: what they contain, in plain names.
   fetch('/api/set-dinners')
