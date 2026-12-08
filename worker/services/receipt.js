@@ -50,8 +50,8 @@ const nameAndPhone = (o, oneLine) => {
 };
 const customer = (o, oneLine = false) => (o.delivery_type === 'dinein' ? [] : [
   ...nameAndPhone(o, oneLine),
-  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[street(o.delivery_address), { em: true }]] : []),
-  ...(o.delivery_type === 'delivery' && o.delivery_note ? [[`Note: ${o.delivery_note}`, { em: true }]] : []),
+  ...(o.delivery_type === 'delivery' && o.delivery_address ? [[street(o.delivery_address), { em: true, h: 2, small: true }]] : []),
+  ...(o.delivery_type === 'delivery' && o.delivery_note ? [[`Note: ${o.delivery_note}`, { small: true }]] : []),
 ]);
 
 /** Splits text into lines of at most `width` characters, at spaces where possible. */
@@ -88,12 +88,12 @@ class Slip {
     return this;
   }
   // Top of both slips: order number and type on the left, customer on the right (right-aligned).
-  // Below the left side the whole width is free: the address takes one line, in the small font if it must.
+  // Below the left side the whole width is free: the address and the driver note take one line each, in the small font (the address double height).
   head(left, right) {
     const rows = [];
     for (const [text, style] of right) {
       if (rows.length < left.length) { for (const l of wrap(text, HEAD_RIGHT)) rows.push([l, style]); continue; }
-      const small = plain(text).trim().length > COLS;
+      const small = style.small || plain(text).trim().length > COLS;
       for (const l of wrap(text, small ? SMALL_COLS : COLS)) rows.push([l, { ...style, small }]);
     }
     for (let i = 0; i < Math.max(left.length, rows.length); i++) {
@@ -112,7 +112,7 @@ class Slip {
   nl() { this.out.push('<text>&#10;</text>'); return this; }
   line(text, style = {}) {
     // White on black gets a space on both sides.
-    for (const l of wrap(text, Math.floor(COLS / (style.w || 1)) - (style.rev ? 2 : 0))) this.style(style).raw(style.rev ? ` ${l} ` : l).nl();
+    for (const l of wrap(text, Math.floor((style.small ? SMALL_COLS : COLS) / (style.w || 1)) - (style.rev ? 2 : 0))) this.style(style).raw(style.rev ? ` ${l} ` : l).nl();
     return this;
   }
   indent(text, style = {}, by = 2) {
@@ -216,8 +216,9 @@ export function ticketXml(t, o, { again = false } = {}) {
   s.line(stamp(t.created_at));
   if (o.delivery_type === 'dinein') s.line(typeText(o), mid);
   else {
-    if (isPreOrder(o.delivery_time_slot, o.created_at)) s.line('PRE-ORDER', { ...big, rev: true });
-    s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, mid);
+    const pre = isPreOrder(o.delivery_time_slot, o.created_at);
+    if (pre) s.line('PRE-ORDER', { ...big, small: true, rev: true });
+    s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { ...mid, small: pre });
   }
   s.rule('=');
   const notes = [o.customer_notes, t.note].filter(Boolean);
