@@ -10,8 +10,16 @@ IP="${1:-}"
 [[ "$IP" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "Usage: bash scripts/printer-setup.sh <printer IP, e.g. 172.16.1.73>"; exit 1; }
 API="https://$IP/webconfig/api/v1"
 
-read -rsp "Paste the printer address from the admin page (hidden), then Enter: " URL; echo
-[[ "$URL" =~ ^https://[a-z0-9.-]+/api/print/[0-9a-f]{48}$ ]] || { echo "That is not a printer address (https://.../api/print/...)."; exit 1; }
+while true; do
+  read -rsp "Paste the printer address from the admin page (hidden), then Enter: " IN || exit 1; echo
+  # Only the address itself counts: spaces or other text copied along with it are ignored.
+  if [[ "$IN" =~ https://[a-z0-9.-]+/api/print/[0-9a-f]{48} ]]; then URL="${BASH_REMATCH[0]}"; echo "Address OK."; break; fi
+  if [[ -z "$IN" ]]; then echo "Nothing was pasted."
+  elif [[ "$IN" == *localhost* ]]; then echo "That address is from the local preview. Use the admin page on w2.mjjadegarden.com."
+  elif [[ "$IN" == */api/print/* ]]; then echo "The address is incomplete. Copy it again with the Copy button."
+  else echo "That is not the printer address (${#IN} characters; it starts with https:// and contains /api/print/)."; fi
+  echo "Try again, or press Ctrl+C to stop."
+done
 read -rsp "Printer password (hidden), then Enter: " PASS; echo
 [[ -n "$PASS" ]] || { echo "No password."; exit 1; }
 
