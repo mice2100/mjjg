@@ -215,8 +215,8 @@ function slipDish(it) {
 const missingChoice = (it) => (/ Low Mein or Shanghai Noodles$/.test(it.name) ? 'LM or SH'
   : [92, 94].includes(it.id) && !(it.mods || []).some((m) => KITCHEN_MOD[m]) ? 'CKB or S/S PK' : '');
 
-/** Kitchen slip, printed once per order (owner, 2026-12): short names only, no prices, no set-dinner
- *  contents. Later changes are not printed: staff correct the paper by hand. t: toTicket shape. */
+/** Kitchen slip, printed once per order (owner, 2026-12): short names only, no dish prices, no
+ *  set-dinner contents; deliveries end with the amounts for the driver. Later changes are not printed: staff correct the paper by hand. t: toTicket shape. */
 export function ticketXml(t, o, { again = false } = {}) {
   const s = new Slip(), big = { em: true, w: 2, h: 2 }, mid = { em: true, h: 2 };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
@@ -240,6 +240,13 @@ export function ticketXml(t, o, { again = false } = {}) {
     if (it.note) s.indent(`** ${it.note}`, mid);
   });
   if (notes.length) { s.rule(); note(); }
+  // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
+  if (o.delivery_type === 'delivery') {
+    s.gap(10).rule().row(`Delivery ${money(o.delivery_fee)}`, `Tip ${money(o.tip)}`).row('TOTAL', money(o.total), mid);
+    if (o.payment_status === 'paid') s.line('PAID ONLINE', mid);
+    else if (o.balance <= 0) s.line('PAID', mid);
+    else s.line(`COLLECT ${money(o.balance)}`, { ...mid, rev: true });
+  }
   return s.done();
 }
 

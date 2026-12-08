@@ -146,6 +146,17 @@ test('delivery: street only, the driver note below it, the order note around the
   assert.ok(at.length === 2 && at[0] < dish && at[1] > dish && c[at[0] - 1].startsWith('=='));
 });
 
+test('kitchen slip: deliveries end with the amounts for the driver, other orders have none', () => {
+  const t = (o) => paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [{ qty: 1, name: 'A1. Egg Roll', mods: [], note: '' }] }, { ...ORDER, ...o }));
+  const d = { delivery_type: 'delivery', delivery_address: '1 Main St', delivery_fee: 7, tip: 5, total: 28.59, balance: 28.59 };
+  assert.ok(!t({}).some((l) => /\$|PAID|COLLECT/.test(l)));
+  const due = t(d);
+  assert.ok(due.some((l) => /^Delivery \$7\.00 +Tip \$5\.00$/.test(l)) && due.some((l) => /^TOTAL +\$28\.59$/.test(l)) && due.includes(' COLLECT $28.59 '));
+  assert.equal(due.filter((l) => l.includes('$')).length, 3);
+  assert.ok(t({ ...d, balance: 10 }).includes(' COLLECT $10.00 ') && t({ ...d, balance: 0 }).includes('PAID'));
+  assert.ok(t({ ...d, balance: 0, payment_status: 'paid' }).includes('PAID ONLINE'));
+});
+
 test('the customer reads full dish names, the merchant copy keeps the kitchen name', () => {
   const o = { ...ORDER, items: [{ ...ORDER.items[0], name: 'A1. Egg Roll', mods: [] }] };
   const c = paper(receiptXml(o, 'customer')), m = paper(receiptXml(o, 'merchant'));
