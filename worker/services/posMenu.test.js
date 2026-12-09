@@ -7,7 +7,7 @@ import { receiptXml, ticketXml } from './receipt.js';
 import { resolveItems } from './pricing.js';
 import { assertDineIn, priceLines, staffTotals } from './staffOrders.js';
 
-const BEER = 231, TRUFFLE = 117, COFFEE = 225, CORONA_ZERO = 238;
+const BEER = 231, TRUFFLE = 117, JUICE = 223, TEA = 224, COFFEE = 225, POP_1L = 221, CORONA_ZERO = 238;
 const totals = (raw, orderDiscount) => staffTotals(priceLines(raw, []).lines, { deliveryType: 'dinein', orderDiscount });
 
 test('the POS menu has its own ids and stays off the website', () => {
@@ -35,12 +35,12 @@ test('alcohol: GST 5% + LCT 10%, food 11%, order discount shared', () => {
 });
 
 test('alcohol and dine-in only dishes are refused on other orders', () => {
-  for (const raw of [{ id: BEER }, { id: CORONA_ZERO }, { id: 205 }, { custom: 'alcohol', name: 'Rum', price: 10 }]) {
+  for (const raw of [{ id: BEER }, { id: CORONA_ZERO }, { id: JUICE }, { id: TEA }, { id: COFFEE }, { id: 205 }, { custom: 'alcohol', name: 'Rum', price: 10 }]) {
     const { lines } = priceLines([{ ...raw, qty: 1 }], []);
     for (const type of ['pickup', 'delivery']) assert.throws(() => assertDineIn(lines, type), /dine-in only/);
     assertDineIn(lines, 'dinein');
   }
-  assertDineIn(priceLines([{ id: COFFEE, qty: 1 }], []).lines, 'pickup');
+  assertDineIn(priceLines([{ id: POP_1L, qty: 1 }], []).lines, 'pickup');
 });
 
 test('alcohol stands below the drinks', () => {
@@ -55,7 +55,7 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   const o = order([{ id: BEER, qty: 2 }, { id: CORONA_ZERO, qty: 1 }, { id: TRUFFLE, qty: 1 }]);
   assert.deepEqual(o.items.map((i) => i.id), [TRUFFLE, CORONA_ZERO, BEER]);
   assert.deepEqual(o.split, { food: 24.9, food_total: 27.64, liquor: 13.5, liquor_total: 15.53 });
-  assert.match(receiptXml(o, 'merchant'), /BT BAC FR[^]*Corona Zero[^]* ALC [^]*Budweiser[^]*Food &amp; drinks total[^]*Alcohol total/);
+  assert.match(receiptXml(o, 'merchant'), /Truffle FR[^]*Corona Zero[^]* ALC [^]*Budweiser[^]*Food &amp; drinks total[^]*Alcohol total/);
   for (const disc of [{ t: 'pct', v: 15 }, { t: 'amt', v: 333 }, { t: 'pct', v: 100 }]) {
     const d = order([{ id: BEER, qty: 3, disc: { t: 'pct', v: 10 } }, { id: TRUFFLE, qty: 1 }], disc);
     assert.equal(Math.round((d.split.food_total + d.split.liquor_total) * 100), Math.round(d.total * 100));
@@ -70,12 +70,12 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   assert.equal(more, undefined);
   assert.doesNotMatch(kitchen, /Corona|Budweiser|OTHER|BAR</);
   assert.match(bar, /TABLE|DINE-IN[^]*BAR<[^]*Corona Zero[^]* ALC <[^]*Budweiser/);
-  assert.doesNotMatch(bar, /BT BAC FR/);
+  assert.doesNotMatch(bar, /Truffle FR/);
   assert.equal(slips(order([{ id: TRUFFLE, qty: 1 }])).length, 1);
   assert.match(slips(order([{ id: BEER, qty: 1 }])).join('|'), /^[^|]*BAR<[^|]*$/); // only drinks: only the bar's slip
   const away = slips({ ...order([{ id: 30, qty: 1 }, { id: 110, qty: 1 }, { id: TRUFFLE, qty: 1 }]), delivery_type: 'pickup' });
   assert.equal(away.length, 1);
-  assert.match(away[0], /BT BAC FR[^]*RICE[^]*OTHER[^]*Coke/);
+  assert.match(away[0], /Truffle FR[^]*RICE[^]*OTHER[^]*Coke/);
 });
 
 test('Chinese menu: known dishes, each once and drawn for the printer; lines ordered there print Chinese on the kitchen slip only', () => {

@@ -112,21 +112,24 @@
       "code": "",
       "name": "Juice",
       "price": 2,
-      "category": "Drinks"
+      "category": "Drinks",
+      "dine_in": true
     },
     {
       "id": 224,
       "code": "",
       "name": "Tea (Bottomless)",
       "price": 2.5,
-      "category": "Drinks"
+      "category": "Drinks",
+      "dine_in": true
     },
     {
       "id": 225,
       "code": "",
       "name": "Coffee (Bottomless)",
       "price": 2.5,
-      "category": "Drinks"
+      "category": "Drinks",
+      "dine_in": true
     },
     {
       "id": 231,
