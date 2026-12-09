@@ -21,6 +21,12 @@ export const taxOn = (taxableCents) => Math.round((Math.max(0, taxableCents) * T
 // Alcohol has no PST: GST 5% + Liquor Consumption Tax 10%, both on the price before tax (Saskatchewan PST-33, LCT-1).
 export const LIQUOR_GST_PERCENT = 5;
 export const LCT_PERCENT = 10;
+/** The alcohol part of an order after all discounts; an order discount is shared between food and alcohol by price. */
+export function liquorCents(lines, orderDiscCents = 0) {
+  const net = (l) => l.price_cents * l.qty - (l.disc_cents || 0);
+  const liquor = lines.reduce((sum, l) => sum + (l.liquor ? net(l) : 0), 0);
+  return liquor && liquor - Math.round((orderDiscCents * liquor) / lines.reduce((sum, l) => sum + net(l), 0));
+}
 
 export const normalizePhone = (raw) => {
   const digits = String(raw || '').replace(/\D/g, '');

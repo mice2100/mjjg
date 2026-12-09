@@ -1,7 +1,7 @@
 // Order creation (website + staff POS) and the staff-facing order shape.
 
 import { HttpError } from '../lib/http.js';
-import { placeOfFee, cleanText, formatLocalDate, formatLocalTime, normalizeEmail, normalizePhone, nowIso, randomId, toDollars } from '../lib/util.js';
+import { liquorCents, placeOfFee, cleanText, formatLocalDate, formatLocalTime, normalizeEmail, normalizePhone, nowIso, randomId, toDollars } from '../lib/util.js';
 import { buildQuote } from './pricing.js';
 import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
@@ -253,6 +253,15 @@ const parseJson = (text, fallback) => {
   }
 };
 
+// Alcohol goes into the cash register apart from food and other drinks (owner, 2026-12): both parts after
+// discounts, without and with their tax. Delivery fee and tip are in neither.
+function cashUp(row, items) {
+  if (!items.some((it) => it.liquor)) return {};
+  const liquor = liquorCents(items, row.discount_cents - items.reduce((s, it) => s + (it.disc_cents || 0), 0));
+  const liquorTax = row.liquor_gst_cents + row.lct_cents, food = row.subtotal_cents - row.discount_cents - liquor;
+  return { split: { food: toDollars(food), food_total: toDollars(food + row.tax_cents - liquorTax), liquor: toDollars(liquor), liquor_total: toDollars(liquor + liquorTax) } };
+}
+
 // Shape consumed by the staff app (web/public/staff/index.html). Dollars, not cents.
 // payments: rows of order_payments for this order (in-store cash / card), oldest first.
 export function toStaffOrder(row, payments = []) {
@@ -307,6 +316,7 @@ export function toStaffOrder(row, payments = []) {
     food_tax: toDollars(row.tax_cents - (row.liquor_gst_cents || 0) - (row.lct_cents || 0)),
     liquor_gst: toDollars(row.liquor_gst_cents || 0),
     lct: toDollars(row.lct_cents || 0),
+    ...cashUp(row, items),
     total: toDollars(row.total_cents),
     table_id: row.table_id || null,
     guests: row.guests || null,

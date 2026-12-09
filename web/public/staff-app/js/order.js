@@ -232,10 +232,11 @@ function orderPanel(d) {
       <button class="btn sm" data-act="setTime">${noTime ? 'Set time' : 'Change'}</button></div>
       ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;
   }
-  const lines = [...d.lines].sort((a, b) => lastRank(a) - lastRank(b)).map((l) => {
+  const sorted = [...d.lines].sort((a, b) => lastRank(a) - lastRank(b)), liquorAt = sorted.findIndex(isLiquor);
+  const lines = sorted.map((l, i) => {
     const nq = l.qty - l.sent;
     const chip = l.sent === 0 ? '<span class="pill st-new">New</span>' : nq > 0 ? `<span class="pill st-new">+${nq} new</span>` : '<span class="pill st-sent">Sent</span>';
-    return `<div class="line">
+    return `${i === liquorAt ? '<div class="liqhead">Alcohol</div>' : ''}<div class="line">
       <button class="lmain" data-act="editLine" data-u="${l.uid}" aria-label="Edit ${esc(itemName(l))}">
         <span class="lq">${l.qty}×</span>
         <span class="lbody">
@@ -272,10 +273,10 @@ function orderPanel(d) {
     <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${utensils}${voids}</div>
     </div>
     <div class="totals">
-      <div class="trow"><span>${T.lct ? 'Subtotal' : 'Food subtotal'}</span><span>${$c(T.sub)}</span></div>
+      ${liquorAt < 0 || T.itemDisc || d.disc ? `<div class="trow"><span>${liquorAt < 0 ? 'Food subtotal' : 'Subtotal'}</span><span>${$c(T.sub)}</span></div>` : ''}
       ${T.itemDisc ? `<div class="trow disc"><span>Item discounts</span><span>−${$c(T.itemDisc)}</span></div>` : ''}
       ${d.disc ? `<div class="trow disc"><span>Order discount (${discLabel(d.disc)}) <button class="x" data-act="clearOD" aria-label="Remove order discount">✕</button></span><span>−${$c(T.orderDisc)}</span></div>` : ''}
-      ${taxRows(T.foodTax, T.liquorGst, T.lct).map(([n, v]) => `<div class="trow"><span>${n}</span><span>${$c(v)}</span></div>`).join('')}
+      ${(liquorAt < 0 ? [[TAX_NAME, T.foodTax]] : splitRows(T).filter(([n]) => !n.endsWith('total'))).map(([n, v, b]) => `<div class="trow">${b ? `<b>${n}</b><b>${$c(v)}</b>` : `<span>${n}</span><span>${$c(v)}</span>`}</div>`).join('')}
       ${T.fee ? `<div class="trow"><span>Delivery fee · ${PLACES[d.place] || PLACES.house}</span><span>${$c(T.fee)}</span></div>` : ''}
       <div class="trow big"><span>Total</span><span>${$c(T.total)}</span></div>
       ${d.skip ? '<div class="trow"><span class="muted">Our menu prices. The customer paid on Skip.</span></div>' : paidInfo}

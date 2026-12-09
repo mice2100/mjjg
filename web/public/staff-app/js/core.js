@@ -138,7 +138,7 @@ const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_i
 // Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
 const GF_CAT = 'Gluten Free';
 // Other (Sides & Sauces), then Drinks, then Alcohol, at the bottom of every order (inSlipOrder in worker/lib/menu.js).
-const lastRank = (l) => (l.custom ? { drink: 2, alcohol: 3 }[l.custom] || 0 : ['Sides & Sauces', 'Drinks', 'Alcohol'].indexOf(S.byId.get(l.id)?.category) + 1);
+const lastRank = (l) => (l.custom ? { drink: 2, alcohol: 3 }[l.custom] || 0 : ['Sides & Sauces', 'Drinks', 'Alcohol'].indexOf(S.byId.get(l.id)?.category) + 1 - (S.byId.get(l.id)?.category === 'Alcohol' && !isLiquor(l))); // Corona Zero is rung up as a drink
 const isLiquor = (l) => l.custom === 'alcohol' || Boolean(S.byId.get(l.id)?.liquor);
 // Alcohol and dishes sold only at the table: the server refuses them on other orders too.
 const isDineInOnly = (l) => l.custom === 'alcohol' || Boolean(S.byId.get(l.id)?.dine_in);
@@ -179,11 +179,15 @@ function draftTotals(d) {
   const tax = foodTax + liquorGst + lct;
   const total = after - orderDisc + fee + tax;
   const paid = d.paid || 0;
-  return { sub, itemDisc, after, orderDisc, fee, tax, foodTax, liquorGst, lct, total, paid, balance: total - paid };
+  return { sub, itemDisc, after, orderDisc, fee, tax, foodTax, liquor, food: after - orderDisc - liquor, gst: liquorGst, lct, total, paid, balance: total - paid };
 }
 
-// Tax lines of an order: [name, cents]. Alcohol has its own two.
-const taxRows = (food, gst, lct) => [...(food || !lct ? [[TAX_NAME, food]] : []), ...(lct ? [[`Alcohol GST ${LIQUOR_GST}%`, gst], [`Alcohol LCT ${LCT}%`, lct]] : [])];
+// Amounts of an order with alcohol: [name, cents, bold]. Alcohol goes into the cash register apart from
+// food and other drinks (owner, 2026-12); cashUp in worker/services/orders.js.
+const splitRows = ({ food, foodTax, liquor, gst, lct }) => [
+  ...(food ? [['Food & drinks', food, true], ['GST + PST 11%', foodTax], ['Food & drinks total', food + foodTax, true]] : []),
+  ['Alcohol', liquor, true], [`GST ${LIQUOR_GST}%`, gst], [`LCT ${LCT}%`, lct], ['Alcohol total', liquor + gst + lct, true]];
+const orderSplit = (o) => splitRows({ food: cents(o.split.food), foodTax: cents(o.food_tax), liquor: cents(o.split.liquor), gst: cents(o.liquor_gst), lct: cents(o.lct) });
 
 // ---------- server ----------
 async function api(method, path, body) {

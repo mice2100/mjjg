@@ -149,6 +149,7 @@ class Slip {
     });
     return this;
   }
+  liquorHead(rule) { if (rule) this.gap(6).rule(); return this.line('ALCOHOL', { align: 'center', em: true, rev: true }).gap(6); }
   gap(dots = 12) { this.out.push(`<feed unit="${dots}"/>`); return this; }
   done() { return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${this.out.join('')}<feed line="1"/><cut type="feed"/></epos-print>`; }
 }
@@ -172,7 +173,9 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
   note();
-  for (const it of o.items) {
+  const liquorAt = o.items.findIndex((it) => it.liquor); // alcohol is rung up apart: its own block
+  for (const [i, it] of o.items.entries()) {
+    if (i === liquorAt) s.liquorHead(i > 0);
     const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
     s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true });
     if (short) s.indent(full);
@@ -190,11 +193,16 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   }
   const itemDisc = o.items.reduce((sum, it) => sum + Math.round((it.disc_amount || 0) * 100), 0);
   const orderDisc = Math.round(o.discount * 100) - itemDisc;
-  s.row(o.lct ? 'Subtotal' : 'Food subtotal', money(o.subtotal));
+  const sp = o.split;
+  if (!sp || o.discount) s.row(sp ? 'Subtotal' : 'Food subtotal', money(o.subtotal));
   if (itemDisc) s.row('Item discounts', `-${money(itemDisc / 100)}`);
   if (orderDisc > 0) s.row(o.coupon_code ? `Coupon ${o.coupon_code}` : 'Discount', `-${money(orderDisc / 100)}`);
-  if (o.food_tax || !o.lct) s.row('GST/PST (11%)', money(o.food_tax));
-  if (o.lct) s.row('Alcohol GST (5%)', money(o.liquor_gst)).row('Alcohol LCT (10%)', money(o.lct));
+  if (!sp) s.row('GST/PST (11%)', money(o.food_tax));
+  else {
+    if (o.discount) s.rule();
+    if (sp.food) s.row('FOOD & DRINKS', money(sp.food), { em: true }).row('  GST/PST (11%)', money(o.food_tax)).row('  Food & drinks total', money(sp.food_total), { em: true }).rule();
+    s.row('ALCOHOL', money(sp.liquor), { em: true }).row('  GST (5%)', money(o.liquor_gst)).row('  LCT (10%)', money(o.lct)).row('  Alcohol total', money(sp.liquor_total), { em: true });
+  }
   if (o.delivery_fee > 0) s.row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee));
   if (o.tip > 0) s.row('Tip', money(o.tip));
   s.rule('=').row('TOTAL', money(o.total), { em: true, h: 2 });
@@ -246,8 +254,10 @@ export function ticketXml(t, o, { again = false } = {}) {
   const notes = [o.customer_notes, t.note].filter(Boolean);
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }
+  const liquorAt = t.items.findIndex((it) => it.liquor);
   t.items.forEach((it, i) => {
-    if (i) s.gap(10);
+    if (i === liquorAt) s.liquorHead(i > 0);
+    else if (i) s.gap(10);
     s.dish(it.qty, isGf(it), slipDish(it), '', big);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, mid);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);

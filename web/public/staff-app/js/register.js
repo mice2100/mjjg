@@ -157,7 +157,8 @@ function receiptHtml(o) {
     o.customer_notes ? 'Notes: ' + esc(o.customer_notes) : ''].filter(Boolean).map((x) => `<div>${x}</div>`).join('');
   const paid = o.balance <= 0;
   const stamp = o.status === 'cancelled' ? 'CANCELLED' : o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : paid ? (o.status === 'pending' ? 'PAID IN ADVANCE' : 'PAID') : 'BALANCE DUE ' + $m(o.balance);
-  const lines = o.items.map((it) => r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${esc(shortName(it.name))}</b>`, `<b>${$m(it.price * it.qty)}</b>`)
+  const liquorAt = o.items.findIndex((it) => it.liquor);
+  const lines = o.items.map((it, i) => (i === liquorAt ? `${i ? '<hr>' : ''}<div class="c"><b>ALCOHOL</b></div>` : '') + r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${esc(shortName(it.name))}</b>`, `<b>${$m(it.price * it.qty)}</b>`)
     + (it.mods || []).map((m) => `<div class="s">${modHtml(m.n, m.price ? ' +' + $m(m.price) : '')}</div>`).join('')
     + (it.components || []).map((c) => `<div class="s">↳ ${c.qty * it.qty}× ${esc(shortName(c.name))}</div>`).join('')
     + (it.note ? `<div class="s">Note: ${esc(it.note)}</div>` : '')
@@ -168,9 +169,9 @@ function receiptHtml(o) {
   return `<div class="receipt">
     ${cust}<hr>
     ${lines || '<div class="c muted">No items</div>'}<hr>
-    ${r(o.lct ? 'Subtotal' : 'Food subtotal', $m(o.subtotal))}${itemDisc ? r('Item discounts', '−' + $c(itemDisc)) : ''}
+    ${!o.split || o.discount ? r(o.split ? 'Subtotal' : 'Food subtotal', $m(o.subtotal)) : ''}${itemDisc ? r('Item discounts', '−' + $c(itemDisc)) : ''}
     ${orderDisc > 0 ? r(o.coupon_code ? 'Coupon ' + esc(o.coupon_code) : o.order_discount ? 'Order discount ' + discLabel(o.order_discount) : 'Discount', '−' + $c(orderDisc)) : ''}
-    ${taxRows(cents(o.food_tax), cents(o.liquor_gst), cents(o.lct)).map(([n, v]) => r(n, $c(v))).join('')}
+    ${o.split ? orderSplit(o).map(([n, v, b]) => (n === 'Alcohol' ? '<hr>' : '') + (b ? r(`<b>${esc(n)}</b>`, `<b>${$c(v)}</b>`) : r(`&nbsp;&nbsp;${n}`, $c(v)))).join('') : r(TAX_NAME, $m(o.food_tax))}
     ${o.delivery_fee ? r(o.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', $m(o.delivery_fee)) : ''}${o.tip ? r('Tip', $m(o.tip)) : ''}${r('<b>TOTAL</b>', `<b>${$m(o.total)}</b>`)}
     ${o.payments.length ? '<hr>' + o.payments.map((p) => r(`${esc(p.label)} · ${esc(p.method.toUpperCase())}`, $m(p.amount))
       + (p.tendered != null ? r('&nbsp;&nbsp;Cash received', $m(p.tendered)) + r('&nbsp;&nbsp;Change', $m(p.change)) : '')).join('') : ''}

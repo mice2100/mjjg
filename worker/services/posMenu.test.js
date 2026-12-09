@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, inSlipOrder } from '../lib/menu.js';
+import { toStaffOrder } from './orders.js';
+import { receiptXml, ticketXml } from './receipt.js';
 import { resolveItems } from './pricing.js';
 import { assertDineIn, priceLines, staffTotals } from './staffOrders.js';
 
@@ -42,4 +44,22 @@ test('alcohol and dine-in only dishes are refused on other orders', () => {
 
 test('alcohol stands below the drinks', () => {
   assert.deepEqual(inSlipOrder([{ id: BEER }, { id: COFFEE }, { id: 110 }, { id: 201 }]).map((i) => i.id), [201, 110, COFFEE, BEER]);
+});
+
+test('receipts total food & drinks and alcohol apart; the kitchen slip has an alcohol block', () => {
+  const order = (raw, orderDiscount) => {
+    const { lines } = priceLines(raw, []);
+    return toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: 'dinein', created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines), ...staffTotals(lines, { deliveryType: 'dinein', orderDiscount }) });
+  };
+  const o = order([{ id: BEER, qty: 2 }, { id: CORONA_ZERO, qty: 1 }, { id: TRUFFLE, qty: 1 }]);
+  assert.deepEqual(o.items.map((i) => i.id), [TRUFFLE, CORONA_ZERO, BEER]);
+  assert.deepEqual(o.split, { food: 24.9, food_total: 27.64, liquor: 13.5, liquor_total: 15.53 });
+  assert.match(receiptXml(o, 'merchant'), /ALCOHOL[^]*Budweiser[^]*Food &amp; drinks total[^]*Alcohol total/);
+  for (const disc of [{ t: 'pct', v: 15 }, { t: 'amt', v: 333 }, { t: 'pct', v: 100 }]) {
+    const d = order([{ id: BEER, qty: 3, disc: { t: 'pct', v: 10 } }, { id: TRUFFLE, qty: 1 }], disc);
+    assert.equal(Math.round((d.split.food_total + d.split.liquor_total) * 100), Math.round(d.total * 100));
+  }
+  assert.equal(order([{ id: TRUFFLE, qty: 1 }]).split, undefined);
+  const t = { created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) };
+  assert.match(ticketXml(t, o), /Corona Zero[^]*ALCOHOL[^]*Budweiser/);
 });

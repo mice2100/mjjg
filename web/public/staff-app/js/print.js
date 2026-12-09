@@ -47,7 +47,8 @@ function thermalHtml(o, mm, copy = 'customer') {
   const kind = o.delivery_type === 'delivery' ? 'DELIVERY' : o.delivery_type === 'dinein' ? 'DINE-IN' : 'PICK UP';
   const printed = new Date().toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' });
   const short = (it) => (merchant ? shortOf(it.id ?? it.name) : ''); // customers read full names
-  const items = o.items.map((it) => `
+  const liquorAt = o.items.findIndex((it) => it.liquor); // alcohol is rung up apart: its own block
+  const items = o.items.map((it, i) => `${i === liquorAt ? `${i ? '<hr>' : ''}<div class="c"><span class="tag">ALCOHOL</span></div>` : ''}
     <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}</b>`, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty))}
       ${short(it) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
       ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price && prices ? ' +' + money(m.price) : ''}</div>`).join('')}
@@ -58,11 +59,10 @@ function thermalHtml(o, mm, copy = 'customer') {
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
   const orderDisc = cents(o.discount) - itemDisc;
   const totals = [
-    row(o.lct ? 'Subtotal' : 'Food subtotal', money(o.subtotal)),
+    !o.split || o.discount ? row(o.split ? 'Subtotal' : 'Food subtotal', money(o.subtotal)) : '',
     itemDisc ? row('Item discounts', '-' + money(itemDisc / 100)) : '',
     orderDisc > 0 ? row(o.coupon_code ? `Coupon ${esc(o.coupon_code)}` : 'Discount', '-' + money(orderDisc / 100)) : '',
-    o.food_tax || !o.lct ? row('GST/PST (11%)', money(o.food_tax)) : '',
-    o.lct ? row('Alcohol GST (5%)', money(o.liquor_gst)) + row('Alcohol LCT (10%)', money(o.lct)) : '',
+    o.split ? orderSplit(o).map(([n, v, b]) => (n === 'Alcohol' ? '<hr>' : '') + (b ? row(`<b>${esc(n)}</b>`, `<b>${money(v / 100)}</b>`) : row(`&nbsp;&nbsp;${n}`, money(v / 100)))).join('') : row('GST/PST (11%)', money(o.food_tax)),
     o.delivery_fee > 0 ? row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee)) : '',
     o.tip > 0 ? row('Tip', money(o.tip)) : '',
   ].join('');

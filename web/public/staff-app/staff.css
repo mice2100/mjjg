@@ -112,6 +112,7 @@ textarea.input{resize:vertical;min-height:60px}
 .voidrow{font-size:12px;color:var(--danger);padding:6px;display:flex;justify-content:space-between}
 .empty{color:var(--muted);text-align:center;padding:28px 14px;display:flex;flex-direction:column;gap:6px;align-items:center}
 .totals{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
+.liqhead{padding:10px 6px 4px;border-top:2px solid var(--navy);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .trow{display:flex;justify-content:space-between;gap:8px}
 .trow.disc{color:var(--ok)}
 .trow.big{font-family:var(--f-display);font-size:20px;font-weight:700;margin-top:4px}

@@ -23,8 +23,9 @@ export function getMenuItem(id) {
 // Same rule as lastRank in staff-app core.js. Dishes not on the menu (WordPress) go by the code in their name.
 const lastRank = (it) => {
   if (it.custom) return { drink: 2, alcohol: 3 }[it.custom] || 0; // typed in by staff
-  const cat = getPosItem(it.id)?.category;
-  if (cat) return cat === 'Alcohol' ? 3 : cat === 'Drinks' ? 2 : cat === 'Sides & Sauces' ? 1 : 0;
+  const item = getPosItem(it.id), cat = item?.category;
+  // Corona Zero stands under Alcohol in the POS but is rung up as a drink.
+  if (cat) return item.liquor ? 3 : cat === 'Alcohol' || cat === 'Drinks' ? 2 : cat === 'Sides & Sauces' ? 1 : 0;
   return /^D\d/.test(it.name || '') ? 2 : /^O\d/.test(it.name || '') ? 1 : 0;
 };
 export const inSlipOrder = (items) => [...items].sort((a, b) => lastRank(a) - lastRank(b));

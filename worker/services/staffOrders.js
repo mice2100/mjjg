@@ -13,7 +13,7 @@
 
 import { HttpError } from '../lib/http.js';
 import { getPosItem, inSlipOrder, priceCents } from '../lib/menu.js';
-import { LCT_PERCENT, LIQUOR_GST_PERCENT, MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
+import { LCT_PERCENT, LIQUOR_GST_PERCENT, MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, liquorCents, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { loadComboMap, withComponents } from './combos.js';
 import { assertAvailable, listOptionGroups, resolveMods } from './options.js';
@@ -129,9 +129,7 @@ export function staffTotals(lines, { deliveryType, deliveryPlace, orderDiscount 
   const orderDisc = discountCents(orderDiscount, afterItems);
   const discount = itemDiscount + orderDisc;
   const fee = deliveryFeeCents(deliveryType, deliveryPlace);
-  // Alcohol is taxed apart; an order discount is shared between food and alcohol by price. The delivery fee is not taxed.
-  const liquorItems = lines.reduce((sum, l) => sum + (l.liquor ? l.price_cents * l.qty - l.disc_cents : 0), 0);
-  const liquor = liquorItems && liquorItems - Math.round((orderDisc * liquorItems) / afterItems);
+  const liquor = liquorCents(lines, orderDisc); // taxed apart; the delivery fee is not taxed
   const liquorGst = Math.round((liquor * LIQUOR_GST_PERCENT) / 100), lct = Math.round((liquor * LCT_PERCENT) / 100);
   const tax = taxOn(subtotal - discount - liquor) + liquorGst + lct;
   return {
@@ -165,8 +163,10 @@ function ticketItems(lines) {
     const d = l.qty - l.sent;
     if (d <= 0) continue;
     out.push({
+      id: l.id, // sorts the slip (inSlipOrder)
       qty: d,
       name: l.name,
+      ...(l.liquor ? { liquor: true } : {}),
       ...(l.custom ? { custom: l.custom } : {}),
       mods: l.mods.map((m) => m.n),
       note: l.note || '',
