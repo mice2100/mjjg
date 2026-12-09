@@ -261,7 +261,7 @@ const missingChoice = (it) => (/ Low Mein or Shanghai Noodles$/.test(it.name) ? 
   : [92, 94].includes(it.id) && !(it.mods || []).some((m) => KITCHEN_MOD[m]) ? 'CKB or S/S PK' : '');
 
 /** Kitchen slip, printed once per order (owner, 2026-12): short names only, no dish prices, no
- *  set-dinner contents; deliveries end with the amounts for the driver. Later changes are not printed: staff correct the paper by hand.
+ *  set-dinner contents; pickups and deliveries end with the amounts. Later changes are not printed: staff correct the paper by hand.
  *  Dine-in drinks go on a second slip, cut off for the bar. t: toTicket shape. */
 export function ticketXml(t, o, { again = false } = {}) {
   const s = new Slip(), food = t.items.filter((it) => !isDrink(it)), drinks = t.items.filter(isDrink);
@@ -311,8 +311,13 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   }
   if (notes.length) { s.rule(); note(); }
   // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
-  if (o.delivery_type === 'delivery') {
-    s.gap(10).rule().row('Subtotal', money(o.subtotal)).row('Delivery', money(o.delivery_fee)).row('Tip', money(o.tip)).row('TOTAL', money(o.total), mid);
+  // Pickups end the same way (owner, 2026-12), without a delivery fee. Not Skip: the customer paid Skip's prices.
+  const away = o.delivery_type === 'delivery';
+  if (o.delivery_type !== 'dinein' && !o.skip_no) {
+    s.gap(10).rule().row('Subtotal', money(o.subtotal));
+    if (away) s.row('Delivery', money(o.delivery_fee));
+    if (away || o.tip > 0) s.row('Tip', money(o.tip));
+    s.row('TOTAL', money(o.total), mid);
     if (o.payment_status === 'paid' || o.balance <= 0) s.line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { ...mid, align: 'center' });
   }
 }

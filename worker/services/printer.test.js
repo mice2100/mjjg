@@ -139,12 +139,12 @@ test('receipt: lines fit the paper, GF once, contents only on the merchant copy'
   assert.ok(!c.some((l) => /PAID/.test(l)) && c.some((l) => l.endsWith('Zoe (306) 555-1234')));
 });
 
-test('kitchen slip: short names, no prices, no set-dinner contents, the order note on top and below', () => {
+test('kitchen slip: short names, no dish prices, no set-dinner contents, the order note on top and below', () => {
   const o = { ...ORDER, customer_notes: 'No extra MSG' };
   const t = paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [
     { qty: 1, name: 'Dinner for Two', mods: ['Sweet & Sour Pork'], components: [{ name: 'SpR', qty: 2 }], note: '' },
     { qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }] }, o));
-  assert.ok(!t.some((l) => /\$|SpR|PRE-ORDER/.test(l)));
+  assert.ok(!t.some((l) => /SpR|PRE-ORDER/.test(l)) && !t.some((l) => /\$/.test(l) && !/^(Subtotal|Tip|TOTAL) /.test(l)));
   assert.ok(t.includes('1x DIN 2') && t.includes('  - S/S PK') && t.includes('  ** no onion') && t.some((l) => /^2x  GF  /.test(l)));
   assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 28));
   const at = t.flatMap((l, i) => (l === '** No extra MSG **' ? [i] : []));
@@ -160,10 +160,14 @@ test('delivery: street only, the driver note below it, the order note around the
   assert.ok(at.length === 2 && at[0] < dish && at[1] > dish && c[at[0] - 1].startsWith('=='));
 });
 
-test('kitchen slip: deliveries end with the amounts for the driver, other orders have none', () => {
+test('kitchen slip: deliveries and pickups end with the amounts, dine-in and Skip have none', () => {
   const t = (o) => paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [{ qty: 1, name: 'A1. Egg Roll', mods: [], note: '' }] }, { ...ORDER, ...o }));
   const d = { delivery_type: 'delivery', delivery_address: '1 Main St', delivery_fee: 7, tip: 5, total: 28.59, balance: 28.59 };
-  assert.ok(!t({}).some((l) => /\$|PAID|COLLECT/.test(l)));
+  for (const none of [{ delivery_type: 'dinein' }, { skip_no: '48213' }]) assert.ok(!t(none).some((l) => /\$|PAID|COLLECT/.test(l)));
+  const amounts = (l) => l.filter((x) => x.includes('$')).map((x) => x.replace(/ +/, ' '));
+  const p = { delivery_type: 'pickup', tip: 0, total: 16.59, balance: 16.59, payment_status: 'in_store' };
+  assert.deepEqual(amounts(t(p)), ['Subtotal $14.95', 'TOTAL $16.59']);
+  assert.ok(!t(p).some((l) => /PAID/.test(l)) && t({ ...p, balance: 0 }).includes('PAID') && amounts(t({ ...p, tip: 2 })).includes('Tip $2.00'));
   const due = t(d);
   assert.ok(!due.some((l) => /PAID|COLLECT/.test(l)));
   assert.deepEqual(due.filter((l) => l.includes('$')).map((l) => l.replace(/ +/, ' ')), ['Subtotal $14.95', 'Delivery $7.00', 'Tip $5.00', 'TOTAL $28.59']);

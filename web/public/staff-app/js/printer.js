@@ -42,7 +42,7 @@ function printerSection() {
       ${U.printerUrl ? `<div class="callout" style="display:block"><b>Printer address</b> (shown only now; keep it private)<br><code style="word-break:break-all;user-select:all">${esc(U.printerUrl)}</code><br><button class="btn sm" data-act="printerCopy" style="margin-top:8px">Copy</button></div>` : ''}
     </div>
     ${p.on ? `<div class="mcard" style="max-width:760px"><h3>Print automatically</h3>
-      ${sw('auto_tickets', 'Kitchen ticket', 'Large letters, no prices. Changes sent later print only what changed.')}
+      ${sw('auto_tickets', 'Kitchen ticket', 'No dish prices. Pickup and delivery end with the total. Changes sent later are not printed.')}
       ${sw('auto_customer', 'Customer receipt', 'Goes in the bag. Pickup and delivery only.')}
       <p class="muted">Both print when the POS sends an order to the kitchen, or when someone taps Received on an online order. Other receipts print when staff tap Print.</p></div>
       <button class="btn danger sm" data-act="printerOff">Disconnect printer</button>` : ''}`;
