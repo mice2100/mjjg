@@ -452,7 +452,7 @@ textarea.input{resize:vertical;min-height:60px}
 /* dish names: kitchen short name bold on top, full menu name underneath */
 .dn,.tname{display:flex;flex-direction:column;gap:1px;min-width:0}
 .dn-short{font-weight:800;letter-spacing:.01em}
-.alctag{display:inline-block;background:#000;color:#fff;padding:0 6px;font-size:11px;font-weight:700;line-height:1.5;vertical-align:middle}
+.alctag{display:inline-block;background:#000;color:#fff;padding:0 6px;font-size:11px;font-weight:700;line-height:1.5;vertical-align:1px}
 .tk-other{margin-top:6px;padding-top:6px;border-top:2px solid currentColor;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .dn-full{font-weight:400;font-size:12px;color:var(--muted);line-height:1.25}
 .tname .dn-short{font-size:17px}
@@ -496,6 +496,7 @@ textarea.input{resize:vertical;min-height:60px}
 .printmenu{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;
   box-shadow:0 14px 34px rgba(0,0,0,.22);z-index:45;min-width:230px;opacity:0;visibility:hidden;transform:translateY(8px) scale(.96);transform-origin:0 100%;
   transition:opacity .16s,transform .2s cubic-bezier(.2,.9,.3,1.15),visibility 0s .2s}
+.printwrap.toleft .printmenu{left:auto;right:0}
 .printwrap.open .printmenu{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .22s cubic-bezier(.2,.9,.3,1.15),visibility 0s}
 .pmitem{border:0;background:none;text-align:left;font-family:var(--f-display);font-size:21px;font-weight:500;color:var(--ink);padding:10px 12px;border-radius:10px;white-space:nowrap}
 .pmitem:hover,.pmitem:focus-visible{background:var(--sunk);color:var(--accent)}

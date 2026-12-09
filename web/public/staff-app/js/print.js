@@ -29,7 +29,12 @@ document.addEventListener('click', (e) => {
   const wrap = e.target.closest('.printwrap');
   document.querySelectorAll('.printwrap.open').forEach((w) => { if (w !== wrap) w.classList.remove('open'); });
   if (!wrap) return;
-  if (e.target.closest('[data-print-toggle]')) wrap.classList.toggle('open');
+  if (e.target.closest('[data-print-toggle]')) {
+    // Opens to the right of the button's left edge, or to the left when the window or panel ends there.
+    const box = wrap.closest('.sfoot') || document.body;
+    wrap.classList.toggle('toleft', wrap.getBoundingClientRect().left + wrap.querySelector('.printmenu').offsetWidth > box.getBoundingClientRect().right - 8);
+    wrap.classList.toggle('open');
+  }
   else if (e.target.closest('.pmitem')) wrap.classList.remove('open');
 });
 
