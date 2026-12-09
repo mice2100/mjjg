@@ -15,6 +15,7 @@ export function getMenuItem(id) {
 // Every order lists its dishes as ordered, then Other (O1-O6, "Sides & Sauces"), then Drinks (owner, 2026-12).
 // Same rule as lastRank in staff-app core.js. Dishes not on the menu (WordPress) go by the code in their name.
 const lastRank = (it) => {
+  if (it.custom) return it.custom === 'drink' ? 2 : 0; // typed in by staff
   const cat = getMenuItem(it.id)?.category;
   if (cat) return cat === 'Drinks' ? 2 : cat === 'Sides & Sauces' ? 1 : 0;
   return /^D\d/.test(it.name || '') ? 2 : /^O\d/.test(it.name || '') ? 1 : 0;

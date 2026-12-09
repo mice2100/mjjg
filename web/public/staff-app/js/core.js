@@ -137,7 +137,7 @@ const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_i
 // Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
 const GF_CAT = 'Gluten Free';
 // Other (Sides & Sauces), then Drinks, at the bottom of every order (inSlipOrder in worker/lib/menu.js).
-const lastRank = (l) => ['Sides & Sauces', 'Drinks'].indexOf(S.byId.get(l.id)?.category) + 1;
+const lastRank = (l) => (l.custom ? (l.custom === 'drink' ? 2 : 0) : ['Sides & Sauces', 'Drinks'].indexOf(S.byId.get(l.id)?.category) + 1);
 const dishesIn = (cat) => S.menu.filter((i) => (cat === GF_CAT ? isGf(i.id) : i.category === cat));
 function orderCats() {
   const cats = [...S.cats], at = cats.findIndex((c) => c.startsWith('Traditional Chinese'));

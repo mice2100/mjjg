@@ -46,14 +46,14 @@ function renderModal() {
   const same = el.dataset.modal === U.modal, top = same ? [...el.querySelectorAll('.sbody')].map((b) => b.scrollTop) : [];
   el.dataset.modal = U.modal;
   el.hidden = false;
-  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal }[U.modal]();
+  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, custom: customModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal }[U.modal]();
   if (U.modal === 'start') drawAc();
   el.querySelectorAll('.sbody').forEach((b, i) => { if (top[i]) b.scrollTop = top[i]; });
   restoreFocus(focus);
 }
 
 function closeModal() {
-  U.modal = null; U.mod = null; U.od = null; U.start = null; U.when = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null;
+  U.modal = null; U.mod = null; U.od = null; U.start = null; U.when = null; U.ci = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null;
   renderModal();
 }
 
@@ -98,7 +98,15 @@ const A = {
     if (t === 'delivery' && (!d.phone || !d.addr)) openStart('delivery', { edit: true });
   },
   editCustomer: () => openStart(null, { edit: true }),
-  editLine: ({ u }) => { const l = U.draft.lines.find((x) => x.uid === u); if (l) openItem(l.id, u); },
+  editLine: ({ u }) => { const l = U.draft.lines.find((x) => x.uid === u); if (l) { if (l.custom) openCustom(u); else openItem(l.id, u); } },
+  customItem: () => {
+    if (U.draft) { openCustom(); return; }
+    U.fan = true; render(); toast('Start an order first: pick its type');
+  },
+  ciKind: ({ k }) => { U.ci.kind = k; renderModal(); },
+  ciQty: ({ d }) => { U.ci.qty = Math.min(50, Math.max(1, U.ci.qty + Number(d))); renderModal(); },
+  ciSave: ({ more }) => saveCustom(Boolean(more)),
+  ciRemove: () => { const l = U.draft?.lines.find((x) => x.uid === U.ci.uid); if (l) setQty(l, 0); closeModal(); render(); },
   inc: ({ u }) => { const l = U.draft.lines.find((x) => x.uid === u); if (l) { setQty(l, l.qty + 1); render(); } },
   dec: ({ u }) => { const l = U.draft.lines.find((x) => x.uid === u); if (l) { setQty(l, l.qty - 1); render(); } },
   utensil: ({ k, d }) => { U.draft[k] = Math.min(50, Math.max(0, U.draft[k] + Number(d))); touch(); render(); },
@@ -315,6 +323,9 @@ $('modal').addEventListener('click', (e) => { if (e.target === $('modal') && ['s
 // ---------- typing ----------
 const INPUT = {
   q: (v) => { U.q = v; const it = $('items'); if (it) { it.innerHTML = itemsHtml(); it.scrollTop = 0; } },
+  ciName: (v) => { U.ci.name = v; },
+  ciPrice: (v) => { U.ci.price = v.replace(',', '.'); },
+  ciNote: (v) => { U.ci.note = v; },
   mnote: (v) => { U.mod.note = v; },
   mdv: (v) => {
     U.mod.dv = v;

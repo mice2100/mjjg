@@ -391,6 +391,7 @@ textarea.input{resize:vertical;min-height:60px}
 .sync.bad{background:var(--danger);padding:3px 10px;border-radius:999px;opacity:1}
 .itemcol{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
 .isearch{display:flex;gap:8px;align-items:center}
+.isearch .btn{flex:none;white-space:nowrap}
 .isearch .input{font-size:16px;padding:11px 12px;background:var(--surface)}
 .cats .cat{font-size:13px}
 .src{font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 7px;border-radius:4px;background:var(--sunk);color:var(--muted);text-transform:uppercase}

@@ -2,7 +2,9 @@
 //
 // A POS order is created by the staff app with `lines` (not the website's `items`):
 //   {uid, id, qty, mods:[{g, n}], note, disc:{t:'pct'|'amt', v}}
-// The browser sends only ids, quantities, chosen options and staff discounts. Every price
+// A dish or drink that is not on the menu is typed in by staff: {uid, custom:'dish'|'drink', name, price, qty, note}.
+// That is the only price taken from a request (staff only, dollars, checked in customItem).
+// For the rest the browser sends only ids, quantities, chosen options and staff discounts. Every price
 // below comes from data/menu.json and option_groups, so the server still decides prices.
 //
 // While status = 'pending' the order is open: staff can add or remove lines, move it to
@@ -43,6 +45,18 @@ export function normalizeDiscount(raw) {
 export const discountCents = (disc, baseCents) =>
   !disc ? 0 : disc.t === 'pct' ? Math.round((baseCents * disc.v) / 100) : Math.min(disc.v, baseCents);
 
+const MAX_CUSTOM_CENTS = 500000;
+function customItem(raw) {
+  const name = cleanText(raw.name, 60).replace(/\s+/g, ' ');
+  if (!name) throw new HttpError(400, 'Type the name of the dish or drink.');
+  // The receipt printer only has Latin letters.
+  if (/[^\u0020-\u024f\u2010-\u2026]/.test(name)) throw new HttpError(400, 'Type the name in English: the printer cannot print other characters.');
+  const price = toCents(raw.price);
+  if (!(price > 0 && price <= MAX_CUSTOM_CENTS)) throw new HttpError(400, `Enter a price for ${name}.`);
+  return { id: null, code: '', name, custom: raw.custom === 'drink' ? 'drink' : 'dish', price_cents: price };
+}
+const sameDish = (a, b) => a.id === b.id && (a.id != null || a.name === b.name);
+
 /**
  * Prices the lines of a POS order. prevLines (the stored lines, if the order exists) keep
  * each line's `sent` count: lines are matched by uid. Returns {lines, voids} where voids are
@@ -56,7 +70,8 @@ export function priceLines(rawLines, groups, prevLines = []) {
   const lines = [];
   const voids = [];
   for (const raw of rawLines) {
-    const item = getMenuItem(raw?.id);
+    const custom = raw?.custom ? customItem(raw) : null;
+    const item = custom || getMenuItem(raw?.id);
     if (!item) throw new HttpError(400, `Unknown menu item: ${raw?.id}`);
     const qty = Math.floor(Number(raw?.qty));
     if (!(qty >= 1 && qty <= MAX_QTY_PER_LINE)) throw new HttpError(400, `Invalid quantity for ${item.name}`);
@@ -65,9 +80,9 @@ export function priceLines(rawLines, groups, prevLines = []) {
     used.add(uid);
     const old = prev.get(uid);
     // A stored line keeps its dish: changing the dish means a new line.
-    const before = old && old.id === item.id ? old : null;
-    const mods = resolveMods(groups, item.id, raw?.mods);
-    const base = priceCents(item);
+    const before = old && sameDish(old, item) ? old : null;
+    const mods = custom ? [] : resolveMods(groups, item.id, raw?.mods);
+    const base = custom ? custom.price_cents : priceCents(item);
     const unit = base + mods.reduce((sum, m) => sum + m.price_cents, 0);
     const gross = unit * qty;
     const disc = normalizeDiscount(raw?.disc);
@@ -81,6 +96,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
       id: item.id,
       code: item.code,
       name: item.name,
+      ...(custom ? { custom: custom.custom } : {}),
       base_cents: base,
       price_cents: unit,
       qty,
@@ -92,7 +108,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
     });
   }
   for (const old of prevLines) {
-    const kept = lines.find((l) => l.uid === old.uid && l.id === old.id);
+    const kept = lines.find((l) => l.uid === old.uid && sameDish(l, old));
     if (!kept && old.sent > 0) voids.push({ qty: Math.min(old.sent, old.qty), name: old.name });
   }
   return { lines, voids };
@@ -138,6 +154,7 @@ function ticketItems(lines) {
     out.push({
       qty: d,
       name: l.name,
+      ...(l.custom ? { custom: l.custom } : {}),
       mods: l.mods.map((m) => m.n),
       note: l.note || '',
       components: (l.components || []).map((c) => ({ name: c.name, qty: c.qty })),

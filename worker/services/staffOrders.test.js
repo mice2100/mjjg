@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeDiscount, priceLines, staffTotals } from './staffOrders.js';
 import { normalizeGroup, resolveMods } from './options.js';
+import { HttpError } from '../lib/http.js';
+import { inSlipOrder } from '../lib/menu.js';
 
 // Menu ids from data/menu.json: 1 = A1 Egg Roll $3.50, 28 = C12 Kung Pao Chicken.
 const GROUPS = [
@@ -77,4 +79,19 @@ test('option group edits are validated', () => {
   assert.throws(() => normalizeGroup({ name: 'X', max: 1, options: [], item_ids: [] }), /at least one/);
   assert.throws(() => normalizeGroup({ name: 'X', max: 1, options: [{ name: 'a' }, { name: 'A' }], item_ids: [] }), /twice/);
   assert.deepEqual(resolveMods(GROUPS, 1, []), []);
+});
+
+test('typed items: own name and price, kept when sent, checked, drinks last', () => {
+  const rum = { uid: 'r', custom: 'drink', name: ' House  Lemonade ', price: 4.255, qty: 2, mods: [{ g: 'extra', n: 'Extra sauce' }] };
+  const { lines } = priceLines([rum, { uid: 'f', custom: 'dish', name: 'Steamed Fish', price: '32.95', qty: 1 }], GROUPS);
+  assert.deepEqual(lines.map((l) => [l.id, l.custom, l.name, l.price_cents, l.mods.length]), [[null, 'drink', 'House Lemonade', 426, 0], [null, 'dish', 'Steamed Fish', 3295, 0]]);
+  assert.deepEqual(inSlipOrder(lines).map((l) => l.custom), ['dish', 'drink']);
+  const prev = lines.map((l) => ({ ...l, sent: l.qty }));
+  const again = priceLines([{ uid: 'r', custom: 'drink', name: 'House Lemonade', price: 5, qty: 1 }], GROUPS, prev);
+  assert.deepEqual([again.lines[0].sent, again.lines[0].price_cents], [1, 500]);
+  assert.deepEqual(again.voids, [{ qty: 1, name: 'House Lemonade' }, { qty: 1, name: 'Steamed Fish' }]);
+  const renamed = priceLines([{ uid: 'r', custom: 'drink', name: 'Other', price: 5, qty: 1 }], GROUPS, [prev[0]]);
+  assert.deepEqual([renamed.lines[0].sent, renamed.voids], [0, [{ qty: 2, name: 'House Lemonade' }]]);
+  for (const bad of [{ name: '' }, { price: 0 }, { price: -5 }, { price: 'x' }, { price: 9999999 }, { name: '\u9c7c' }]) assert.throws(() => priceLines([{ ...rum, ...bad }], GROUPS), HttpError);
+  assert.equal(priceLines([{ id: 1, qty: 1, name: 'X', price: 0.01 }], GROUPS).lines[0].price_cents, 350); // menu dishes keep the menu price
 });

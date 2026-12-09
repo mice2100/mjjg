@@ -18,7 +18,8 @@ function draftFromOrder(o) {
     name: o.customer_name, phone: digitsOf(o.customer_phone), addr: o.delivery_address, notes: o.customer_notes, dnote: o.delivery_note || '',
     place: o.delivery_place || guessPlace(o.delivery_address),
     slot: /^(ASAP|Pick Up|Dine-in)$/i.test(o.delivery_time_slot || '') ? '' : o.delivery_time_slot || '',
-    lines: o.items.filter((it) => it.id != null).map((it) => ({
+    lines: o.items.filter((it) => it.id != null || it.custom).map((it) => ({
+      ...(it.custom ? { custom: it.custom, name: it.name } : {}),
       uid: it.uid, id: it.id, qty: it.qty, sent: it.sent, note: it.note, disc: it.disc, price: it.price,
       mods: it.mods.map((m) => ({ g: m.g, n: m.n, price: m.price })),
     })),
@@ -52,7 +53,7 @@ function voidRows(d) {
   return rows;
 }
 const unsentCount = (d) => d.lines.reduce((a, l) => a + Math.max(0, l.qty - l.sent), 0) + voidRows(d).length;
-const itemName = (l) => { const it = S.byId.get(l.id); return it ? it.name : 'Item ' + l.id; };
+const itemName = (l) => { if (l.custom) return l.name; const it = S.byId.get(l.id); return it ? it.name : 'Item ' + l.id; };
 const modsKey = (mods) => mods.map((m) => m.g + ':' + m.n).join('|');
 
 function addLine(item, mods = [], note = '', qty = 1, disc = null) {
@@ -81,7 +82,7 @@ function draftBody(d, send) {
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
     delivery_time_slot: d.type === 'dinein' ? '' : d.id ? d.slot : countFromNow(d.slot),
     customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
-    lines: d.lines.map((l) => ({ uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
+    lines: d.lines.map((l) => ({ ...(l.custom ? { custom: l.custom, name: l.name, price: l.price } : {}), uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
   };
 }
 
@@ -134,7 +135,7 @@ function viewRegister() {
     <nav class="cats" aria-label="Menu categories">${cats}</nav>
     <div class="itemcol">
       <div class="isearch"><input id="q" class="input" type="search" placeholder="Search code or name: A1, beef, wonton…" value="${esc(U.q)}" autocomplete="off" autocorrect="off" spellcheck="false" data-input="q">
-        ${U.q ? '<button class="btn sm" data-act="clearQ">Clear</button>' : ''}</div>
+        ${U.q ? '<button class="btn sm" data-act="clearQ">Clear</button>' : ''}<button class="btn" data-act="customItem" title="A dish or drink that is not on the menu">+ Type item</button></div>
       <section class="items" id="items" data-keep="items">${itemsHtml()}</section>
     </div>
     ${d ? orderPanel(d) : ''}
@@ -303,6 +304,52 @@ function openItem(itemId, lineUid) {
     dv: l && l.disc ? (l.disc.t === 'amt' ? (l.disc.v / 100).toFixed(2) : String(l.disc.v)) : '', tried: false, item };
   U.modal = 'item';
   renderModal();
+}
+
+// ---------- a dish or drink that is not on the menu (owner, 2026-12): staff type its name and price ----------
+function openCustom(lineUid = null) {
+  const l = lineUid ? U.draft.lines.find((x) => x.uid === lineUid) : null;
+  // A search that found nothing is usually the name.
+  const typed = !l && U.q && S.search && !S.search.searchMenu(S.menu, U.q).length ? U.q.trim() : '';
+  U.ci = { uid: lineUid, sent: l ? l.sent : 0, kind: l ? l.custom : U.cat === 'Drinks' ? 'drink' : 'dish', name: l ? l.name : typed,
+    price: l ? Number(l.price).toFixed(2) : '', qty: l ? l.qty : 1, note: l ? l.note : '', tried: false };
+  U.modal = 'custom';
+  renderModal();
+  if (!l) $(typed ? 'ci-price' : 'ci-name')?.focus();
+}
+function customErrors() {
+  const C = U.ci, e = {}, p = cents(C.price);
+  if (!C.name.trim()) e.name = 'Type the name.';
+  else if (/[^\u0020-\u024f\u2010-\u2026]/.test(C.name)) e.name = 'Use English letters: the printer cannot print other characters.';
+  if (!(p > 0 && p <= 500000)) e.price = 'Enter the price.';
+  return e;
+}
+function customModal() {
+  const C = U.ci, e = C.tried ? customErrors() : {};
+  const kinds = [['dish', 'Dish'], ['drink', 'Drink']].map(([k, n]) => `<button type="button" class="chip ${C.kind === k ? 'on' : ''}" data-act="ciKind" data-k="${k}" aria-pressed="${C.kind === k}">${n}</button>`).join('');
+  return sheet(C.uid ? 'Edit item' : 'Type an item', 'Not on the menu',
+    `<div class="chips" role="group" aria-label="Dish or drink">${kinds}</div>
+     <div class="field"><label for="ci-name">Name <span class="req">*</span></label><input id="ci-name" class="input" value="${esc(C.name)}" maxlength="60" autocomplete="off" data-input="ciName" ${C.sent ? 'disabled' : ''} ${e.name ? 'aria-invalid="true"' : ''}>${e.name ? `<span class="ferr">${e.name}</span>` : ''}
+       ${C.sent ? '<span class="muted">The kitchen already has it. To change the name, remove it and type a new one.</span>' : ''}</div>
+     <div class="field"><label for="ci-price">Price for one, before tax <span class="req">*</span></label><input id="ci-price" class="input" style="max-width:180px" inputmode="decimal" value="${esc(C.price)}" placeholder="0.00" maxlength="8" autocomplete="off" data-input="ciPrice" ${e.price ? 'aria-invalid="true"' : ''}>${e.price ? `<span class="ferr">${e.price}</span>` : ''}</div>
+     <div class="row"><b>Quantity</b><div class="bigstep"><button type="button" data-act="ciQty" data-d="-1" aria-label="One less">−</button><span>${C.qty}</span><button type="button" data-act="ciQty" data-d="1" aria-label="One more">+</button></div></div>
+     <div class="field"><label for="ci-note">Note for the kitchen <span class="muted">(optional)</span></label><input id="ci-note" class="input" value="${esc(C.note)}" maxlength="200" autocomplete="off" data-input="ciNote"></div>`,
+    C.uid ? '<button class="btn danger ghost" data-act="ciRemove">Remove</button><span style="flex:1"></span><button class="btn" data-act="close">Cancel</button><button class="btn accent" data-act="ciSave">Update</button>'
+      : '<button class="btn" data-act="close">Cancel</button><button class="btn" data-act="ciSave" data-more="1">Add and type another</button><button class="btn accent" data-act="ciSave">Add to order</button>');
+}
+function saveCustom(more) {
+  const C = U.ci, d = U.draft;
+  C.tried = true;
+  if (Object.keys(customErrors()).length) { renderModal(); return; }
+  const fields = { custom: C.kind, name: C.name.trim().replace(/\s+/g, ' '), price: cents(C.price) / 100, note: C.note.trim() };
+  const l = C.uid && d ? d.lines.find((x) => x.uid === C.uid) : null;
+  if (l) { Object.assign(l, fields); setQty(l, C.qty); }
+  else if (d && !C.uid) d.lines.push({ uid: uid(), id: null, qty: C.qty, sent: 0, mods: [], disc: null, ...fields });
+  if (d) touch();
+  U.q = '';
+  closeModal();
+  render();
+  if (more && U.draft) { toast(`Added: ${fields.name}`); openCustom(); U.ci.kind = C.kind; renderModal(); }
 }
 
 function modMods() {

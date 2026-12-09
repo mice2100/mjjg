@@ -279,6 +279,7 @@ export function toStaffOrder(row, payments = []) {
     items: inSlipOrder(items.map((it, i) => ({
       id: it.id ?? null, // menu id; null for WordPress dishes we do not have (wooView.js)
       code: it.code || '',
+      ...(it.custom ? { custom: it.custom } : {}), // 'dish' | 'drink': typed in by staff
       name: it.free ? `${it.name} (FREE)` : it.name,
       price: toDollars(it.price_cents), // per unit, options included
       qty: it.qty,
