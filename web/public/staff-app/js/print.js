@@ -117,7 +117,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     <hr>
     ${prices ? `${totals}<hr class="solid">${row('TOTAL', money(o.total), 'grand')}` : ''}
     ${pays ? '<hr>' + pays + (stamp ? '' : row('<b>Balance due</b>', `<b>${money(o.balance)}</b>`)) : ''}
-    ${o.delivery_type !== 'dinein' ? (prices ? '<hr>' : '') + row(o.delivery_type === 'delivery' ? 'Deliver at' : o.delivery_time_slot === S.slots.WAITING ? 'Pick up' : 'Pick up at', `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at).replace('(in ', '('))}</b>`) : ''}
+    ${o.delivery_type !== 'dinein' ? `${prices ? '<hr>' : ''}<div class="c"><b>${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at).replace('(in ', '('))}</b></div>` : ''}
     ${stamp ? `<div class="pay">${stamp}</div>` : ''}
     <div class="c foot">Thank you!<br>Printed ${printed}</div>
   </body></html>`;

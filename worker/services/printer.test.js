@@ -178,12 +178,12 @@ test('kitchen slip: deliveries and pickups end with the amounts, dine-in and Ski
 test('the pickup or delivery time stands at the end, above PAID and Thank you', () => {
   const o = { ...ORDER, delivery_type: 'pickup', delivery_time_slot: '6:45 PM (in 25 min)', payment_status: 'paid' };
   const order = (lines, ...res) => { const at = res.map((r) => lines.findIndex((l) => r.test(l))); assert.ok(at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), at.join()); };
-  for (const copy of ['customer', 'merchant']) order(paper(receiptXml(o, copy)), /^TOTAL/, /^Pick up at +6:45 PM/, /^PAID/, /^Thank you/);
+  for (const copy of ['customer', 'merchant']) order(paper(receiptXml(o, copy)), /^TOTAL/, /^Pick up: 6:45 PM/, /^PAID/, /^Thank you/);
   const slip = (x) => paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: o.created_at, items: [{ qty: 1, name: 'A1. Egg Roll', mods: [], note: '' }] }, { ...o, ...x }));
   order(slip({}), /^1x/, /^TOTAL/, /^Pick up: 6:45 PM/, /^PAID/);
   order(slip({ delivery_time_slot: 'Waiting Outside' }), /^1x/, /^TOTAL/, /^ WAITING OUTSIDE /, /^PAID/);
   order(slip({ skip_no: '48213' }), /^1x/, /^Pick up: 6:45 PM/);
-  order(paper(receiptXml({ ...o, skip_no: '48213' }, 'customer')), /^1x/, /^Pick up at/, /^PAID ON SKIP/, /^Thank you/);
+  order(paper(receiptXml({ ...o, skip_no: '48213' }, 'customer')), /^1x/, /^Pick up: 6:45 PM/, /^PAID ON SKIP/, /^Thank you/);
 });
 
 test('order number on paper, and a long name never runs into it', () => {
@@ -204,10 +204,10 @@ test('ordered ahead: marked, with the day', () => {
   assert.ok(pre('Wed Dec 9 · 11:30 AM – 12:00 PM').includes(' PRE-ORDER '));
   assert.ok(pre('6:30 – 7:00 PM').some((l) => /Tue Dec 8, 6:30 - 7:00 PM$/.test(l)) && pre('6:30 – 7:00 PM').includes(' PRE-ORDER '));
   assert.ok(!pre('12:30 – 1:00 PM').includes(' PRE-ORDER ') && !pre('ASAP').includes(' PRE-ORDER ') && !pre('1:15 PM (in 75 min)').includes(' PRE-ORDER ')); // ordered at noon
-  assert.ok(pre('Waiting Outside').some((l) => /^Pick up +Waiting Outside$/.test(l)) && !pre('Waiting Outside').includes(' PRE-ORDER '));
+  assert.ok(pre('Waiting Outside').some((l) => /^Pick up: Waiting Outside$/.test(l)) && !pre('Waiting Outside').includes(' PRE-ORDER '));
   const slip = paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [] }, { ...ORDER, delivery_time_slot: 'Waiting Outside' }));
   assert.ok(slip.includes(' WAITING OUTSIDE ') && !slip.some((l) => /^Pick up:/.test(l)));
-  assert.ok(pre('ASAP').some((l) => /^Pick up at +12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
+  assert.ok(pre('ASAP').some((l) => /^Pick up: 12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
 });
 
 test('text is reduced to what the printer has', () => {

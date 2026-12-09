@@ -186,8 +186,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.rule().gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
   }
   // The pickup or delivery time stands at the end, above PAID and "Thank you!" (owner, 2026-12).
-  const waiting = o.delivery_time_slot === WAITING;
-  const time = () => s.row(o.delivery_type === 'delivery' ? 'Deliver at' : waiting ? 'Pick up' : 'Pick up at', slotText(o), { em: true });
+  const time = () => s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { align: 'center', em: true, h: 2, small: true });
   // A note for the whole order stands above the first dish and again below the last one, on both slips.
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
@@ -284,7 +283,7 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   if (o.delivery_type === 'dinein') {
     s.gap(6).line(typeText(o), { ...big, align: 'center', rev: true }).gap(6); // owner, 2026-12
     if (bar) s.line('BAR', { ...big, align: 'center' });
-  } else if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { ...big, rev: true }).gap(6);
+  } else if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { ...big, align: 'center', rev: true }).gap(6);
   s.rule('=');
   const notes = withNotes ? [o.customer_notes, t.note].filter(Boolean) : []; // about the food: not for the bar
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
