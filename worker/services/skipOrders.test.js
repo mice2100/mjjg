@@ -48,7 +48,7 @@ test('Skip slips: the Skip number, and no prices for the customer', async () => 
   const o = toStaffOrder(await createStaffOrder(makeDb(), body({ lines: [{ uid: 'd', id: 30, qty: 1 }, ...body().lines] })));
   const k = paper(ticketXml({ note: '', created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o));
   const c = paper(receiptXml(o, 'customer')), m = paper(receiptXml(o, 'merchant'));
-  assert.ok([k, c, m].every((l) => l.some((x) => x.startsWith('Skip Order - 48213'))));
+  assert.ok([k, c, m].every((l) => l.some((x) => x.startsWith('Skip Order - 48213')) && !l.some((x) => x.includes('PICK UP'))));
   assert.ok(![...k, ...c].some((l) => l.includes('$')) && c.includes('2x Egg Roll') && c.includes('PAID ON SKIP'));
   for (const l of [k, c, m]) {
     const at = ['2x ', '1x Coke', '2x Cutlery', '3x Chopsticks'].map((x) => l.findIndex((y) => y.startsWith(x)));

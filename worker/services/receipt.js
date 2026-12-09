@@ -181,7 +181,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
-  s.head([[orderNo(o), o.skip_no ? { em: true, h: 2 } : { small: true }], [typeText(o), { small: true, em: o.delivery_type === 'dinein' }]], [[stamp(o.created_at), { small: true }], ...customer(o, true)]);
+  s.head([[orderNo(o), o.skip_no ? { em: true, h: 2 } : { small: true }], ...(o.skip_no ? [] : [[typeText(o), { small: true, em: o.delivery_type === 'dinein' }]])], [[stamp(o.created_at), { small: true }], ...customer(o, true)]);
   if (o.delivery_type !== 'dinein') {
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.rule().gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
   }
@@ -278,7 +278,7 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   // Double size of the printer's small font (owner, 2026-12): 28 characters a line, so a drink and its ALC tag fit on one.
   const big = { em: true, w: 2, h: 2, small: true }, mid = { em: true, h: 2, small: true };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
-  s.head([[orderNo(o), { em: true }], [typeText(o), { em: true }]], customer(o)).gap(8);
+  s.head([[orderNo(o), { em: true }], ...(o.skip_no ? [] : [[typeText(o), { em: true }]])], customer(o)).gap(8); // Skip: always picked up, no PICK UP line (owner, 2026-12)
   s.line(stamp(t.created_at));
   if (o.delivery_type === 'dinein') {
     s.gap(6).line(typeText(o), { ...big, align: 'center', rev: true }).gap(6); // owner, 2026-12

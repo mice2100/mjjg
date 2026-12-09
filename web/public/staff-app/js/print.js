@@ -108,7 +108,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     <div class="c"><div class="brand">${RESTAURANT.name}</div>
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
-    <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o))}<br>${o.delivery_type === 'dinein' ? `<b>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</b>` : kind}</div>
+    <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o)) + '<br>'}${o.skip_no ? '' : o.delivery_type === 'dinein' ? `<b>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</b>` : kind}</div>
       ${o.delivery_type !== 'dinein' ? `<div class="who">${[`<span class="when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</span>`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
         o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<hr><div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
