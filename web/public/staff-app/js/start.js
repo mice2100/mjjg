@@ -133,9 +133,12 @@ function daySlots(ymd, lead = 0) {
 function timeMode(slot) {
   if (!slot) return 'soon';
   if (S.slots?.isQuickTime(slot)) return 'off';
+  if (slot === S.slots?.WAITING) return 'waiting';
   if (slot.includes(' · ')) return 'date';
   return 'time';
 }
+
+const pickupOnly = (slot) => S.slots.isQuickTime(slot) || slot === S.slots.WAITING; // cleared when the order becomes a delivery
 
 // Not sent yet: the kitchen has nothing of this order.
 const notSentYet = (d) => !d.lines.some((l) => l.sent > 0) && !voidRows(d).length;
@@ -194,6 +197,7 @@ function slotsHtml() {
   const soon = S.slots.soonText(s.type);
   let row = chip('tmode', 'data-m="soon"', soon, m === 'soon' || (m === 'off' && s.slot.includes(`(in ${soon})`)));
   row += (pickup ? PICKUP_OFFSETS : DELIVERY_OFFSETS).map((n) => chip('toff', `data-n="${n}"`, `${n} min`, m === 'off' && s.slot.includes(`(in ${n} min)`))).join('');
+  if (pickup) row += chip('tmode', 'data-m="waiting"', S.slots.WAITING, m === 'waiting');
   const pick = chip('tmode', 'data-m="time"', 'Pick a time', m === 'time') + chip('tmode', 'data-m="date"', 'Pick a date', m === 'date');
   let more = '';
   if (m === 'time') {
@@ -318,7 +322,7 @@ async function startGo(reorderIdx = null) {
   const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), skip: s.skip ? s.skipNo : '' };
   if (s.edit) {
     if (staysDineIn(U.draft, s.type)) return;
-    if (s.type !== U.draft.type && S.slots.isQuickTime(U.draft.slot)) U.draft.slot = ''; // 20 min is for pickup only
+    if (s.type !== U.draft.type && pickupOnly(U.draft.slot)) U.draft.slot = ''; // 20 min is for pickup only
     Object.assign(U.draft, fields);
     touch();
   } else {

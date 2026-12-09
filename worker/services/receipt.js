@@ -6,11 +6,11 @@
 import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
 import { getMenu, getPosItem, isDrink, zhName } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
-import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
+import { isPreOrder, isQuickTime, shownSlot, slotDateText, WAITING } from '../../web/src/lib/slots.js';
 
 const COLS = 42;
 const CHAR_DOTS = 12; // one character of font A
-const ZH_HEIGHT = 48; // dots, as in tools/make_zh_names.py
+const ZH_HEIGHT = 34; // dots, as in tools/make_zh_names.py
 const SMALL_COLS = 56; // font B
 const SMALL_DOTS = 9;
 const HEAD_RIGHT = 30; // customer column at the top
@@ -76,6 +76,8 @@ export function wrap(text, width) {
   return out.length ? out : [''];
 }
 
+const colsOf = (style) => Math.floor((style.small ? SMALL_COLS : COLS) / (style.w || 1)); // characters on one line
+
 class Slip {
   constructor() {
     this.out = ['<text lang="en"/>', '<text smooth="true"/>', '<text font="font_a"/>'];
@@ -121,17 +123,17 @@ class Slip {
   nl() { this.out.push('<text>&#10;</text>'); return this; }
   line(text, style = {}) {
     // White on black gets a space on both sides.
-    for (const l of wrap(text, Math.floor((style.small ? SMALL_COLS : COLS) / (style.w || 1)) - (style.rev ? 2 : 0))) this.style(style).raw(style.rev ? ` ${l} ` : l).nl();
+    for (const l of wrap(text, colsOf(style) - (style.rev ? 2 : 0))) this.style(style).raw(style.rev ? ` ${l} ` : l).nl();
     return this;
   }
   indent(text, style = {}, by = 2) {
-    const width = Math.floor(COLS / (style.w || 1)) - by;
+    const width = colsOf(style) - by;
     wrap(text, width).forEach((l) => this.style(style).raw(' '.repeat(by) + l).nl());
     return this;
   }
   rule(ch = '-') { return this.style().raw(ch.repeat(COLS)).nl(); }
   row(left, right, style = {}) {
-    const width = Math.floor(COLS / (style.w || 1)), r = plain(right);
+    const width = colsOf(style), r = plain(right);
     const ls = wrap(left, width - r.length - 1);
     ls.forEach((l, i) => this.style(style).raw(i ? l : l.padEnd(width - r.length) + r).nl());
     return this;
@@ -139,7 +141,7 @@ class Slip {
   // "1x  GF  Gluten Free Combo            $14.95": quantity, GF in white on black, the dish, the price.
   // Alcohol has ALC in the place of GF.
   dish(qty, gf, name, price, style, liquor = false) {
-    const width = Math.floor(COLS / (style.w || 1)), q = `${qty}x `, r = plain(price || '');
+    const width = colsOf(style), q = `${qty}x `, r = plain(price || '');
     const tag = gf ? ' GF ' : liquor ? ' ALC ' : '', lead = q.length + (tag && tag.length + 1);
     const ls = wrap(name, width - lead - (r ? r.length + 1 : 0));
     ls.forEach((l, i) => {
@@ -184,7 +186,8 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (o.delivery_type !== 'dinein') {
     s.rule();
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
-    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', slotText(o), { em: chosen(o) });
+    const waiting = o.delivery_time_slot === WAITING;
+    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : waiting ? 'Pick up' : 'Pick up at', slotText(o), { em: waiting || chosen(o) });
   }
   // A note for the whole order stands above the first dish and again below the last one, on both slips.
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
@@ -272,7 +275,8 @@ export function ticketXml(t, o, { again = false } = {}) {
 }
 
 function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: withNotes = true }) {
-  const big = { em: true, w: 2, h: 2 }, mid = { em: true, h: 2 };
+  // Double size of the printer's small font (owner, 2026-12): 28 characters a line, so a drink and its ALC tag fit on one.
+  const big = { em: true, w: 2, h: 2, small: true }, mid = { em: true, h: 2, small: true };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.head([[orderNo(o), { em: true }], [typeText(o), { em: true }]], customer(o)).gap(8);
   s.line(stamp(t.created_at));
@@ -281,8 +285,9 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
     if (bar) s.line('BAR', { ...big, align: 'center' });
   } else {
     const pre = isPreOrder(o.delivery_time_slot, o.created_at);
-    if (pre) s.line('PRE-ORDER', { ...big, small: true, rev: true });
-    s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { ...mid, small: pre });
+    if (pre) s.line('PRE-ORDER', { ...big, rev: true });
+    if (o.delivery_time_slot === WAITING) s.gap(6).line('WAITING OUTSIDE', { ...big, rev: true }).gap(6);
+    else s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, mid);
   }
   s.rule('=');
   const notes = withNotes ? [o.customer_notes, t.note].filter(Boolean) : []; // about the food: not for the bar
@@ -290,14 +295,13 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   if (notes.length) { note(); s.rule(); }
   const dish = (it, main, sub) => {
     // Ordered from the Chinese menu: the Chinese name large, the English one small below (owner, 2026-12).
-    if (it.zh && s.zhDish(it.qty, isGf(it), zhName(it.id))) s.indent(slipDish(it), { em: true }, 6);
+    if (it.zh && s.zhDish(it.qty, isGf(it), zhName(it.id))) s.indent(slipDish(it), { em: true }, 5);
     else s.dish(it.qty, isGf(it), slipDish(it), '', main, it.liquor);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);
   };
-  // The bar slip is smaller, so a drink and its ALC tag fit on one line (owner, 2026-12).
-  food.forEach((it, i) => { if (i) s.gap(10); dish(it, bar ? mid : big, bar ? { em: true } : mid); });
+  food.forEach((it, i) => { if (i) s.gap(10); dish(it, big, mid); });
   // Takeout: drinks and utensils below a line, in smaller type.
   const utensils = o.utensils || [];
   if (below.length || utensils.length) {

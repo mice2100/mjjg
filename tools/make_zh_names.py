@@ -12,25 +12,25 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
-ZH = ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', 40)
-LATIN = ImageFont.truetype('/System/Library/Fonts/Menlo.ttc', 40, index=1)  # bold, close to the printer's large type
-HEIGHT = 48  # dots, like the large type; widths are whole bytes
+ZH = ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', 30)
+LATIN = ImageFont.truetype('/System/Library/Fonts/Menlo.ttc', 28, index=1)  # bold, close to the printer's large type
+HEIGHT = 34  # dots, like the large type; widths are whole bytes
 
 
 def draw(text, font, width, black=False):
     img = Image.new('L', (width, HEIGHT), 0)
     pen = ImageDraw.Draw(img)
     if black:  # white on black, with a gap after it
-        pen.rectangle((0, 2, width - 9, HEIGHT - 3), fill=255)
-        pen.text(((width - 8) // 2, 38), text, font=font, fill=0, anchor='ms')
+        pen.rectangle((0, 1, width - 9, HEIGHT - 2), fill=255)
+        pen.text(((width - 8) // 2, 27), text, font=font, fill=0, anchor='ms')
     else:
-        pen.text((0, HEIGHT // 2) if font is ZH else (0, 38), text, font=font, fill=255, anchor='lm' if font is ZH else 'ls')
+        pen.text((0, HEIGHT // 2) if font is ZH else (0, 27), text, font=font, fill=255, anchor='lm' if font is ZH else 'ls')
     bits = img.point(lambda p: 255 if p > 110 else 0).convert('1')  # 1 = black dot
     return {'w': width, 'data': base64.b64encode(bits.tobytes()).decode()}
 
 
-out = {c: draw(c, LATIN, 24) for c in '0123456789x '}
-out['GF'] = draw('GF', LATIN, 72, black=True)
+out = {c: draw(c, LATIN, 24 if c == ' ' else 16) for c in '0123456789x '}
+out['GF'] = draw('GF', LATIN, 56, black=True)
 names = {d['name'] for d in json.loads((DATA / 'zh-names.json').read_text())}
 for name in sorted(names):
     out[name] = draw(name, ZH, (int(ZH.getlength(name)) + 7) // 8 * 8)

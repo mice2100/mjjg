@@ -103,7 +103,7 @@ const A = {
   type: ({ t }) => {
     const d = U.draft;
     if (staysDineIn(d, t)) return;
-    if (t !== d.type && S.slots.isQuickTime(d.slot)) d.slot = '';
+    if (t !== d.type && pickupOnly(d.slot)) d.slot = '';
     d.type = t;
     if (t === 'dinein') d.source = 'Walk-in';
     touch();
@@ -168,7 +168,7 @@ const A = {
     renderModal();
   },
   splace: ({ p }) => { U.start.place = p; renderModal(); },
-  tmode: ({ m }) => { const s = U.when; s.changed = true; s.tmode = m; if (m === 'soon' || m === 'date') s.slot = ''; if (m === 'date') s.tdate = null; renderModal(); },
+  tmode: ({ m }) => { const s = U.when; s.changed = true; s.tmode = m; if (m === 'soon' || m === 'date') s.slot = ''; if (m === 'waiting') s.slot = S.slots.WAITING; if (m === 'time' && s.slot === S.slots.WAITING) s.slot = ''; if (m === 'date') s.tdate = null; renderModal(); },
   toff: ({ n }) => { U.when.changed = true; U.when.tmode = 'off'; U.when.slot = pickupIn(n); renderModal(); },
   tdate: ({ d }) => { U.when.changed = true; U.when.tdate = d; U.when.slot = ''; renderModal(); },
   tcal: ({ d }) => { U.when.cal = Math.max(0, Math.min(2, U.when.cal + Number(d))); renderModal(); },

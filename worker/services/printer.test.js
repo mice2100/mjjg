@@ -146,7 +146,7 @@ test('kitchen slip: short names, no prices, no set-dinner contents, the order no
     { qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }] }, o));
   assert.ok(!t.some((l) => /\$|SpR|PRE-ORDER/.test(l)));
   assert.ok(t.includes('1x DIN 2') && t.includes('  - S/S PK') && t.includes('  ** no onion') && t.some((l) => /^2x  GF  /.test(l)));
-  assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 21));
+  assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 28));
   const at = t.flatMap((l, i) => (l === '** No extra MSG **' ? [i] : []));
   assert.ok(at.length === 2 && at[0] < t.indexOf('1x DIN 2') && at[1] > t.indexOf('  ** no onion'));
   assert.equal(t[0], 'Order - 1Zoe'); // same line, the name is moved to the right edge
@@ -189,6 +189,9 @@ test('ordered ahead: marked, with the day', () => {
   assert.ok(pre('Wed Dec 9 · 11:30 AM – 12:00 PM').includes(' PRE-ORDER '));
   assert.ok(pre('6:30 – 7:00 PM').some((l) => /Tue Dec 8, 6:30 - 7:00 PM$/.test(l)) && pre('6:30 – 7:00 PM').includes(' PRE-ORDER '));
   assert.ok(!pre('12:30 – 1:00 PM').includes(' PRE-ORDER ') && !pre('ASAP').includes(' PRE-ORDER ') && !pre('1:15 PM (in 75 min)').includes(' PRE-ORDER ')); // ordered at noon
+  assert.ok(pre('Waiting Outside').some((l) => /^Pick up +Waiting Outside$/.test(l)) && !pre('Waiting Outside').includes(' PRE-ORDER '));
+  const slip = paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [] }, { ...ORDER, delivery_time_slot: 'Waiting Outside' }));
+  assert.ok(slip.includes(' WAITING OUTSIDE ') && !slip.some((l) => /^Pick up:/.test(l)));
   assert.ok(pre('ASAP').some((l) => /^Pick up at +12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
 });
 

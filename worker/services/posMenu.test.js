@@ -85,8 +85,8 @@ test('Chinese menu: known dishes, each once and drawn for the printer; lines ord
   for (const { id, name } of list) {
     assert.ok(getPosItem(id), name);
     const b = bitmaps[name];
-    assert.ok(b && b.w % 8 === 0 && 72 + 72 + b.w <= 504, `run tools/make_zh_names.py: ${name}`); // "1x ", GF, the name
-    assert.equal(Buffer.from(b.data, 'base64').length, (b.w / 8) * 48);
+    assert.ok(b && b.w % 8 === 0 && 56 + 56 + b.w <= 504, `run tools/make_zh_names.py: ${name}`); // "1x ", GF, the name
+    assert.equal(Buffer.from(b.data, 'base64').length, (b.w / 8) * 34);
   }
   const slip = (raw, mods = []) => {
     const { lines } = priceLines([{ qty: 1, ...raw }], []);
@@ -96,13 +96,13 @@ test('Chinese menu: known dishes, each once and drawn for the printer; lines ord
   };
   const duck = slip({ id: 215, zh: true, qty: 12 });
   const [, w, h, data] = /<image width="(\d+)" height="(\d+)"[^>]*>([^<]*)<\/image>[^]*Roast Duck/.exec(duck);
-  assert.equal(Number(w), 4 * 24 + bitmaps['烤鸭'].w);
+  assert.equal(Number(w), 3 * 16 + 24 + bitmaps['烤鸭'].w);
   assert.equal(Buffer.from(data, 'base64').length, (w / 8) * h);
   assert.match(slip({ id: 42, zh: true }, ['Gluten free']), /<image/);
   assert.doesNotMatch(slip({ id: 215 }), /<image/); // from another category or search: English
   assert.doesNotMatch(slip({ id: 15, zh: true }), /<image/); // not on the Chinese menu
 });
 
-test('bar slip and receipts: every alcoholic drink, its tag and price fit on one line', () => {
-  for (const item of getPosOnlyMenu().filter((i) => i.liquor)) assert.ok(`1x  ALC  ${item.name} $12.50`.length <= 42, item.name);
+test('bar slip and receipts: every alcoholic drink and its tag fit on one line', () => {
+  for (const item of getPosOnlyMenu().filter((i) => i.liquor)) assert.ok(`1x  ALC  ${item.name}`.length <= 28, item.name);
 });

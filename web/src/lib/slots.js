@@ -136,9 +136,12 @@ export const soonText = (deliveryType) => (deliveryType === 'delivery' ? `${DELI
 /** Times counted in minutes: "3:28 PM (in 15 min)", "4:00 PM (in 45+ min)". */
 export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
 
+/** Pickup time when the customer is already there (owner, 2026-12): stored as it is, without a clock time. */
+export const WAITING = 'Waiting Outside';
+
 /** The time staff see and slips print. Orders stored without one ("ASAP", "Pick Up") get the clock time. */
 export function shownSlot(text, deliveryType, placedAt) {
-  if (deliveryType === 'dinein' || /\d/.test(text || '')) return text || '';
+  if (deliveryType === 'dinein' || text === WAITING || /\d/.test(text || '')) return text || '';
   const min = localClock(placedAt).min + (deliveryType === 'delivery' ? DELIVERY_LEAD_MIN : PICKUP_LEAD_MIN);
   return `${timeLabel(min % 1440)} (in ${soonText(deliveryType)})`;
 }
