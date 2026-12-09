@@ -90,15 +90,15 @@ export async function queuePrint(db, kind, orderId = null) {
   await addJob(db, { kind, orderId });
 }
 
-// Automatic slips, two per order (owner, 2026-12): a kitchen ticket, and the customer's receipt that goes
-// in the bag. Dine-in gets only the kitchen ticket. Each has its own switch, on unless turned off.
+// Automatic slips, for every type of order (owner, 2026-12): a kitchen ticket and the customer's receipt.
+// The merchant receipt prints only when staff ask for it. Each has its own switch, on unless turned off.
 // A printing problem must never fail the order itself, so errors are only logged.
 async function auto(db, order, fn) {
   try {
     const cfg = await readState(db, 'printer');
     if (!cfg?.hash) return;
     await fn((kind, key, ticketId = null) => {
-      if (kind === 'kitchen' ? cfg.auto_tickets === false : cfg.auto_customer === false || order.delivery_type === 'dinein') return null;
+      if (kind === 'kitchen' ? cfg.auto_tickets === false : cfg.auto_customer === false) return null;
       return addJob(db, { kind, orderId: order.id, ticketId, key });
     });
   } catch (err) {

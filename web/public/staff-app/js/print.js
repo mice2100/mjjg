@@ -111,14 +111,13 @@ function thermalHtml(o, mm, copy = 'customer') {
     <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o))}<br>${o.delivery_type === 'dinein' ? `<b>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</b>` : kind}</div>
       ${o.delivery_type !== 'dinein' ? `<div class="who">${[`<span class="when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</span>`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
         o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
-    ${o.delivery_type !== 'dinein' ? '<hr>' : ''}
-    ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
-    ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : o.delivery_time_slot === S.slots.WAITING ? 'Pick up' : 'Pick up at', S.slots.isQuickTime(o.delivery_time_slot) ? esc(o.delivery_time_slot.replace('(in ', '(')) : `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at))}</b>`) : ''}
+    ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<hr><div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
     <hr class="solid">
     ${note}${items}${note}
     <hr>
     ${prices ? `${totals}<hr class="solid">${row('TOTAL', money(o.total), 'grand')}` : ''}
     ${pays ? '<hr>' + pays + (stamp ? '' : row('<b>Balance due</b>', `<b>${money(o.balance)}</b>`)) : ''}
+    ${o.delivery_type !== 'dinein' ? (prices ? '<hr>' : '') + row(o.delivery_type === 'delivery' ? 'Deliver at' : o.delivery_time_slot === S.slots.WAITING ? 'Pick up' : 'Pick up at', `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at).replace('(in ', '('))}</b>`) : ''}
     ${stamp ? `<div class="pay">${stamp}</div>` : ''}
     <div class="c foot">Thank you!<br>Printed ${printed}</div>
   </body></html>`;

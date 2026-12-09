@@ -6,7 +6,7 @@
 import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
 import { getMenu, getPosItem, isDrink, zhName } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
-import { isPreOrder, isQuickTime, shownSlot, slotDateText, WAITING } from '../../web/src/lib/slots.js';
+import { isPreOrder, shownSlot, slotDateText, WAITING } from '../../web/src/lib/slots.js';
 
 const COLS = 42;
 const CHAR_DOTS = 12; // one character of font A
@@ -42,7 +42,6 @@ const KIND = { delivery: 'DELIVERY', dinein: 'DINE-IN', pickup: 'PICK UP' };
 const orderNo = (o) => (o.skip_no ? `Skip Order - ${o.skip_no}` : `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`);
 const paidText = (o) => (o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID');
 const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
-const chosen = (o) => /\d/.test(o.delivery_time_slot || '') && !isQuickTime(o.delivery_time_slot);
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
 // Deliveries stay in town: the slips leave out the city, also in hotel names ("Best Western Plus Moose Jaw").
 const street = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '').replace(/\s+Moose Jaw(?=,|$)/gi, '');
@@ -184,11 +183,11 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
   s.head([[orderNo(o), o.skip_no ? { em: true, h: 2 } : { small: true }], [typeText(o), { small: true, em: o.delivery_type === 'dinein' }]], [[stamp(o.created_at), { small: true }], ...customer(o, true)]);
   if (o.delivery_type !== 'dinein') {
-    s.rule();
-    if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
-    const waiting = o.delivery_time_slot === WAITING;
-    s.row(o.delivery_type === 'delivery' ? 'Deliver at' : waiting ? 'Pick up' : 'Pick up at', slotText(o), { em: waiting || chosen(o) });
+    if (isPreOrder(o.delivery_time_slot, o.created_at)) s.rule().gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
   }
+  // The pickup or delivery time stands at the end, above PAID and "Thank you!" (owner, 2026-12).
+  const waiting = o.delivery_time_slot === WAITING;
+  const time = () => s.row(o.delivery_type === 'delivery' ? 'Deliver at' : waiting ? 'Pick up' : 'Pick up at', slotText(o), { em: true });
   // A note for the whole order stands above the first dish and again below the last one, on both slips.
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
@@ -209,6 +208,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   note();
   s.rule();
   if (!prices) {
+    time();
     return s.gap().line(o.status === 'cancelled' ? 'CANCELLED' : paidText(o), { align: 'center', em: true, h: 2 })
       .gap().line('Thank you!', { align: 'center' }).line(`Printed ${stamp(at)}`, { align: 'center' }).done();
   }
@@ -238,6 +238,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
     }
     if (!paid) s.row('Balance due', money(o.balance), { em: true });
   }
+  if (o.delivery_type !== 'dinein') { s.rule(); time(); }
   if (o.status === 'cancelled') s.gap().line('CANCELLED', { align: 'center', em: true, h: 2 });
   else if (paid) s.gap().line(paidText(o), { align: 'center', em: true, h: 2 });
   return s.gap().line('Thank you!', { align: 'center' }).line(`Printed ${stamp(at)}`, { align: 'center' }).done();
@@ -283,12 +284,7 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   if (o.delivery_type === 'dinein') {
     s.gap(6).line(typeText(o), { ...big, align: 'center', rev: true }).gap(6); // owner, 2026-12
     if (bar) s.line('BAR', { ...big, align: 'center' });
-  } else {
-    const pre = isPreOrder(o.delivery_time_slot, o.created_at);
-    if (pre) s.line('PRE-ORDER', { ...big, rev: true });
-    if (o.delivery_time_slot === WAITING) s.gap(6).line('WAITING OUTSIDE', { ...big, rev: true }).gap(6);
-    else s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, mid);
-  }
+  } else if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { ...big, rev: true }).gap(6);
   s.rule('=');
   const notes = withNotes ? [o.customer_notes, t.note].filter(Boolean) : []; // about the food: not for the bar
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
@@ -318,7 +314,13 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
     if (away) s.row('Delivery', money(o.delivery_fee));
     if (away || o.tip > 0) s.row('Tip', money(o.tip));
     s.row('TOTAL', money(o.total), mid);
-    if (o.payment_status === 'paid' || o.balance <= 0) s.line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { ...mid, align: 'center' });
+  }
+  // The time comes last, above PAID (owner, 2026-12).
+  if (o.delivery_type !== 'dinein') {
+    s.gap(10).rule();
+    if (o.delivery_time_slot === WAITING) s.gap(6).line('WAITING OUTSIDE', { ...big, align: 'center', rev: true }).gap(6);
+    else s.line(`${away ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { ...mid, align: 'center' });
+    if (!o.skip_no && (o.payment_status === 'paid' || o.balance <= 0)) s.line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { ...mid, align: 'center' });
   }
 }
 

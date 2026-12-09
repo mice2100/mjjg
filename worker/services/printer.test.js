@@ -64,11 +64,11 @@ test('a change sent later prints a corrected receipt but no kitchen slip', async
   assert.deepEqual(db.jobs().map((j) => j.kind), ['customer']);
 });
 
-test('dine-in prints only the kitchen ticket', async () => {
+test('dine-in prints the kitchen ticket and the customer receipt, like every order', async () => {
   const db = fakeDb();
   await newPrinterToken(db);
   await autoPrintTickets(db, { id: 'WEB-1', source: 'Walk-in', delivery_type: 'dinein' });
-  assert.deepEqual(db.jobs().map((j) => j.kind), ['kitchen']);
+  assert.deepEqual(db.jobs().map((j) => j.kind), ['kitchen', 'customer']);
 });
 
 test('Print > Kitchen & bar slips: the whole dine-in order, drinks (typed ones too) on the bar slip', async () => {
@@ -173,6 +173,17 @@ test('kitchen slip: deliveries and pickups end with the amounts, dine-in and Ski
   assert.deepEqual(due.filter((l) => l.includes('$')).map((l) => l.replace(/ +/, ' ')), ['Subtotal $14.95', 'Delivery $7.00', 'Tip $5.00', 'TOTAL $28.59']);
   assert.ok(t({ ...d, balance: 0 }).includes('PAID'));
   assert.ok(t({ ...d, balance: 0, payment_status: 'paid' }).includes('PAID ONLINE'));
+});
+
+test('the pickup or delivery time stands at the end, above PAID and Thank you', () => {
+  const o = { ...ORDER, delivery_type: 'pickup', delivery_time_slot: '6:45 PM (in 25 min)', payment_status: 'paid' };
+  const order = (lines, ...res) => { const at = res.map((r) => lines.findIndex((l) => r.test(l))); assert.ok(at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), at.join()); };
+  for (const copy of ['customer', 'merchant']) order(paper(receiptXml(o, copy)), /^TOTAL/, /^Pick up at +6:45 PM/, /^PAID/, /^Thank you/);
+  const slip = (x) => paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: o.created_at, items: [{ qty: 1, name: 'A1. Egg Roll', mods: [], note: '' }] }, { ...o, ...x }));
+  order(slip({}), /^1x/, /^TOTAL/, /^Pick up: 6:45 PM/, /^PAID/);
+  order(slip({ delivery_time_slot: 'Waiting Outside' }), /^1x/, /^TOTAL/, /^ WAITING OUTSIDE /, /^PAID/);
+  order(slip({ skip_no: '48213' }), /^1x/, /^Pick up: 6:45 PM/);
+  order(paper(receiptXml({ ...o, skip_no: '48213' }, 'customer')), /^1x/, /^Pick up at/, /^PAID ON SKIP/, /^Thank you/);
 });
 
 test('order number on paper, and a long name never runs into it', () => {
