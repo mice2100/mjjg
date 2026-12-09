@@ -3,12 +3,14 @@
 // change both together. The kitchen ticket has large dish names and no prices.
 // The printer only has Latin characters: everything else is replaced, and all text is escaped here.
 
-import { getMenu, getPosItem, isDrink } from '../lib/menu.js';
+import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
+import { getMenu, getPosItem, isDrink, zhName } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
 import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
 const COLS = 42;
 const CHAR_DOTS = 12; // one character of font A
+const ZH_HEIGHT = 48; // dots, as in tools/make_zh_names.py
 const SMALL_COLS = 56; // font B
 const SMALL_DOTS = 9;
 const HEAD_RIGHT = 30; // customer column at the top
@@ -150,6 +152,19 @@ class Slip {
     });
     return this;
   }
+  // "1x 烤鸭" in large type, as one picture: the printer's font has no Chinese (tools/make_zh_names.py).
+  // False when it cannot be drawn (no picture, or wider than the paper); the slip then has the English name.
+  zhDish(qty, gf, name) {
+    const parts = [...`${qty}x `, ...(gf ? ['GF'] : []), name].map((k) => zhBitmaps[k]);
+    if (!parts.every(Boolean)) return false;
+    const width = parts.reduce((sum, b) => sum + b.w, 0);
+    if (width > COLS * CHAR_DOTS) return false;
+    const bytes = parts.map((b) => atob(b.data));
+    let rows = '';
+    for (let y = 0; y < ZH_HEIGHT; y++) parts.forEach((b, i) => { rows += bytes[i].slice(y * b.w / 8, (y + 1) * b.w / 8); });
+    this.style().out.push(`<image width="${width}" height="${ZH_HEIGHT}" color="color_1" align="left" mode="mono">${btoa(rows)}</image>`);
+    return true;
+  }
   otherHead(rule) { if (rule) this.gap(10).rule(); return this.line('OTHER', { align: 'center', em: true, rev: true }).gap(6); }
   gap(dots = 12) { this.out.push(`<feed unit="${dots}"/>`); return this; }
   cut() { this.style().out.push('<feed line="1"/><cut type="feed"/>'); this.now = {}; return this; } // the next slip states its own type
@@ -274,7 +289,9 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }
   const dish = (it, main, sub) => {
-    s.dish(it.qty, isGf(it), slipDish(it), '', main, it.liquor);
+    // Ordered from the Chinese menu: the Chinese name large, the English one small below (owner, 2026-12).
+    if (it.zh && s.zhDish(it.qty, isGf(it), zhName(it.id))) s.indent(slipDish(it), { em: true }, 6);
+    else s.dish(it.qty, isGf(it), slipDish(it), '', main, it.liquor);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);

@@ -130,7 +130,7 @@ async function checkToken(db, token) {
 
 // Online orders have no kitchen ticket, and staff can print the slips again: the whole order as it is now.
 const orderTicket = (o) => ({ kind: 'NEW', voids: [], note: '', created_at: o.created_at,
-  items: o.items.map((it) => ({ id: it.id, liquor: it.liquor, drink: it.drink, custom: it.custom, qty: it.qty, name: it.name, mods: it.mods.map((m) => m.n), note: it.note, components: it.components })) });
+  items: o.items.map((it) => ({ id: it.id, zh: it.zh, liquor: it.liquor, drink: it.drink, custom: it.custom, qty: it.qty, name: it.name, mods: it.mods.map((m) => m.n), note: it.note, components: it.components })) });
 
 async function slipXml(db, job) {
   const again = job.attempts > 1 && !job.error; // sent before, and the printer never said what happened

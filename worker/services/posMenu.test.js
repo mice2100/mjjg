@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import bitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
 import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, getZhMenu, inSlipOrder } from '../lib/menu.js';
 import { toStaffOrder } from './orders.js';
 import { receiptXml, ticketXml } from './receipt.js';
@@ -77,16 +78,29 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   assert.match(away[0], /BT BAC FR[^]*RICE[^]*OTHER[^]*Coke/);
 });
 
-test('Chinese menu: known dishes, each once; the line keeps zh, nothing printed has Chinese', () => {
+test('Chinese menu: known dishes, each once and drawn for the printer; lines ordered there print Chinese on the kitchen slip only', () => {
   const list = getZhMenu();
   assert.equal(new Set(list.map((d) => d.id)).size, list.length);
   assert.equal(new Set(list.map((d) => d.name)).size, list.length);
-  for (const { id, name } of list) assert.ok(getPosItem(id), name);
-  const { lines } = priceLines([{ id: 73, qty: 1, zh: true }, { id: 15, qty: 1, zh: true }], []);
-  const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: 'dinein', created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines) });
-  assert.deepEqual(o.items.map((i) => Boolean(i.zh)), [true, false]);
-  const printed = ticketXml({ created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o) + receiptXml(o, 'merchant');
-  assert.doesNotMatch(printed, /<image|[\u4e00-\u9fff]/);
+  for (const { id, name } of list) {
+    assert.ok(getPosItem(id), name);
+    const b = bitmaps[name];
+    assert.ok(b && b.w % 8 === 0 && 72 + 72 + b.w <= 504, `run tools/make_zh_names.py: ${name}`); // "1x ", GF, the name
+    assert.equal(Buffer.from(b.data, 'base64').length, (b.w / 8) * 48);
+  }
+  const slip = (raw, mods = []) => {
+    const { lines } = priceLines([{ qty: 1, ...raw }], []);
+    const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: 'dinein', created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines) });
+    assert.doesNotMatch(receiptXml(o, 'customer') + receiptXml(o, 'merchant'), /<image/);
+    return ticketXml({ created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods })) }, o);
+  };
+  const duck = slip({ id: 215, zh: true, qty: 12 });
+  const [, w, h, data] = /<image width="(\d+)" height="(\d+)"[^>]*>([^<]*)<\/image>[^]*Roast Duck/.exec(duck);
+  assert.equal(Number(w), 4 * 24 + bitmaps['烤鸭'].w);
+  assert.equal(Buffer.from(data, 'base64').length, (w / 8) * h);
+  assert.match(slip({ id: 42, zh: true }, ['Gluten free']), /<image/);
+  assert.doesNotMatch(slip({ id: 215 }), /<image/); // from another category or search: English
+  assert.doesNotMatch(slip({ id: 15, zh: true }), /<image/); // not on the Chinese menu
 });
 
 test('bar slip and receipts: every alcoholic drink, its tag and price fit on one line', () => {
