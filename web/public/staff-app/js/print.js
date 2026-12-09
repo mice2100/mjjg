@@ -47,9 +47,9 @@ function thermalHtml(o, mm, copy = 'customer') {
   const kind = o.delivery_type === 'delivery' ? 'DELIVERY' : o.delivery_type === 'dinein' ? 'DINE-IN' : 'PICK UP';
   const printed = new Date().toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' });
   const short = (it) => (merchant ? shortOf(it.id ?? it.name) : ''); // customers read full names
-  const otherAt = drinksAt(o); // dine-in: drinks and alcohol under OTHER
-  const items = o.items.map((it, i) => `${i === otherAt ? `${i ? '<hr>' : ''}<div class="c"><span class="tag">OTHER</span></div>` : ''}
-    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}${it.liquor ? ' (ALCOHOL)' : ''}</b>`, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty))}
+  const otherAt = drinksAt(o); // dine-in: drinks and alcohol below a line
+  const items = o.items.map((it, i) => `${i === otherAt ? i ? '<hr>' : '' : ''}
+    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}${it.liquor ? ' <span class="gf">ALCOHOL</span>' : ''}</b>`, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty))}
       ${short(it) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
       ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price && prices ? ' +' + money(m.price) : ''}</div>`).join('')}
       ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}

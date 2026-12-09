@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import bitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
-import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, getZhNames, inSlipOrder } from '../lib/menu.js';
+import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, getZhMenu, inSlipOrder } from '../lib/menu.js';
 import { toStaffOrder } from './orders.js';
 import { receiptXml, ticketXml } from './receipt.js';
 import { resolveItems } from './pricing.js';
@@ -55,17 +55,18 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   const o = order([{ id: BEER, qty: 2 }, { id: CORONA_ZERO, qty: 1 }, { id: TRUFFLE, qty: 1 }]);
   assert.deepEqual(o.items.map((i) => i.id), [TRUFFLE, CORONA_ZERO, BEER]);
   assert.deepEqual(o.split, { food: 24.9, food_total: 27.64, liquor: 13.5, liquor_total: 15.53 });
-  assert.match(receiptXml(o, 'merchant'), /BT BAC FR[^]*OTHER[^]*Corona Zero[^]*Budweiser \(ALCOHOL\)[^]*Food &amp; drinks total[^]*Alcohol total/);
+  assert.match(receiptXml(o, 'merchant'), /BT BAC FR[^]*Corona Zero[^]*Budweiser [^]* ALCOHOL [^]*Food &amp; drinks total[^]*Alcohol total/);
   for (const disc of [{ t: 'pct', v: 15 }, { t: 'amt', v: 333 }, { t: 'pct', v: 100 }]) {
     const d = order([{ id: BEER, qty: 3, disc: { t: 'pct', v: 10 } }, { id: TRUFFLE, qty: 1 }], disc);
     assert.equal(Math.round((d.split.food_total + d.split.liquor_total) * 100), Math.round(d.total * 100));
   }
   assert.equal(order([{ id: TRUFFLE, qty: 1 }]).split, undefined);
+  assert.doesNotMatch(receiptXml(o, 'merchant'), /OTHER/);
   const slips = (order) => ticketXml({ created_at: order.created_at, items: order.items.map((i) => ({ ...i, mods: [] })) }, order).split('<cut ').slice(0, -1);
   const [kitchen, bar, more] = slips(o);
   assert.equal(more, undefined);
   assert.doesNotMatch(kitchen, /Corona|Budweiser|OTHER|BAR</);
-  assert.match(bar, /TABLE|DINE-IN[^]*BAR<[^]*Corona Zero[^]*Budweiser[^]*\(ALCOHOL\)/);
+  assert.match(bar, /TABLE|DINE-IN[^]*BAR<[^]*Corona Zero[^]*Budweiser[^]* ALCOHOL </);
   assert.doesNotMatch(bar, /BT BAC FR/);
   assert.equal(slips(order([{ id: TRUFFLE, qty: 1 }])).length, 1);
   assert.match(slips(order([{ id: BEER, qty: 1 }])).join('|'), /^[^|]*BAR<[^|]*$/); // only drinks: only the bar's slip
@@ -74,17 +75,21 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   assert.match(away[0], /BT BAC FR[^]*RICE[^]*OTHER[^]*Coke/);
 });
 
-test('Chinese names: known dishes, each drawn for the printer, on the kitchen slip only', () => {
-  for (const [id, name] of Object.entries(getZhNames())) {
-    assert.ok(getPosItem(id), id);
+test('Chinese menu: known dishes, each once and drawn for the printer; only lines ordered there print Chinese', () => {
+  const list = getZhMenu();
+  assert.equal(new Set(list.map((d) => d.id)).size, list.length);
+  assert.equal(new Set(list.map((d) => d.name)).size, list.length);
+  for (const { id, name } of list) {
+    assert.ok(getPosItem(id), name);
     const b = bitmaps[name];
     assert.ok(b && b.w <= 504 && b.w % 8 === 0, `run tools/make_zh_names.py: ${name}`);
     assert.equal(Buffer.from(b.data, 'base64').length, (b.w / 8) * b.h);
   }
-  const images = (type, id) => {
-    const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: type, created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify([{ id, name: getPosItem(id).name, qty: 1, price_cents: 100 }]) });
-    assert.doesNotMatch(receiptXml(o, 'customer'), /<image/);
+  const images = (raw, type) => {
+    const { lines } = priceLines([{ qty: 1, ...raw }], []);
+    const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: type, created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines) });
+    assert.doesNotMatch(receiptXml(o, 'customer') + receiptXml(o, 'merchant'), /<image/);
     return (ticketXml({ created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o).match(/<image/g) || []).length;
   };
-  assert.deepEqual([images('dinein', 42), images('pickup', 42), images('pickup', 78), images('dinein', 15)], [1, 0, 1, 0]);
+  assert.deepEqual([images({ id: 42, zh: true }, 'pickup'), images({ id: 42 }, 'dinein'), images({ id: 73, zh: true }, 'dinein'), images({ id: 15, zh: true }, 'dinein')], [1, 0, 1, 0]);
 });

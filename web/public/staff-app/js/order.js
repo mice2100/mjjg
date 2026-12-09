@@ -19,7 +19,7 @@ function draftFromOrder(o) {
     place: o.delivery_place || guessPlace(o.delivery_address),
     slot: /^(ASAP|Pick Up|Dine-in)$/i.test(o.delivery_time_slot || '') ? '' : o.delivery_time_slot || '',
     lines: o.items.filter((it) => it.id != null || it.custom).map((it) => ({
-      ...(it.custom ? { custom: it.custom, name: it.name } : {}),
+      ...(it.custom ? { custom: it.custom, name: it.name } : {}), ...(it.zh ? { zh: true } : {}),
       uid: it.uid, id: it.id, qty: it.qty, sent: it.sent, note: it.note, disc: it.disc, price: it.price,
       mods: it.mods.map((m) => ({ g: m.g, n: m.n, price: m.price })),
     })),
@@ -56,11 +56,11 @@ const unsentCount = (d) => d.lines.reduce((a, l) => a + Math.max(0, l.qty - l.se
 const itemName = (l) => { if (l.custom) return l.name; const it = S.byId.get(l.id); return it ? it.name : 'Item ' + l.id; };
 const modsKey = (mods) => mods.map((m) => m.g + ':' + m.n).join('|');
 
-function addLine(item, mods = [], note = '', qty = 1, disc = null) {
+function addLine(item, mods = [], note = '', qty = 1, disc = null, zh = inZhMenu() && Boolean(item.zh)) {
   const d = U.draft;
-  const same = d.lines.find((l) => l.id === item.id && modsKey(l.mods) === modsKey(mods) && l.note === note && !l.disc && !disc);
+  const same = d.lines.find((l) => l.id === item.id && modsKey(l.mods) === modsKey(mods) && l.note === note && !l.disc && !disc && Boolean(l.zh) === zh);
   if (same) same.qty += qty;
-  else d.lines.push({ uid: uid(), id: item.id, qty, sent: 0, mods, note, disc });
+  else d.lines.push({ uid: uid(), id: item.id, qty, sent: 0, mods, note, disc, ...(zh ? { zh } : {}) });
   touch();
 }
 
@@ -82,7 +82,7 @@ function draftBody(d, send) {
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
     delivery_time_slot: d.type === 'dinein' ? '' : d.id ? d.slot : countFromNow(d.slot),
     customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
-    lines: d.lines.map((l) => ({ ...(l.custom ? { custom: l.custom, name: l.name, price: l.price } : {}), uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
+    lines: d.lines.map((l) => ({ ...(l.custom ? { custom: l.custom, name: l.name, price: l.price } : {}), ...(l.zh ? { zh: true } : {}), uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
   };
 }
 
@@ -164,7 +164,7 @@ function choicesModal() {
   const rows = list.map((m) => {
     const out = S.sold.has(m.id);
     return `<button type="button" class="choice ${out ? 'out' : ''}" data-act="pickChoice" data-id="${m.id}" ${out ? 'disabled' : ''}>
-      <span><b>${esc(m.choice)}${m.zh ? ` <span lang="zh-Hans">${esc(m.zh)}</span>` : ''}</b>${m.short ? `<small>${esc(m.short)}</small>` : ''}</span>
+      <span><b>${esc(m.choice)}</b>${m.short ? `<small>${esc(m.short)}</small>` : ''}</span>
       <span class="num">${out ? 'Sold out' : $m(m.price)}</span></button>`;
   }).join('');
   return sheet(`${first.code ? `<span class="tcode" style="font-size:16px">${esc(first.code)}</span> ` : ''}${esc(shortName(U.choices))}`,
@@ -172,13 +172,14 @@ function choicesModal() {
 }
 
 function itemsHtml() {
+  const zhMenu = inZhMenu();
   const list = U.q && S.search ? S.search.searchMenu(S.menu, U.q).slice(0, 60).map((r) => r.item)
-    : dishesIn(U.cat).sort((a, b) => tileRank(a) - tileRank(b));
+    : zhMenu ? dishesIn(ZH_CAT) : dishesIn(U.cat).sort((a, b) => tileRank(a) - tileRank(b));
   if (!list.length) return `<div class="empty">${U.q ? 'No dish matches “' + esc(U.q) + '”.' : 'No dishes.'}</div>`;
   // N1 / N2 / N3 noodles: one card per dish "with one choice of"; a search still finds each choice.
   const shown = new Set();
   return list.map((i) => {
-    if (i.group && !U.q && U.cat !== GF_CAT) {
+    if (i.group && !U.q && U.cat !== GF_CAT && !zhMenu) {
       if (shown.has(i.group)) return '';
       shown.add(i.group);
       return groupTile(i.group);
@@ -188,9 +189,9 @@ function itemsHtml() {
     const combo = (S.combos.get(i.id) || []).map((c) => `<span>${c.qty > 1 ? c.qty + '× ' : ''}${esc(shortName(c.name))}</span>`).join('');
     const opts = asksOptions(i.id), away = i.dine_in && U.draft && U.draft.type !== 'dinein';
     return `<button class="tile ${out || away ? 'out' : ''}" data-act="item" data-id="${i.id}" ${out ? 'disabled aria-disabled="true"' : ''}>
-      ${i.code ? `<span class="tcode">${esc(i.code)}</span>` : ''}
-      ${isGf(i.id) ? '<span class="gfmark" title="Gluten free available" aria-label="Gluten free available">GF</span>' : ''}
-      ${dishHtml(i.name, i.id, 'tname')}
+      ${i.code && !zhMenu ? `<span class="tcode">${esc(i.code)}</span>` : ''}
+      ${isGf(i.id) && !zhMenu ? '<span class="gfmark" title="Gluten free available" aria-label="Gluten free available">GF</span>' : ''}
+      ${zhMenu ? `<span class="tname"><b class="dn-short" lang="zh-Hans">${esc(i.zh)}</b></span>` : dishHtml(i.name, i.id, 'tname')}
       ${combo ? `<span class="tdesc tlist">${combo}</span>` : ''}
       <span class="tmeta"><span>${$m(i.price)}</span>
         <span class="tflags">${out ? '<span class="pill danger">Sold out</span>' : away ? '<span class="pill">Dine-in only</span>' : opts ? '<span class="pill">Options</span>' : ''}</span></span>
@@ -240,7 +241,7 @@ function orderPanel(d) {
       <button class="lmain" data-act="editLine" data-u="${l.uid}" aria-label="Edit ${esc(itemName(l))}">
         <span class="lq">${l.qty}×</span>
         <span class="lbody">
-          <span class="lname">${dishHtml(itemName(l), l.id, 'dn', isGfLine({ name: itemName(l), mods: l.mods }))} ${chip}</span>
+          <span class="lname">${dishHtml(itemName(l), l.id, 'dn', isGfLine({ name: itemName(l), mods: l.mods }), zhOf(l))} ${chip}</span>
           ${l.mods.length ? `<span class="lmods">${l.mods.map((m) => modHtml(m.n, modPriceCents(m) ? ' +' + $c(modPriceCents(m)) : '')).join(' · ')}</span>` : ''}
           ${l.note ? `<span class="lnote">Note: ${esc(l.note)}</span>` : ''}
           ${l.disc ? `<span class="ldisc">${discLabel(l.disc)} −${$c(lineDiscCents(l))}</span>` : ''}
@@ -302,7 +303,7 @@ function openItem(itemId, lineUid) {
   // A dish tapped in the Gluten Free category starts with that option on.
   if (!l && !U.q && U.cat === GF_CAT && sel.gluten_free) sel.gluten_free = [S.groups.find((g) => g.id === 'gluten_free').options[0].name];
   U.mod = { itemId, lineUid, sel, qty: l ? l.qty : 1, note: l ? l.note : '', dt: l && l.disc ? l.disc.t : 'none',
-    dv: l && l.disc ? (l.disc.t === 'amt' ? (l.disc.v / 100).toFixed(2) : String(l.disc.v)) : '', tried: false, item };
+    dv: l && l.disc ? (l.disc.t === 'amt' ? (l.disc.v / 100).toFixed(2) : String(l.disc.v)) : '', tried: false, item, zh: l ? Boolean(l.zh) : inZhMenu() };
   U.modal = 'item';
   renderModal();
 }
@@ -391,8 +392,8 @@ function itemModal() {
   const discChips = [['none', 'No discount'], ['pct', '% off'], ['amt', '$ off'], ['comp', 'Comp (free)']]
     .map(([k, n]) => `<button type="button" class="chip ${M.dt === k ? 'on' : ''}" data-act="mdt" data-t="${k}">${n}</button>`).join('');
   const combo = (S.combos.get(item.id) || []).map((c) => `<li>${c.qty}× ${esc(shortName(c.name))}</li>`).join('');
-  return sheet(`${item.code ? `<span class="tcode" style="font-size:16px">${esc(item.code)}</span> ` : ''}${esc(shortName(item.name))}${item.zh ? ` <span lang="zh-Hans">${esc(item.zh)}</span>` : ''}`,
-    `${esc(item.category)} · ${$m(item.price)}`,
+  return sheet(`${item.code ? `<span class="tcode" style="font-size:16px">${esc(item.code)}</span> ` : ''}${M.zh ? `<span lang="zh-Hans">${esc(item.zh)}</span>` : esc(shortName(item.name))}`,
+    `${M.zh ? esc(shortName(item.name)) : esc(item.category)} · ${$m(item.price)}`,
     `${combo ? `<div><div class="eyebrow">Includes</div><ul class="inclist">${combo}</ul></div>` : ''}
      ${groups}
      <div class="row"><b>Quantity</b><div class="bigstep"><button data-act="mq" data-d="-1" aria-label="One less">−</button><span>${M.qty}</span><button data-act="mq" data-d="1" aria-label="One more">+</button></div></div>

@@ -290,6 +290,7 @@ export function toStaffOrder(row, payments = []) {
       code: it.code || '',
       ...(it.custom ? { custom: it.custom } : {}), // 'dish' | 'drink' | 'alcohol': typed in by staff
       ...(it.liquor ? { liquor: true } : {}), // own tax
+      ...(it.zh ? { zh: true } : {}), // ordered from the Chinese menu
       ...(isDrink(it) ? { drink: true } : {}), // below the line, or for the bar
       name: it.free ? `${it.name} (FREE)` : it.name,
       price: toDollars(it.price_cents), // per unit, options included

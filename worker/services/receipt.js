@@ -4,7 +4,7 @@
 // The printer only has Latin characters: everything else is replaced, and all text is escaped here.
 
 import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
-import { getMenu, getPosItem, getZhNames, isDrink } from '../lib/menu.js';
+import { getMenu, getPosItem, isDrink, zhName } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
 import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
@@ -136,10 +136,17 @@ class Slip {
     return this;
   }
   // "1x  GF  Gluten Free Combo            $14.95": quantity, GF in white on black, the dish, the price.
-  dish(qty, gf, name, price, style) {
+  // Alcohol has ALCOHOL in white on black after its name, or on the next line when there is no room.
+  dish(qty, gf, name, price, style, liquor = false) {
     const width = Math.floor(COLS / (style.w || 1)), q = `${qty}x `, r = plain(price || '');
     const lead = q.length + (gf ? 5 : 0);
     const ls = wrap(name, width - lead - (r ? r.length + 1 : 0));
+    if (liquor) {
+      const w = style.w || 1, tag = ' ALCOHOL ', rest = COLS - (lead + ls.at(-1).length + 1) * w - tag.length - r.length; // in normal characters
+      const tagStyle = { ...style, w: 1, h: 1, em: true, rev: true };
+      if (ls.length === 1 && rest >= (r ? 1 : 0)) return this.style(style).raw(`${q}${ls[0]} `).style(tagStyle).raw(tag).style(style).raw(r && ' '.repeat(rest) + r).nl();
+      return this.dish(qty, gf, name, price, style).style().raw(' '.repeat(q.length * w)).style(tagStyle).raw(tag).nl();
+    }
     ls.forEach((l, i) => {
       if (i) this.style(style).raw(' '.repeat(q.length) + l).nl();
       else {
@@ -181,12 +188,12 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
   note();
-  // Dine-in: drinks and alcohol (marked) under OTHER, like the slips (owner, 2026-12). The totals keep alcohol apart.
+  // Dine-in: drinks and alcohol (marked) below a line (owner, 2026-12). The totals keep alcohol apart.
   const otherAt = o.delivery_type === 'dinein' ? o.items.findIndex(isDrink) : -1;
   for (const [i, it] of o.items.entries()) {
-    if (i === otherAt) s.otherHead(i > 0);
+    if (i === otherAt && i) s.gap(6).rule();
     const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
-    s.dish(it.qty, isGf(it), (short || full) + (it.liquor ? ' (ALCOHOL)' : ''), !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true });
+    s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true }, it.liquor);
     if (short) s.indent(full);
     for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price && prices ? ` +${money(m.price)}` : ''}`);
     if (copy === 'merchant') for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`);
@@ -246,14 +253,6 @@ function slipDish(it) {
 const missingChoice = (it) => (/ Low Mein or Shanghai Noodles$/.test(it.name) ? 'LM or SH'
   : [92, 94].includes(it.id) && !(it.mods || []).some((m) => KITCHEN_MOD[m]) ? 'CKB or S/S PK' : '');
 
-// Chinese names: every dish that has one at the table; on takeout only the dishes of the Chinese menu, so the
-// others stay as short as the kitchen writes them.
-const ZH_CATEGORIES = ['Traditional Chinese Food & Specialties', 'Pre-Order Only'];
-function slipZh(it, o) {
-  const item = it.id != null ? getPosItem(it.id) : menuByName(it.name);
-  return item && (o.delivery_type === 'dinein' || ZH_CATEGORIES.includes(item.category)) ? getZhNames()[item.id] : '';
-}
-
 /** Kitchen slip, printed once per order (owner, 2026-12): short names only, no dish prices, no
  *  set-dinner contents; deliveries end with the amounts for the driver. Later changes are not printed: staff correct the paper by hand.
  *  Dine-in drinks go on a second slip, cut off for the bar. t: toTicket shape. */
@@ -286,9 +285,8 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }
   const dish = (it, main, sub) => {
-    s.dish(it.qty, isGf(it), slipDish(it) + (it.liquor && !bar ? ' (ALCOHOL)' : ''), '', main);
-    s.zh(slipZh(it, o));
-    if (it.liquor && bar) s.indent('(ALCOHOL)', sub, 6);
+    s.dish(it.qty, isGf(it), slipDish(it), '', main, it.liquor);
+    if (it.zh) s.zh(zhName(it.id)); // ordered from the Chinese menu
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);

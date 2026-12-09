@@ -12,7 +12,7 @@
 // changed since the last send (NEW, ADD, VOID or CHANGE).
 
 import { HttpError } from '../lib/http.js';
-import { getPosItem, inSlipOrder, isDrink, priceCents } from '../lib/menu.js';
+import { getPosItem, inSlipOrder, isDrink, priceCents, zhName } from '../lib/menu.js';
 import { LCT_PERCENT, LIQUOR_GST_PERCENT, MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, liquorCents, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { loadComboMap, withComponents } from './combos.js';
@@ -104,6 +104,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
       name: item.name,
       ...(custom ? { custom: custom.custom } : {}),
       ...(item.liquor ? { liquor: true } : {}), // own tax (staffTotals)
+      ...(raw.zh && zhName(item.id) ? { zh: true } : {}), // ordered from the Chinese menu: shown by its Chinese name
       base_cents: base,
       price_cents: unit,
       qty,
@@ -167,6 +168,7 @@ function ticketItems(lines) {
       qty: d,
       name: l.name,
       ...(l.liquor ? { liquor: true } : {}),
+      ...(l.zh ? { zh: true } : {}),
       ...(l.custom ? { custom: l.custom } : {}),
       mods: l.mods.map((m) => m.n),
       note: l.note || '',

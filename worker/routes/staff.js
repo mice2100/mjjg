@@ -5,7 +5,7 @@ import { HttpError, json, readJson } from '../lib/http.js';
 import { normalizePhone, toDollars } from '../lib/util.js';
 import { createOrder, listStaffOrderChanges, listStaffOrders, listStaffOrdersForDay, markReceived, setOrderStatus, toStaffOrder, withPayments } from '../services/orders.js';
 import { addPayment, createStaffOrder, listTickets, setTicketDone, updateStaffOrder } from '../services/staffOrders.js';
-import { getPosOnlyMenu, getZhNames } from '../lib/menu.js';
+import { getPosOnlyMenu, getZhMenu } from '../lib/menu.js';
 import { deleteOptionGroup, listOptionGroups, listSoldOut, saveOptionGroup, setSoldOut } from '../services/options.js';
 import { lookupCustomerByPhone } from '../services/customers.js';
 import { autoPrintReceived, autoPrintTickets, printerStatus } from '../services/printer.js';
@@ -83,7 +83,7 @@ export async function patchTicket(request, env, { id }) {
 // Item options and sold-out switches (Menu tab).
 export async function getMenuSettings(request, env, params, staff) {
   const [groups, soldOut] = await Promise.all([listOptionGroups(env.DB), listSoldOut(env.DB)]);
-  return json({ success: true, groups, sold_out: soldOut, pos_menu: getPosOnlyMenu(), zh_names: getZhNames(), can_edit: staff?.role === 'admin' });
+  return json({ success: true, groups, sold_out: soldOut, pos_menu: getPosOnlyMenu(), zh_menu: getZhMenu(), can_edit: staff?.role === 'admin' });
 }
 
 export async function putOptionGroup(request, env, { id }, staff) {

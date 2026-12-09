@@ -15,7 +15,7 @@ FONT = ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', 32)
 LEFT, HEIGHT, MAX_WIDTH = 72, 40, 504  # dots: starts below the dish name, after "1x "
 
 out = {}
-for name in sorted(set(json.loads((DATA / 'zh-names.json').read_text()).values())):
+for name in sorted({d['name'] for d in json.loads((DATA / 'zh-names.json').read_text())}):
     width = (LEFT + int(FONT.getlength(name)) + 8) // 8 * 8
     assert width <= MAX_WIDTH, f'{name} is too long for the paper'
     img = Image.new('L', (width, HEIGHT), 0)

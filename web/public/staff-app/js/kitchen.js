@@ -24,8 +24,7 @@ function ticketHtml(t) {
   const kl = { NEW: 'NEW', ADD: 'ADD-ON', VOID: 'VOID', CHANGE: 'CHANGE' }[t.kind];
   // Drinks and utensils below a line (dine-in: for the bar); alcohol says so. Same as the kitchen slip.
   const otherAt = t.items.findIndex((e) => e.drink), otherHead = `<li class="tk-other">${o.delivery_type === 'dinein' ? 'Bar' : 'Other'}</li>`;
-  const items = t.items.map((e, i) => `${i === otherAt ? otherHead : ''}<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name, e.id ?? e.name, 'dn', isGfLine(e))}
-      ${e.liquor ? '<div class="tk-mods">(Alcohol)</div>' : ''}
+  const items = t.items.map((e, i) => `${i === otherAt ? otherHead : ''}<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name, e.id ?? e.name, 'dn', isGfLine(e), zhOf(e))}${e.liquor ? ALC_TAG : ''}
       ${e.mods.length ? `<div class="tk-mods">${e.mods.map((n) => modHtml(n)).join(', ')}</div>` : ''}
       ${(e.components || []).map((c) => `<div class="tk-comp">↳ ${c.qty * e.qty}× ${esc(shortName(c.name))}</div>`).join('')}
       ${e.note ? `<div class="tk-note">** ${esc(e.note)}</div>` : ''}</li>`).join('');

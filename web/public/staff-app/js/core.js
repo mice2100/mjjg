@@ -96,13 +96,16 @@ const shortOf = (idOrName) => menuItem(idOrName)?.short || '';
 // and receipt. Found by text, so website, POS and WordPress orders all match ("Gluten free", "GF", "Option: Gluten free").
 const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
 const isGfLine = (it) => (it.mods || []).some((m) => gfText(m.n ?? m)) || gfText(shortName(it.name));
+const ALC_TAG = ' <span class="alctag">ALCOHOL</span>';
 const GF_BADGE = '<span class="gfline" title="Gluten free">GF</span> ';
 const modHtml = (n, extra = '') => (gfText(n) ? `<span class="gfopt">${esc(n)}${extra}</span>` : esc(n) + extra);
-function dishHtml(name, idOrName = name, cls = 'dn', gf = false) {
+// zh: the Chinese name, for a line ordered from the Chinese menu.
+function dishHtml(name, idOrName = name, cls = 'dn', gf = false, zh = '') {
   const short = shortOf(idOrName), full = shortName(name);
-  const badge = gf ? GF_BADGE : '', zhName = menuItem(idOrName)?.zh, zh = zhName ? `<span class="dn-zh" lang="zh-Hans">${esc(zhName)}</span>` : '';
-  return short ? `<span class="${cls}"><b class="dn-short">${badge}${esc(short)}</b><span class="dn-full">${esc(full)}</span>${zh}</span>`
-    : `<span class="${cls}"><b class="dn-short">${badge}${esc(full)}</b>${zh}</span>`;
+  const badge = gf ? GF_BADGE : '';
+  if (zh) return `<span class="${cls}"><b class="dn-short" lang="zh-Hans">${badge}${esc(zh)}</b><span class="dn-full">${esc(short || full)}</span></span>`;
+  return short ? `<span class="${cls}"><b class="dn-short">${badge}${esc(short)}</b><span class="dn-full">${esc(full)}</span></span>`
+    : `<span class="${cls}"><b class="dn-short">${badge}${esc(full)}</b></span>`;
 }
 
 // Order numbers as staff say them: WooCommerce imports show the WordPress number (#2565).
@@ -116,7 +119,7 @@ const sourceText = (source) => (source === 'Walk-in' ? '' : `${esc(source)} · `
 
 // ---------- state ----------
 const S = {
-  menu: [], byId: new Map(), byName: new Map(), cats: [], groups: [], sold: new Set(), combos: new Map(),
+  menu: [], zhMenu: [], byId: new Map(), byName: new Map(), cats: [], groups: [], sold: new Set(), combos: new Map(),
   canEditCombos: false, canEditOptions: false, streets: [], hotels: [], buildings: [], search: null, address: null,
   orders: [], tickets: [], loaded: false,
 };
@@ -135,15 +138,20 @@ function groupsFor(itemId) { return S.groups.filter((g) => g.item_ids.includes(i
 const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_ids.includes(itemId));
 // Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
 const GF_CAT = 'Gluten Free';
+// The Chinese menu (owner, 2026-12), after Traditional Chinese Food: the same dishes by their Chinese name only, in the order of the paper menu.
+const ZH_CAT = '中文菜单';
+const inZhMenu = () => !U.q && U.cat === ZH_CAT;
+const zhOf = (l) => (l.zh ? S.byId.get(l.id)?.zh || '' : '');
 // Other (Sides & Sauces), then Drinks, then Alcohol, at the bottom of every order (inSlipOrder in worker/lib/menu.js).
 const lastRank = (l) => (l.custom ? { drink: 2, alcohol: 3 }[l.custom] || 0 : ['Sides & Sauces', 'Drinks', 'Alcohol'].indexOf(S.byId.get(l.id)?.category) + 1 - (S.byId.get(l.id)?.category === 'Alcohol' && !isLiquor(l))); // Corona Zero is rung up as a drink
 const isLiquor = (l) => l.custom === 'alcohol' || Boolean(S.byId.get(l.id)?.liquor);
 // Alcohol and dishes sold only at the table: the server refuses them on other orders too.
 const isDineInOnly = (l) => l.custom === 'alcohol' || Boolean(S.byId.get(l.id)?.dine_in);
-const dishesIn = (cat) => S.menu.filter((i) => (cat === GF_CAT ? isGf(i.id) : i.category === cat));
+const dishesIn = (cat) => cat === ZH_CAT ? S.zhMenu.map((d) => S.byId.get(d.id)).filter(Boolean) : S.menu.filter((i) => (cat === GF_CAT ? isGf(i.id) : i.category === cat));
 function orderCats() {
   const cats = [...S.cats], at = cats.findIndex((c) => c.startsWith('Traditional Chinese'));
   if (dishesIn(GF_CAT).length) cats.splice(at < 0 ? cats.length : at, 0, GF_CAT);
+  if (S.zhMenu.length) cats.splice(cats.findIndex((c) => c.startsWith('Traditional Chinese')) + 1 || cats.length, 0, ZH_CAT);
   return cats;
 }
 // Open the option picker when a dish is tapped: a required choice, or options that cost extra (extra people).
@@ -185,7 +193,7 @@ function draftTotals(d) {
 const splitRows = ({ food, foodTax, liquor, gst, lct }) => [
   ...(food ? [['Food & drinks', food, true], ['GST + PST 11%', foodTax], ['Food & drinks total', food + foodTax, true]] : []),
   ['Alcohol', liquor, true], [`GST ${LIQUOR_GST}%`, gst], [`LCT ${LCT}%`, lct], ['Alcohol total', liquor + gst + lct, true]];
-// Receipts of dine-in orders: where the OTHER block (drinks, then alcohol) starts; -1 = none.
+// Receipts of dine-in orders: where the drinks (then alcohol) start; -1 = none.
 const drinksAt = (o) => (o.delivery_type === 'dinein' ? o.items.findIndex((it) => it.drink) : -1);
 const orderSplit = (o) => splitRows({ food: cents(o.split.food), foodTax: cents(o.food_tax), liquor: cents(o.split.liquor), gst: cents(o.liquor_gst), lct: cents(o.lct) });
 

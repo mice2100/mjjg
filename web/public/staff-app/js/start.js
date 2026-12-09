@@ -344,7 +344,7 @@ function copyOrder(o) {
     if (!item || S.sold.has(item.id)) { missing.push(shortName(line.name) + (item ? ' (sold out)' : '')); continue; }
     if (item.dine_in && U.draft.type !== 'dinein') { missing.push(shortName(line.name) + ' (dine-in only)'); continue; }
     const valid = (line.mods || []).filter((m) => groupsFor(item.id).some((g) => g.id === m.g && g.options.some((op) => op.name === m.n)));
-    addLine(item, valid.map((m) => ({ g: m.g, n: m.n })), line.note || '', line.qty);
+    addLine(item, valid.map((m) => ({ g: m.g, n: m.n })), line.note || '', line.qty, null, Boolean(line.zh));
   }
   if (missing.length) setTimeout(() => toast('Not added: ' + missing.join(', ')), 300);
 }
