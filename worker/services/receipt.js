@@ -269,21 +269,21 @@ export function ticketXml(t, o, { again = false } = {}) {
   const notes = [o.customer_notes, t.note].filter(Boolean);
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }
-  // Sides, drinks and utensils in one block below the dishes; alcohol says so.
+  // Sides, drinks and utensils in one block below the dishes, in smaller type (owner, 2026-12); alcohol says so.
   const firstOther = t.items.findIndex(isOther), utensils = o.utensils || [];
-  const otherHead = (rule) => { if (rule) s.gap(10).rule(); s.line('OTHER', { ...mid, align: 'center', rev: true }).gap(6); };
+  const otherHead = (rule) => { if (rule) s.gap(10).rule(); s.line('OTHER', { em: true, align: 'center', rev: true }).gap(6); };
   t.items.forEach((it, i) => {
     if (i === firstOther) otherHead(i > 0);
-    else if (i) s.gap(10);
-    s.dish(it.qty, isGf(it), slipDish(it), '', big);
+    else if (i) s.gap(firstOther >= 0 && i > firstOther ? 4 : 10);
+    const other = firstOther >= 0 && i >= firstOther, sub = other ? { em: true } : mid;
+    s.dish(it.qty, isGf(it), slipDish(it) + (it.liquor ? ' (ALCOHOL)' : ''), '', other ? mid : big);
     s.zh(slipZh(it, o));
-    if (it.liquor) s.indent('(ALCOHOL)', mid, 6);
-    for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, mid);
+    for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
-    if (it.note) s.indent(`** ${it.note}`, mid);
+    if (it.note) s.indent(`** ${it.note}`, sub);
   });
   if (utensils.length && firstOther < 0) otherHead(true);
-  utensils.forEach((u, i) => { if (i || firstOther >= 0) s.gap(10); s.dish(u.qty, false, u.name, '', big); });
+  utensils.forEach((u, i) => { if (i || firstOther >= 0) s.gap(4); s.dish(u.qty, false, u.name, '', mid); });
   if (notes.length) { s.rule(); note(); }
   // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
   if (o.delivery_type === 'delivery') {
