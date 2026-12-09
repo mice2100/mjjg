@@ -208,6 +208,8 @@ function toggleOrderNote(n) {
   render();
 }
 
+// No plain "Pay" button (owner, 2026-12): it closed the order at once and was tapped by mistake. "Pay in advance"
+// records the payment and keeps the order open until staff complete it.
 function orderPanel(d) {
   const T = draftTotals(d), pend = unsentCount(d);
   const seg = Object.entries(TYPES).map(([k, n]) => `<button class="${d.type === k ? 'on' : ''}" data-act="type" data-t="${k}" aria-pressed="${d.type === k}">${n}</button>`).join('');
@@ -280,8 +282,7 @@ function orderPanel(d) {
       <button class="btn primary" data-act="send" ${!pend || saving ? 'disabled' : ''}>${pend ? `Send to kitchen · ${pend}` : 'All sent to kitchen'}</button>
       ${d.skip ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id || '')}" ${!d.id || pend ? 'disabled' : ''}>Paid on Skip · Picked up</button>`
         : can && T.balance <= 0 && d.id && !d.dirty ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id)}">Paid · ${doneLabel}</button>`
-        : d.type !== 'dinein' ? `<div class="payrow"><button class="btn" data-act="payAdvance" ${!can ? 'disabled' : ''}>Pay in advance</button><button class="btn accent" data-act="pay" ${!can ? 'disabled' : ''}>Pay ${$c(T.balance)}</button></div>`
-        : `<button class="btn accent pay" data-act="pay" ${!can ? 'disabled' : ''}>Pay ${$c(T.balance)}</button>`}
+        : `<button class="btn accent pay" data-act="payAdvance" ${!can ? 'disabled' : ''}>Pay in advance · ${$c(T.balance)}</button>`}
     </div>
   </section>`;
 }

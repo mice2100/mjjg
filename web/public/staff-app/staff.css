@@ -338,8 +338,6 @@ textarea.input{resize:vertical;min-height:60px}
 .seat b{font-family:var(--f-display);font-size:20px}
 .seat span{color:var(--muted);font-size:12px}
 .seat:hover{border-color:var(--ink)}
-.payrow{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
-.payrow .btn{min-height:52px;font-size:15px}
 .receipt .stamp{font-size:15px;padding:4px 0;letter-spacing:.06em}
 .receipt .stamp.ok{color:var(--ok)}
 .receipt .stamp.due{color:var(--danger)}

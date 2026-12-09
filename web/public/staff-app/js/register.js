@@ -196,7 +196,7 @@ function orderDetail(o, inPanel) {
   const done = o.delivery_type === 'delivery' ? 'Out for delivery' : o.delivery_type === 'dinein' ? 'Close check' : 'Picked up';
   if (open) {
     // Row 1: cancel / received / edit. Row 2: print, then Complete (picked up, delivered or check closed).
-    // Payments are taken on the order screen (Edit order → Pay).
+    // Payments are taken on the order screen (Edit order → Pay in advance).
     btns.push(`<button class="btn danger ghost" data-act="askCancel" data-id="${esc(o.id)}">Cancel order</button><span style="flex:1"></span>`);
     if (!isPos(o) && !o.received_at) btns.push(`<button class="btn accent" data-act="received" data-id="${esc(o.id)}">Received</button>`);
     if (isPos(o) && can.order) btns.push(`<button class="btn" data-act="open" data-id="${esc(o.id)}">Edit order</button>`);

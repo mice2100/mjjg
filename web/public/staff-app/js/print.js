@@ -79,6 +79,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     .addr { font: ${mm === 58 ? 9.5 : 13}px/1.35 Arial, Helvetica, sans-serif; white-space: nowrap; }
     .head { display: flex; justify-content: space-between; gap: 8px; }
     .head .no { font-size: ${mm === 58 ? 9.5 : 11}px; white-space: nowrap; }
+    .head .when { font-size: ${mm === 58 ? 9.5 : 11}px; white-space: nowrap; }
     .head .skipno { font: 800 ${mm === 58 ? 14 : 18}px/1.2 Arial, Helvetica, sans-serif; }
     .head .to { font: 800 ${mm === 58 ? 12 : 15}px/1.25 Arial, Helvetica, sans-serif; }
     .head .who { text-align: right; max-width: 70%; }
@@ -100,9 +101,9 @@ function thermalHtml(o, mm, copy = 'customer') {
     <div class="c"><div class="brand">${RESTAURANT.name}</div>
       <div class="addr">${RESTAURANT.address}</div><div class="addr">${RESTAURANT.phone}</div></div>
     <hr>
-    <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o))}<br>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</div>
-      ${o.delivery_type !== 'dinein' ? `<div class="who">${[`${fmtDate(o.created_at)} ${fmtTime(o.created_at)}`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
-        o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
+    <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o))}<br>${o.delivery_type === 'dinein' ? `<b>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</b>` : kind}</div>
+      ${o.delivery_type !== 'dinein' ? `<div class="who">${[`<span class="when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</span>`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
+        o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' ? '<hr>' : ''}
     ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
     ${o.delivery_type !== 'dinein' ? row(o.delivery_type === 'delivery' ? 'Deliver at' : 'Pick up at', S.slots.isQuickTime(o.delivery_time_slot) ? esc(o.delivery_time_slot.replace('(in ', '(')) : `<b>${esc(S.slots.slotDateText(o.delivery_time_slot, o.created_at))}</b>`) : ''}

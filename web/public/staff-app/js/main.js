@@ -104,7 +104,6 @@ const A = {
   utensil: ({ k, d }) => { U.draft[k] = Math.min(50, Math.max(0, U.draft[k] + Number(d))); touch(); render(); },
   minPanel: () => holdDraft(),
   send: () => saveDraft({ send: true }),
-  pay: () => openPay(U.draft.id),
   payAdvance: () => openPay(U.draft.id, true),
   complete: async ({ id }) => {
     if (U.draft && U.draft.id === id && U.draft.dirty && !(await saveDraft({ quiet: true }))) return;

@@ -162,7 +162,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.line(RESTAURANT[0], { align: 'center', em: true, h: 2 });
   s.line(RESTAURANT[1], { align: 'center' }).line(RESTAURANT[2], { align: 'center' }).rule();
-  s.head([[orderNo(o), o.skip_no ? { em: true, h: 2 } : { small: true }], [typeText(o), { small: true }]], [[stamp(o.created_at), {}], ...customer(o, true)]);
+  s.head([[orderNo(o), o.skip_no ? { em: true, h: 2 } : { small: true }], [typeText(o), { small: true, em: o.delivery_type === 'dinein' }]], [[stamp(o.created_at), { small: true }], ...customer(o, true)]);
   if (o.delivery_type !== 'dinein') {
     s.rule();
     if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { align: 'center', em: true, h: 2, rev: true }).gap(6);
