@@ -11,8 +11,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
-FONT = ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', 44)
-LEFT, HEIGHT, MAX_WIDTH = 72, 52, 504  # dots: starts below the dish name, after "1x "
+FONT = ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', 32)
+LEFT, HEIGHT, MAX_WIDTH = 72, 40, 504  # dots: starts below the dish name, after "1x "
 
 out = {}
 for name in sorted(set(json.loads((DATA / 'zh-names.json').read_text()).values())):
