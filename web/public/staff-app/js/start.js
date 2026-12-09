@@ -254,7 +254,6 @@ function startErrors() {
 function skipModal() {
   const s = U.start, e = s.tried ? startErrors() : {};
   const body = `<div class="field"><label for="s-skip">Skip order number <span class="req">*</span></label><input id="s-skip" class="input" value="${esc(s.skipNo)}" placeholder="5 digits, as shown on the Skip tablet" inputmode="numeric" autocomplete="off" data-input="skipno" ${e.skip ? 'aria-invalid="true"' : ''}>${e.skip ? `<span class="ferr">${e.skip}</span>` : ''}</div>
-    <div class="field"><label for="s-name">Customer name <span class="muted">(optional)</span></label><input id="s-name" class="input" value="${esc(s.name)}" autocomplete="off" data-input="name"></div>
     <div class="field"><label for="s-notes">Note for the whole order <span class="muted">(optional, for the kitchen)</span></label><input id="s-notes" class="input" value="${esc(s.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="notes" maxlength="500"></div>`;
   return sheet('Skip order', s.edit ? esc(U.draft.id || 'New order') : 'Copy it from the Skip tablet · already paid', body,
     `<button class="btn" data-act="close">Cancel</button><button class="btn accent" data-act="startGo">${s.edit ? 'Save' : 'Choose dishes'}</button>`);

@@ -191,6 +191,7 @@ async function ticketStatement(db, orderId, { items, voids, note, hadTickets, at
 }
 
 function customerFields(body, deliveryType, skipNo = '') {
+  if (skipNo) return { name: '', phone: '', address: '' }; // Skip orders go by their number only (owner, 2026-12)
   const name = cleanText(body.customer_name, 100);
   const phone = normalizePhone(body.customer_phone);
   const address = cleanText(body.delivery_address, 300);
@@ -199,7 +200,7 @@ function customerFields(body, deliveryType, skipNo = '') {
     if (!phone) throw new HttpError(400, 'A delivery order needs a phone number.');
     if (!address) throw new HttpError(400, 'Please enter a delivery address.');
   }
-  if (deliveryType === 'pickup' && !name && !phone && !skipNo) throw new HttpError(400, 'A pickup order needs a name or a phone number.');
+  if (deliveryType === 'pickup' && !name && !phone) throw new HttpError(400, 'A pickup order needs a name or a phone number.');
   return { name, phone, address: deliveryType === 'delivery' ? address : '' };
 }
 

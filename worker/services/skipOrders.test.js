@@ -30,6 +30,13 @@ test('a Skip order: its own number, picked up by the courier, already paid, no f
   assert.deepEqual(toStaffOrder(await updateStaffOrder(db, o.id, { cutlery: 0 })).utensils.map((x) => x.k), ['chopsticks']);
 });
 
+test('a Skip order keeps no customer name or phone', async () => {
+  const db = makeDb(), who = { customer_name: 'Pat', customer_phone: '3061111111' };
+  const o = await createStaffOrder(db, body(who)), u = await updateStaffOrder(db, o.id, body(who));
+  for (const r of [o, u]) assert.deepEqual([r.customer_name || '', r.customer_phone || '', r.customer_id ?? null], ['', '', null]);
+  assert.equal(toStaffOrder({ ...o, customer_name: 'Pat' }).customer_name, ''); // typed in before 2026-12-08
+});
+
 test('other POS orders are not Skip orders and stay unpaid', async () => {
   const db = makeDb(), o = toStaffOrder(await createStaffOrder(db, { source: 'Phone', skip_no: 'X1', delivery_type: 'pickup', customer_name: 'Pat', lines: body().lines }));
   assert.deepEqual([o.source, o.skip_no, o.payment_status], ['Phone', '', 'in_store']);

@@ -278,7 +278,7 @@ export function toStaffOrder(row, payments = []) {
     skip_no: row.skip_no || '',
     status: row.status,
     delivery_type: row.delivery_type,
-    customer_name: row.customer_name || '',
+    customer_name: row.skip_no ? '' : row.customer_name || '', // Skip: the number only
     customer_phone: formatPhone(row.customer_phone),
     customer_email: row.customer_email || '',
     delivery_address: row.delivery_address || '',

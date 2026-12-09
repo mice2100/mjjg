@@ -224,9 +224,9 @@ function orderPanel(d) {
     }).join('');
     fields = `<div class="field wide"><label for="f-table">Table</label><select id="f-table" class="input" data-change="table"><option value="">No table</option>${opts}</select></div>`;
   } else {
-    const who = [d.name, d.phone ? formatPhone(d.phone) : ''].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No customer name</span>';
+    const who = d.skip ? `<b>${esc(d.skip)}</b>` : [d.name, d.phone ? formatPhone(d.phone) : ''].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No customer name</span>';
     const noTime = asksTime(d) && isDefaultTime(d);
-    fields = `<div class="field wide"><label>Customer</label>
+    fields = `<div class="field wide"><label>${d.skip ? 'Skip order' : 'Customer'}</label>
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${who}${d.type === 'delivery' ? `<br><span class="muted">${d.addr ? esc(d.addr) : '<span class="st-danger">No delivery address</span>'}${d.dnote ? `<br>Driver: ${esc(d.dnote)}` : ''}</span>` : ''}</span>
       <button class="btn sm" data-act="editCustomer">${d.name || d.phone || d.skip ? 'Edit' : 'Add'}</button></div>
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: ${noTime ? 'asked when you send it' : `<b class="st-unsent">${esc(d.slot || S.slots.soonText(d.type))}</b>`}</span>
