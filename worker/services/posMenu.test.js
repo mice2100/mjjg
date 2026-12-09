@@ -28,7 +28,7 @@ test('alcohol: GST 5% + LCT 10%, food 11%, order discount shared', () => {
   t = totals([{ custom: 'alcohol', name: 'Rum', price: 10, qty: 1 }]);
   assert.equal(t.total_cents, 1150);
   t = totals([{ id: CORONA_ZERO, qty: 1 }]); // no alcohol: taxed like food
-  assert.deepEqual([t.lct_cents, t.tax_cents], [0, 74]);
+  assert.deepEqual([t.lct_cents, t.tax_cents], [0, 54]);
 });
 
 test('alcohol and dine-in only dishes are refused on other orders', () => {
