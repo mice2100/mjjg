@@ -418,7 +418,7 @@ async function loadReference() {
   S.byName = new Map(S.menu.map((i) => [i.name.toLowerCase(), i]));
   // Sidebar order chosen by the owner; categories not listed go last.
   const CAT_ORDER = ['Dinner for One', 'Family Dinners', 'Appetizers', 'Soup', 'Fried Rice', 'Noodles', 'Vegetables', 'Chicken', 'Beef',
-    'Pork', 'Seafood', 'Sides & Sauces', 'Drinks', 'Alcohol', 'Traditional Chinese Food', 'Pre-Order Only'];
+    'Pork', 'Seafood', 'Sides & Sauces', 'Drinks', 'Alcohol', 'Traditional Chinese Food', '仅限预定'];
   const rank = (c) => { const i = CAT_ORDER.findIndex((p) => c.toLowerCase().startsWith(p.toLowerCase())); return i < 0 ? CAT_ORDER.length : i; };
   S.cats = [...new Set(S.menu.map((i) => i.category))].sort((a, b) => rank(a) - rank(b));
   S.streets = streets.streets || [];

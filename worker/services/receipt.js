@@ -142,7 +142,7 @@ class Slip {
     const ls = wrap(name, width - lead - (r ? r.length + 1 : 0));
     if (liquor) {
       const w = style.w || 1, tag = ' ALCOHOL ', rest = COLS - (lead + ls.at(-1).length + 1) * w - tag.length - r.length; // in normal characters
-      const tagStyle = { ...style, w: 1, h: 1, em: true, rev: true };
+      const tagStyle = { ...style, w: 1, em: true, rev: true }; // as tall as the name, so they line up
       if (ls.length === 1 && rest >= (r ? 1 : 0)) return this.style(style).raw(`${q}${ls[0]} `).style(tagStyle).raw(tag).style(style).raw(r && ' '.repeat(rest) + r).nl();
       return this.dish(qty, gf, name, price, style).style().raw(' '.repeat(q.length * w)).style(tagStyle).raw(tag).nl();
     }

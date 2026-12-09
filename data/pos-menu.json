@@ -63,35 +63,35 @@
       "code": "",
       "name": "Cantonese Poached Chicken",
       "price": 38,
-      "category": "Pre-Order Only"
+      "category": "仅限预定"
     },
     {
       "id": 212,
       "code": "",
       "name": "Fried Chicken",
       "price": 38,
-      "category": "Pre-Order Only"
+      "category": "仅限预定"
     },
     {
       "id": 213,
       "code": "",
       "name": "Salt Baked Chicken",
       "price": 38,
-      "category": "Pre-Order Only"
+      "category": "仅限预定"
     },
     {
       "id": 214,
       "code": "",
       "name": "Truffle Shredded Chicken",
       "price": 48,
-      "category": "Pre-Order Only"
+      "category": "仅限预定"
     },
     {
       "id": 215,
       "code": "",
       "name": "Roast Duck",
       "price": 50,
-      "category": "Pre-Order Only"
+      "category": "仅限预定"
     },
     {
       "id": 221,
