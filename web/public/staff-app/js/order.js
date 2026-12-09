@@ -223,10 +223,12 @@ function orderPanel(d) {
     fields = `<div class="field wide"><label for="f-table">Table</label><select id="f-table" class="input" data-change="table"><option value="">No table</option>${opts}</select></div>`;
   } else {
     const who = [d.name, d.phone ? formatPhone(d.phone) : ''].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No customer name</span>';
+    const noTime = asksTime(d) && isDefaultTime(d);
     fields = `<div class="field wide"><label>Customer</label>
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${who}${d.type === 'delivery' ? `<br><span class="muted">${d.addr ? esc(d.addr) : '<span class="st-danger">No delivery address</span>'}${d.dnote ? `<br>Driver: ${esc(d.dnote)}` : ''}</span>` : ''}</span>
       <button class="btn sm" data-act="editCustomer">${d.name || d.phone || d.skip ? 'Edit' : 'Add'}</button></div>
-      <div class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: <b class="${d.slot ? 'st-unsent' : ''}">${esc(d.slot || S.slots.soonText(d.type))}</b></div>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: ${noTime ? 'asked when you send it' : `<b class="st-unsent">${esc(d.slot || S.slots.soonText(d.type))}</b>`}</span>
+      <button class="btn sm" data-act="setTime">${noTime ? 'Set time' : 'Change'}</button></div>
       ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;
   }
   const lines = [...d.lines].sort((a, b) => lastRank(a) - lastRank(b)).map((l) => {
@@ -279,10 +281,10 @@ function orderPanel(d) {
     </div>
     <div class="actions">
       <button class="btn" data-act="orderDisc" ${!can ? 'disabled' : ''}>Discount</button>
-      <button class="btn primary" data-act="send" ${!pend || saving ? 'disabled' : ''}>${pend ? `Send to kitchen · ${pend}` : 'All sent to kitchen'}</button>
-      ${d.skip ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id || '')}" ${!d.id || pend ? 'disabled' : ''}>Paid on Skip · Picked up</button>`
-        : can && T.balance <= 0 && d.id && !d.dirty ? `<button class="btn accent pay" data-act="complete" data-id="${esc(d.id)}">Paid · ${doneLabel}</button>`
-        : `<button class="btn accent pay" data-act="payAdvance" ${!can ? 'disabled' : ''}>Pay in advance · ${$c(T.balance)}</button>`}
+      ${d.skip ? `<button class="btn accent" data-act="complete" data-id="${esc(d.id || '')}" ${!d.id || pend ? 'disabled' : ''}>Paid on Skip · Picked up</button>`
+        : can && T.balance <= 0 && d.id && !d.dirty ? `<button class="btn accent" data-act="complete" data-id="${esc(d.id)}">Paid · ${doneLabel}</button>`
+        : `<button class="btn" data-act="payAdvance" ${!can ? 'disabled' : ''}>Pay in advance · ${$c(T.balance)}</button>`}
+      <button class="btn primary pay" data-act="send" ${!pend || saving ? 'disabled' : ''}>${pend ? `Send to kitchen · ${pend}` : 'All sent to kitchen'}</button>
     </div>
   </section>`;
 }

@@ -46,14 +46,14 @@ function renderModal() {
   const same = el.dataset.modal === U.modal, top = same ? [...el.querySelectorAll('.sbody')].map((b) => b.scrollTop) : [];
   el.dataset.modal = U.modal;
   el.hidden = false;
-  el.innerHTML = { item: itemModal, od: odModal, start: startModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal }[U.modal]();
+  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal }[U.modal]();
   if (U.modal === 'start') drawAc();
   el.querySelectorAll('.sbody').forEach((b, i) => { if (top[i]) b.scrollTop = top[i]; });
   restoreFocus(focus);
 }
 
 function closeModal() {
-  U.modal = null; U.mod = null; U.od = null; U.start = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null;
+  U.modal = null; U.mod = null; U.od = null; U.start = null; U.when = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null;
   renderModal();
 }
 
@@ -103,7 +103,7 @@ const A = {
   dec: ({ u }) => { const l = U.draft.lines.find((x) => x.uid === u); if (l) { setQty(l, l.qty - 1); render(); } },
   utensil: ({ k, d }) => { U.draft[k] = Math.min(50, Math.max(0, U.draft[k] + Number(d))); touch(); render(); },
   minPanel: () => holdDraft(),
-  send: () => saveDraft({ send: true }),
+  send: () => sendDraft(),
   payAdvance: () => openPay(U.draft.id, true),
   complete: async ({ id }) => {
     if (U.draft && U.draft.id === id && U.draft.dirty && !(await saveDraft({ quiet: true }))) return;
@@ -143,17 +143,17 @@ const A = {
   key: ({ k }) => keypad(k),
   area: ({ c }) => areaCode(c),
   stype: ({ t }) => {
-    const s = U.start;
-    if (t !== s.type && s.tmode === 'off') { s.tmode = 'soon'; s.slot = ''; } // 20 min is for pickup only
-    s.type = t;
+    U.start.type = t;
     renderModal();
   },
   splace: ({ p }) => { U.start.place = p; renderModal(); },
-  tmode: ({ m }) => { const s = U.start; s.tmode = m; if (m === 'soon' || m === 'date') s.slot = ''; if (m === 'date') s.tdate = null; renderModal(); },
-  toff: ({ n }) => { U.start.tmode = 'off'; U.start.slot = pickupIn(n); renderModal(); },
-  tdate: ({ d }) => { U.start.tdate = d; U.start.slot = ''; renderModal(); },
-  tcal: ({ d }) => { U.start.cal = Math.max(0, Math.min(2, U.start.cal + Number(d))); renderModal(); },
-  slot: ({ v }) => { U.start.slot = v; renderModal(); },
+  tmode: ({ m }) => { const s = U.when; s.changed = true; s.tmode = m; if (m === 'soon' || m === 'date') s.slot = ''; if (m === 'date') s.tdate = null; renderModal(); },
+  toff: ({ n }) => { U.when.changed = true; U.when.tmode = 'off'; U.when.slot = pickupIn(n); renderModal(); },
+  tdate: ({ d }) => { U.when.changed = true; U.when.tdate = d; U.when.slot = ''; renderModal(); },
+  tcal: ({ d }) => { U.when.cal = Math.max(0, Math.min(2, U.when.cal + Number(d))); renderModal(); },
+  slot: ({ v }) => { U.when.changed = true; U.when.slot = v; renderModal(); },
+  setTime: () => openWhen(),
+  whenGo: () => whenGo(),
   place: ({ p }) => { U.draft.place = p; touch(); render(); },
   pickAddr: ({ i }) => { U.start.addrIdx = Number(i); U.start.type = 'delivery'; renderModal(); },
   hotels: () => { U.start.addrIdx = -1; streetSearch(U.start.hotel ? '' : U.start.street, true); },
@@ -221,6 +221,7 @@ const A = {
   },
   sendFromPay: async () => {
     const id = U.pay.id;
+    if (U.draft?.id === id && asksTime(U.draft)) { closeModal(); sendDraft({ backToPay: true }); return; }
     try {
       const r = await api('PUT', `${API}/orders/${encodeURIComponent(id)}`, { send: true });
       upsertOrder(r.order);

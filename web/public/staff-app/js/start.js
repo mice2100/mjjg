@@ -10,14 +10,12 @@ function openStart(type, { pendingItem = null, phone = '', edit = false } = {}) 
   U.start = {
     edit, skip: d ? Boolean(d.skip) : type === 'skip', skipNo: d ? d.skip : '', type: d ? d.type : type === 'delivery' ? 'delivery' : 'pickup',
     phone: d ? d.phone : digitsOf(phone), name: d ? d.name : '', notes: d ? d.notes : '', dnote: d ? d.dnote : '',
-    slot: d ? d.slot : '', tmode: timeMode(d ? d.slot : ''), tdate: null, cal: 0,
     savedAddr: d && d.type === 'delivery' ? d.addr : '', place: d ? d.place : null, addrIdx: -1, street: '', apt: '', hotel: null,
     lookup: null, state: 'idle', err: '', seq: 0, hist: -1, pendingItem, tried: false, ac: { list: [], i: -1 },
   };
   U.modal = 'start';
   renderModal();
   if (U.start.phone.length === 10) lookupPhone();
-  loadHours(); // a manager may have changed them; the time picker redraws with the next tap
 }
 
 async function lookupPhone() {
@@ -99,7 +97,9 @@ function startPlace() {
   return guessPlace(startAddress());
 }
 
-// Pickup / delivery time. No "ASAP" (owner, 2026-12): 15 / 20 / 25 / 30 / 45 min for pickup, 45+ / 60 / 75 min
+// Pickup / delivery time, asked last (owner, 2026-12): how long the kitchen needs depends on the size of the
+// order, so "Send to kitchen" opens this sheet the first time. "Set time" / "Change" in the order panel opens it too.
+// No "ASAP" (owner, 2026-12): 15 / 20 / 25 / 30 / 45 min for pickup, 45+ / 60 / 75 min
 // for delivery. The first one is the default and is stored as an empty slot: the server counts it from the moment
 // the order is saved (shownSlot in slots.js). Also
 // "Pick a time" (today's 30-minute slots) or "Pick a date" (a calendar; a future date needs a slot).
@@ -137,8 +137,55 @@ function timeMode(slot) {
   return 'time';
 }
 
+// Not sent yet: the kitchen has nothing of this order.
+const notSentYet = (d) => !d.lines.some((l) => l.sent > 0) && !voidRows(d).length;
+const asksTime = (d) => d.type !== 'dinein' && notSentYet(d);
+const isDefaultTime = (d) => !d.slot || d.slot.includes(`(in ${S.slots.soonText(d.type)})`);
+
+// send: "Send to kitchen" follows; backToPay: it was tapped in the payment window.
+function openWhen({ send = false, backToPay = false } = {}) {
+  const d = U.draft, slot = isDefaultTime(d) ? '' : d.slot;
+  U.when = { send, backToPay, type: d.type, slot, tmode: timeMode(slot), tdate: null, cal: 0, tried: false, changed: false };
+  U.modal = 'when';
+  renderModal();
+  loadHours(); // a manager may have changed them; the sheet redraws with the next tap
+}
+function whenError() {
+  const w = U.when;
+  if (w.tmode === 'date' && !w.slot) return w.tdate ? 'Pick a time for that date.' : 'Pick a date and a time.';
+  if (w.tmode === 'time' && (!w.slot || S.slots.isQuickTime(w.slot))) return 'Pick a time.';
+  return '';
+}
+function whenModal() {
+  const w = U.when, d = U.draft;
+  if (!d) return sheet('Order closed', '', '<div class="empty">This order was closed on another screen.</div>', '');
+  const n = d.lines.reduce((a, l) => a + l.qty, 0);
+  return sheet(w.type === 'delivery' ? 'Delivery time' : 'Pickup time', `${esc(draftLabel(d))} · ${n} item${n === 1 ? '' : 's'}`, slotsHtml(),
+    `<button class="btn" data-act="close">Back</button><button class="btn accent" data-act="whenGo">${w.send ? 'Send to kitchen' : 'Save time'}</button>`);
+}
+async function whenGo() {
+  const w = U.when, d = U.draft;
+  w.tried = true;
+  if (d && whenError()) { renderModal(); return; }
+  closeModal();
+  if (!d) return;
+  // Minutes count from now, not from when the order was started or held.
+  if (w.send || w.changed) {
+    d.slot = w.tmode === 'soon' ? S.slots.shownSlot('', d.type, new Date().toISOString()) : countFromNow(w.slot);
+    touch();
+  }
+  if (!w.send) {
+    if (d.id && w.changed) await saveDraft(); // a stored order: the other screens see the new time at once
+    else render();
+    return;
+  }
+  const ok = await saveDraft({ send: true });
+  if (ok && w.backToPay && U.draft) openPay(U.draft.id, true);
+}
+const sendDraft = (opts = {}) => (asksTime(U.draft) ? openWhen({ send: true, ...opts }) : saveDraft({ send: true }));
+
 function slotsHtml() {
-  const s = U.start;
+  const s = U.when;
   if (!S.slots) return '';
   const pickup = s.type !== 'delivery';
   const m = s.tmode;
@@ -168,9 +215,9 @@ function slotsHtml() {
     more = `<div class="cal">${head}<div class="cal-grid">${DOW3.map((x) => `<span class="cal-dow">${x.slice(0, 2)}</span>`).join('')}${cells.join('')}</div></div>`;
     if (s.tdate) more += `<div class="chips slots">${daySlots(s.tdate, pickup ? S.slots.PICKUP_LEAD_MIN : DELIVERY_MIN_LEAD).map((x) => chip('slot', `data-v="${esc(x.value)}"`, esc(x.label), s.slot === x.value)).join('')}</div>`;
   }
-  const e = s.tried ? startErrors() : {};
+  const err = s.tried ? whenError() : '';
   return `<div class="field"><label>${pickup ? 'Pickup' : 'Delivery'} time <span class="muted">· ${esc(s.slot || soon)}</span></label>
-    <div class="chips">${row}</div>${more}${e.slot ? `<span class="ferr">${e.slot}</span>` : ''}</div>`;
+    <div class="chips">${row}</div>${more}${err ? `<span class="ferr">${err}</span>` : ''}</div>`;
 }
 
 // "in 20 min" → "1:05 PM (in 20 min)"; stored on the order like a slot.
@@ -193,7 +240,6 @@ function startErrors() {
   if (s.type === 'delivery' && s.phone.length !== 10) e.phone = 'Delivery needs a phone number.';
   if (s.type === 'pickup' && !s.skip && !s.phone && !s.name.trim()) e.name = 'Enter a name or a phone number.';
   if (s.type === 'delivery' && !startAddress()) e.addr = 'Enter the delivery address.';
-  if (s.type !== 'dinein' && s.tmode === 'date' && !s.slot) e.slot = s.tdate ? 'Pick a time for that date.' : 'Pick a date and a time.';
   if (startAddress() && needsUnit()) {
     const a = startAddress();
     e.apt = isTrailer(a) ? 'Trailer court delivery: enter the lot number (e.g. A24).' : isHotelAddress(a) ? 'Hotel delivery: enter the room number (or Lobby).' : 'Apartment delivery: enter the unit / suite / apt number (or Lobby).';
@@ -205,7 +251,6 @@ function skipModal() {
   const s = U.start, e = s.tried ? startErrors() : {};
   const body = `<div class="field"><label for="s-skip">Skip order number <span class="req">*</span></label><input id="s-skip" class="input" value="${esc(s.skipNo)}" placeholder="5 digits, as shown on the Skip tablet" inputmode="numeric" autocomplete="off" data-input="skipno" ${e.skip ? 'aria-invalid="true"' : ''}>${e.skip ? `<span class="ferr">${e.skip}</span>` : ''}</div>
     <div class="field"><label for="s-name">Customer name <span class="muted">(optional)</span></label><input id="s-name" class="input" value="${esc(s.name)}" autocomplete="off" data-input="name"></div>
-    ${slotsHtml()}
     <div class="field"><label for="s-notes">Note for the whole order <span class="muted">(optional, for the kitchen)</span></label><input id="s-notes" class="input" value="${esc(s.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="notes" maxlength="500"></div>`;
   return sheet('Skip order', s.edit ? esc(U.draft.id || 'New order') : 'Copy it from the Skip tablet · already paid', body,
     `<button class="btn" data-act="close">Cancel</button><button class="btn accent" data-act="startGo">${s.edit ? 'Save' : 'Choose dishes'}</button>`);
@@ -253,7 +298,6 @@ function startModal() {
       ${banner}
       ${c && c.found && c.notes ? `<div class="cnotes">${esc(c.notes)}</div>` : ''}
       <div class="typegrid" role="group" aria-label="Order type">${types}</div>
-      ${slotsHtml()}
       <div class="field"><label for="s-name">Customer name</label><input id="s-name" class="input" value="${esc(s.name)}" autocomplete="off" data-input="name" ${e.name ? 'aria-invalid="true"' : ''}>${e.name ? `<span class="ferr">${e.name}</span>` : ''}</div>
       ${addrList}
       ${s.type === 'delivery' ? `<div class="field"><label for="s-dnote">Note for the driver <span class="muted">(optional, printed under the address)</span></label><input id="s-dnote" class="input" value="${esc(s.dnote)}" placeholder="e.g. side door, call on arrival" data-input="dnote" maxlength="200" autocomplete="off"></div>` : ''}
@@ -271,8 +315,9 @@ async function startGo(reorderIdx = null) {
   const s = U.start;
   s.tried = true;
   if (Object.keys(startErrors()).length) { renderModal(); return; }
-  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), slot: s.slot, skip: s.skip ? s.skipNo : '' };
+  const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), skip: s.skip ? s.skipNo : '' };
   if (s.edit) {
+    if (s.type !== U.draft.type && S.slots.isQuickTime(U.draft.slot)) U.draft.slot = ''; // 20 min is for pickup only
     Object.assign(U.draft, fields);
     touch();
   } else {

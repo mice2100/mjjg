@@ -117,7 +117,7 @@ textarea.input{resize:vertical;min-height:60px}
 .trow.big{font-family:var(--f-display);font-size:20px;font-weight:700;margin-top:4px}
 .trow .x{border:0;background:transparent;color:var(--muted);padding:0 4px}
 .actions{display:grid;grid-template-columns:auto 1fr;gap:8px;padding:0 14px 14px}
-.actions .pay{grid-column:1/-1;min-height:52px;font-size:16px}
+.actions .pay{/* Send to kitchen: the large button at the bottom (owner, 2026-12) */grid-column:1/-1;min-height:52px;font-size:16px}
 
 /* tables */
 .twrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
