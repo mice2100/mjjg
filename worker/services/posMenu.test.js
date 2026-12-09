@@ -47,7 +47,7 @@ test('alcohol stands below the drinks', () => {
   assert.deepEqual(inSlipOrder([{ id: BEER }, { id: COFFEE }, { id: 110 }, { id: 201 }]).map((i) => i.id), [201, 110, COFFEE, BEER]);
 });
 
-test('receipts total food & drinks and alcohol apart; the kitchen slip has one OTHER block', () => {
+test('receipts total food & drinks and alcohol apart; dine-in drinks get their own slip for the bar', () => {
   const order = (raw, orderDiscount) => {
     const { lines } = priceLines(raw, []);
     return toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: 'dinein', created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines), ...staffTotals(lines, { deliveryType: 'dinein', orderDiscount }) });
@@ -55,15 +55,23 @@ test('receipts total food & drinks and alcohol apart; the kitchen slip has one O
   const o = order([{ id: BEER, qty: 2 }, { id: CORONA_ZERO, qty: 1 }, { id: TRUFFLE, qty: 1 }]);
   assert.deepEqual(o.items.map((i) => i.id), [TRUFFLE, CORONA_ZERO, BEER]);
   assert.deepEqual(o.split, { food: 24.9, food_total: 27.64, liquor: 13.5, liquor_total: 15.53 });
-  assert.match(receiptXml(o, 'merchant'), /ALCOHOL[^]*Budweiser[^]*Food &amp; drinks total[^]*Alcohol total/);
+  assert.match(receiptXml(o, 'merchant'), /BT BAC FR[^]*OTHER[^]*Corona Zero[^]*Budweiser \(ALCOHOL\)[^]*Food &amp; drinks total[^]*Alcohol total/);
   for (const disc of [{ t: 'pct', v: 15 }, { t: 'amt', v: 333 }, { t: 'pct', v: 100 }]) {
     const d = order([{ id: BEER, qty: 3, disc: { t: 'pct', v: 10 } }, { id: TRUFFLE, qty: 1 }], disc);
     assert.equal(Math.round((d.split.food_total + d.split.liquor_total) * 100), Math.round(d.total * 100));
   }
   assert.equal(order([{ id: TRUFFLE, qty: 1 }]).split, undefined);
-  const t = { created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) };
-  assert.match(ticketXml(t, o), /OTHER[^]*Corona Zero[^]*Budweiser[^]*\(ALCOHOL\)/);
-  assert.equal(ticketXml(t, o).match(/OTHER/g).length, 1);
+  const slips = (order) => ticketXml({ created_at: order.created_at, items: order.items.map((i) => ({ ...i, mods: [] })) }, order).split('<cut ').slice(0, -1);
+  const [kitchen, bar, more] = slips(o);
+  assert.equal(more, undefined);
+  assert.doesNotMatch(kitchen, /Corona|Budweiser|OTHER|BAR</);
+  assert.match(bar, /TABLE|DINE-IN[^]*BAR<[^]*Corona Zero[^]*Budweiser[^]*\(ALCOHOL\)/);
+  assert.doesNotMatch(bar, /BT BAC FR/);
+  assert.equal(slips(order([{ id: TRUFFLE, qty: 1 }])).length, 1);
+  assert.match(slips(order([{ id: BEER, qty: 1 }])).join('|'), /^[^|]*BAR<[^|]*$/); // only drinks: only the bar's slip
+  const away = slips({ ...order([{ id: 30, qty: 1 }, { id: 110, qty: 1 }, { id: TRUFFLE, qty: 1 }]), delivery_type: 'pickup' });
+  assert.equal(away.length, 1);
+  assert.match(away[0], /BT BAC FR[^]*RICE[^]*OTHER[^]*Coke/);
 });
 
 test('Chinese names: known dishes, each drawn for the printer, on the kitchen slip only', () => {

@@ -31,8 +31,9 @@ const lastRank = (it) => {
   if (cat) return item.liquor ? 3 : cat === 'Alcohol' || cat === 'Drinks' ? 2 : cat === 'Sides & Sauces' ? 1 : 0;
   return /^D\d/.test(it.name || '') ? 2 : /^O\d/.test(it.name || '') ? 1 : 0;
 };
-// The kitchen sees sides, drinks and utensils in one block, OTHER, below the dishes (owner, 2026-12).
-export const isOther = (it) => lastRank(it) > 0;
+// Drinks and alcohol: below the dashed line on takeout kitchen slips, on the bar's own slip for dine-in (owner, 2026-12).
+// Sides and sauces stay with the dishes.
+export const isDrink = (it) => lastRank(it) > 1;
 export const inSlipOrder = (items) => [...items].sort((a, b) => lastRank(a) - lastRank(b));
 
 export const priceCents = (item) => toCents(item.price);

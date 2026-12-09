@@ -13,7 +13,7 @@ function kitchenTickets() {
     .filter((o) => !o.ticketed && o.status !== 'cancelled' && (o.status === 'pending' || Date.now() - Date.parse(o.closed_at || o.updated_at) < 3 * 3600000))
     .map((o) => ({
       id: 'o:' + o.id, order_id: o.id, order: o, kind: 'NEW', whole: true, note: '',
-      items: o.items.map((it) => ({ id: it.id, other: it.other, liquor: it.liquor, qty: it.qty, name: it.name, mods: (it.mods || []).map((m) => m.n), note: it.note || '', components: it.components || [] })),
+      items: o.items.map((it) => ({ id: it.id, drink: it.drink, liquor: it.liquor, qty: it.qty, name: it.name, mods: (it.mods || []).map((m) => m.n), note: it.note || '', components: it.components || [] })),
       voids: [], created_at: o.created_at, done_at: o.status === 'pending' ? null : o.closed_at || o.updated_at,
     }));
   return [...real, ...whole];
@@ -22,8 +22,8 @@ function kitchenTickets() {
 function ticketHtml(t) {
   const o = t.order, m = mins(t.created_at), age = t.done_at ? '' : m >= 15 ? 'age-late' : m >= 10 ? 'age-warn' : '';
   const kl = { NEW: 'NEW', ADD: 'ADD-ON', VOID: 'VOID', CHANGE: 'CHANGE' }[t.kind];
-  // Sides, drinks and utensils in one block below the dishes; alcohol says so (same as the kitchen slip).
-  const otherAt = t.items.findIndex((e) => e.other), otherHead = '<li class="tk-other">Other</li>';
+  // Drinks and utensils below a line (dine-in: for the bar); alcohol says so. Same as the kitchen slip.
+  const otherAt = t.items.findIndex((e) => e.drink), otherHead = `<li class="tk-other">${o.delivery_type === 'dinein' ? 'Bar' : 'Other'}</li>`;
   const items = t.items.map((e, i) => `${i === otherAt ? otherHead : ''}<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name, e.id ?? e.name, 'dn', isGfLine(e))}
       ${e.liquor ? '<div class="tk-mods">(Alcohol)</div>' : ''}
       ${e.mods.length ? `<div class="tk-mods">${e.mods.map((n) => modHtml(n)).join(', ')}</div>` : ''}

@@ -185,6 +185,8 @@ function draftTotals(d) {
 const splitRows = ({ food, foodTax, liquor, gst, lct }) => [
   ...(food ? [['Food & drinks', food, true], ['GST + PST 11%', foodTax], ['Food & drinks total', food + foodTax, true]] : []),
   ['Alcohol', liquor, true], [`GST ${LIQUOR_GST}%`, gst], [`LCT ${LCT}%`, lct], ['Alcohol total', liquor + gst + lct, true]];
+// Receipts of dine-in orders: where the OTHER block (drinks, then alcohol) starts; -1 = none.
+const drinksAt = (o) => (o.delivery_type === 'dinein' ? o.items.findIndex((it) => it.drink) : -1);
 const orderSplit = (o) => splitRows({ food: cents(o.split.food), foodTax: cents(o.food_tax), liquor: cents(o.split.liquor), gst: cents(o.liquor_gst), lct: cents(o.lct) });
 
 // ---------- server ----------

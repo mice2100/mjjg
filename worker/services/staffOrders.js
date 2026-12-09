@@ -12,7 +12,7 @@
 // changed since the last send (NEW, ADD, VOID or CHANGE).
 
 import { HttpError } from '../lib/http.js';
-import { getPosItem, inSlipOrder, isOther, priceCents } from '../lib/menu.js';
+import { getPosItem, inSlipOrder, isDrink, priceCents } from '../lib/menu.js';
 import { LCT_PERCENT, LIQUOR_GST_PERCENT, MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, liquorCents, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { loadComboMap, withComponents } from './combos.js';
@@ -461,7 +461,7 @@ export const toTicket = (r) => ({
   id: r.id,
   order_id: r.order_id,
   kind: r.kind,
-  items: inSlipOrder(parse(r.items_json, [])).map((it) => (isOther(it) ? { ...it, other: true } : it)),
+  items: inSlipOrder(parse(r.items_json, [])).map((it) => (isDrink(it) ? { ...it, drink: true } : it)),
   voids: parse(r.voids_json, []),
   note: r.note || '',
   created_at: r.created_at,

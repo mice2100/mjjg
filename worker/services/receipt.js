@@ -4,7 +4,7 @@
 // The printer only has Latin characters: everything else is replaced, and all text is escaped here.
 
 import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
-import { getMenu, getPosItem, getZhNames, isOther } from '../lib/menu.js';
+import { getMenu, getPosItem, getZhNames, isDrink } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
 import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
@@ -156,8 +156,9 @@ class Slip {
     if (b) this.style().out.push(`<image width="${b.w}" height="${b.h}" color="color_1" align="left" mode="mono">${b.data}</image>`);
     return this;
   }
-  liquorHead(rule) { if (rule) this.gap(6).rule(); return this.line('ALCOHOL', { align: 'center', em: true, rev: true }).gap(6); }
+  otherHead(rule) { if (rule) this.gap(10).rule(); return this.line('OTHER', { align: 'center', em: true, rev: true }).gap(6); }
   gap(dots = 12) { this.out.push(`<feed unit="${dots}"/>`); return this; }
+  cut() { this.style().out.push('<feed line="1"/><cut type="feed"/>'); this.now = {}; return this; } // the next slip states its own type
   done() { return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${this.out.join('')}<feed line="1"/><cut type="feed"/></epos-print>`; }
 }
 
@@ -180,11 +181,12 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
   note();
-  const liquorAt = o.items.findIndex((it) => it.liquor); // alcohol is rung up apart: its own block
+  // Dine-in: drinks and alcohol (marked) under OTHER, like the slips (owner, 2026-12). The totals keep alcohol apart.
+  const otherAt = o.delivery_type === 'dinein' ? o.items.findIndex(isDrink) : -1;
   for (const [i, it] of o.items.entries()) {
-    if (i === liquorAt) s.liquorHead(i > 0);
+    if (i === otherAt) s.otherHead(i > 0);
     const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
-    s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true });
+    s.dish(it.qty, isGf(it), (short || full) + (it.liquor ? ' (ALCOHOL)' : ''), !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true });
     if (short) s.indent(full);
     for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price && prices ? ` +${money(m.price)}` : ''}`);
     if (copy === 'merchant') for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`);
@@ -253,44 +255,58 @@ function slipZh(it, o) {
 }
 
 /** Kitchen slip, printed once per order (owner, 2026-12): short names only, no dish prices, no
- *  set-dinner contents; deliveries end with the amounts for the driver. Later changes are not printed: staff correct the paper by hand. t: toTicket shape. */
+ *  set-dinner contents; deliveries end with the amounts for the driver. Later changes are not printed: staff correct the paper by hand.
+ *  Dine-in drinks go on a second slip, cut off for the bar. t: toTicket shape. */
 export function ticketXml(t, o, { again = false } = {}) {
-  const s = new Slip(), big = { em: true, w: 2, h: 2 }, mid = { em: true, h: 2 };
+  const s = new Slip(), food = t.items.filter((it) => !isDrink(it)), drinks = t.items.filter(isDrink);
+  if (o.delivery_type !== 'dinein') kitchenSlip(s, t, o, { food, below: drinks, again });
+  else {
+    if (food.length || !drinks.length) kitchenSlip(s, t, o, { food, again });
+    if (food.length && drinks.length) s.cut();
+    if (drinks.length) kitchenSlip(s, t, o, { food: drinks, again, bar: true, notes: !food.length });
+  }
+  return s.done();
+}
+
+function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: withNotes = true }) {
+  const big = { em: true, w: 2, h: 2 }, mid = { em: true, h: 2 };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.head([[orderNo(o), { em: true }], [typeText(o), { em: true }]], customer(o)).gap(8);
   s.line(stamp(t.created_at));
-  if (o.delivery_type === 'dinein') s.gap(6).line(typeText(o), { ...big, align: 'center', rev: true }).gap(6); // owner, 2026-12
-  else {
+  if (o.delivery_type === 'dinein') {
+    s.gap(6).line(typeText(o), { ...big, align: 'center', rev: true }).gap(6); // owner, 2026-12
+    if (bar) s.line('BAR', { ...big, align: 'center' });
+  } else {
     const pre = isPreOrder(o.delivery_time_slot, o.created_at);
     if (pre) s.line('PRE-ORDER', { ...big, small: true, rev: true });
     s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { ...mid, small: pre });
   }
   s.rule('=');
-  const notes = [o.customer_notes, t.note].filter(Boolean);
+  const notes = withNotes ? [o.customer_notes, t.note].filter(Boolean) : []; // about the food: not for the bar
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }
-  // Sides, drinks and utensils in one block below the dishes, in smaller type (owner, 2026-12); alcohol says so.
-  const firstOther = t.items.findIndex(isOther), utensils = o.utensils || [];
-  const otherHead = (rule) => { if (rule) s.gap(10).rule(); s.line('OTHER', { em: true, align: 'center', rev: true }).gap(6); };
-  t.items.forEach((it, i) => {
-    if (i === firstOther) otherHead(i > 0);
-    else if (i) s.gap(firstOther >= 0 && i > firstOther ? 4 : 10);
-    const other = firstOther >= 0 && i >= firstOther, sub = other ? { em: true } : mid;
-    s.dish(it.qty, isGf(it), slipDish(it) + (it.liquor ? ' (ALCOHOL)' : ''), '', other ? mid : big);
+  const dish = (it, main, sub) => {
+    s.dish(it.qty, isGf(it), slipDish(it) + (it.liquor && !bar ? ' (ALCOHOL)' : ''), '', main);
     s.zh(slipZh(it, o));
+    if (it.liquor && bar) s.indent('(ALCOHOL)', sub, 6);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);
-  });
-  if (utensils.length && firstOther < 0) otherHead(true);
-  utensils.forEach((u, i) => { if (i || firstOther >= 0) s.gap(4); s.dish(u.qty, false, u.name, '', mid); });
+  };
+  food.forEach((it, i) => { if (i) s.gap(10); dish(it, big, mid); });
+  // Takeout: drinks and utensils below a line, in smaller type.
+  const utensils = o.utensils || [];
+  if (below.length || utensils.length) {
+    s.otherHead(food.length > 0);
+    below.forEach((it, i) => { if (i) s.gap(4); dish(it, mid, { em: true }); });
+    utensils.forEach((u, i) => { if (i || below.length) s.gap(4); s.dish(u.qty, false, u.name, '', mid); });
+  }
   if (notes.length) { s.rule(); note(); }
   // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
   if (o.delivery_type === 'delivery') {
     s.gap(10).rule().row('Subtotal', money(o.subtotal)).row('Delivery', money(o.delivery_fee)).row('Tip', money(o.tip)).row('TOTAL', money(o.total), mid);
     if (o.payment_status === 'paid' || o.balance <= 0) s.line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { ...mid, align: 'center' });
   }
-  return s.done();
 }
 
 export function testXml(at = new Date().toISOString()) {
