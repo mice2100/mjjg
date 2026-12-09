@@ -3,8 +3,7 @@
 // change both together. The kitchen ticket has large dish names and no prices.
 // The printer only has Latin characters: everything else is replaced, and all text is escaped here.
 
-import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
-import { getMenu, getPosItem, isDrink, zhName } from '../lib/menu.js';
+import { getMenu, getPosItem, isDrink } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
 import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
@@ -157,12 +156,6 @@ class Slip {
     });
     return this;
   }
-  // A Chinese dish name, as a picture: the printer's font has no Chinese (tools/make_zh_names.py).
-  zh(name) {
-    const b = zhBitmaps[name];
-    if (b) this.style().out.push(`<image width="${b.w}" height="${b.h}" color="color_1" align="left" mode="mono">${b.data}</image>`);
-    return this;
-  }
   otherHead(rule) { if (rule) this.gap(10).rule(); return this.line('OTHER', { align: 'center', em: true, rev: true }).gap(6); }
   gap(dots = 12) { this.out.push(`<feed unit="${dots}"/>`); return this; }
   cut() { this.style().out.push('<feed line="1"/><cut type="feed"/>'); this.now = {}; return this; } // the next slip states its own type
@@ -286,12 +279,12 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   if (notes.length) { note(); s.rule(); }
   const dish = (it, main, sub) => {
     s.dish(it.qty, isGf(it), slipDish(it), '', main, it.liquor);
-    if (it.zh) s.zh(zhName(it.id)); // ordered from the Chinese menu
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);
   };
-  food.forEach((it, i) => { if (i) s.gap(10); dish(it, big, mid); });
+  // The bar slip is smaller, so a drink and its ALCOHOL tag fit on one line (owner, 2026-12).
+  food.forEach((it, i) => { if (i) s.gap(10); dish(it, bar ? mid : big, bar ? { em: true } : mid); });
   // Takeout: drinks and utensils below a line, in smaller type.
   const utensils = o.utensils || [];
   if (below.length || utensils.length) {

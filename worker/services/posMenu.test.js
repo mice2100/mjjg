@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import bitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
 import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, getZhMenu, inSlipOrder } from '../lib/menu.js';
 import { toStaffOrder } from './orders.js';
 import { receiptXml, ticketXml } from './receipt.js';
@@ -75,21 +74,18 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   assert.match(away[0], /BT BAC FR[^]*RICE[^]*OTHER[^]*Coke/);
 });
 
-test('Chinese menu: known dishes, each once and drawn for the printer; only lines ordered there print Chinese', () => {
+test('Chinese menu: known dishes, each once; the line keeps zh, nothing printed has Chinese', () => {
   const list = getZhMenu();
   assert.equal(new Set(list.map((d) => d.id)).size, list.length);
   assert.equal(new Set(list.map((d) => d.name)).size, list.length);
-  for (const { id, name } of list) {
-    assert.ok(getPosItem(id), name);
-    const b = bitmaps[name];
-    assert.ok(b && b.w <= 504 && b.w % 8 === 0, `run tools/make_zh_names.py: ${name}`);
-    assert.equal(Buffer.from(b.data, 'base64').length, (b.w / 8) * b.h);
-  }
-  const images = (raw, type) => {
-    const { lines } = priceLines([{ qty: 1, ...raw }], []);
-    const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: type, created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines) });
-    assert.doesNotMatch(receiptXml(o, 'customer') + receiptXml(o, 'merchant'), /<image/);
-    return (ticketXml({ created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o).match(/<image/g) || []).length;
-  };
-  assert.deepEqual([images({ id: 42, zh: true }, 'pickup'), images({ id: 42 }, 'dinein'), images({ id: 73, zh: true }, 'dinein'), images({ id: 15, zh: true }, 'dinein')], [1, 0, 1, 0]);
+  for (const { id, name } of list) assert.ok(getPosItem(id), name);
+  const { lines } = priceLines([{ id: 73, qty: 1, zh: true }, { id: 15, qty: 1, zh: true }], []);
+  const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: 'dinein', created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines) });
+  assert.deepEqual(o.items.map((i) => Boolean(i.zh)), [true, false]);
+  const printed = ticketXml({ created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o) + receiptXml(o, 'merchant');
+  assert.doesNotMatch(printed, /<image|[\u4e00-\u9fff]/);
+});
+
+test('bar slip: every alcoholic drink and its tag fit on one line', () => {
+  for (const item of getPosOnlyMenu().filter((i) => i.liquor)) assert.ok(`1x ${item.name}  ALCOHOL `.length <= 42, item.name);
 });

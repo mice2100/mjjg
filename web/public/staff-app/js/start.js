@@ -194,7 +194,7 @@ function slotsHtml() {
   const soon = S.slots.soonText(s.type);
   let row = chip('tmode', 'data-m="soon"', soon, m === 'soon' || (m === 'off' && s.slot.includes(`(in ${soon})`)));
   row += (pickup ? PICKUP_OFFSETS : DELIVERY_OFFSETS).map((n) => chip('toff', `data-n="${n}"`, `${n} min`, m === 'off' && s.slot.includes(`(in ${n} min)`))).join('');
-  row += chip('tmode', 'data-m="time"', 'Pick a time', m === 'time') + chip('tmode', 'data-m="date"', 'Pick a date', m === 'date');
+  const pick = chip('tmode', 'data-m="time"', 'Pick a time', m === 'time') + chip('tmode', 'data-m="date"', 'Pick a date', m === 'date');
   let more = '';
   if (m === 'time') {
     const list = daySlots(ymdOf(now), pickup ? S.slots.PICKUP_LEAD_MIN : DELIVERY_MIN_LEAD);
@@ -217,7 +217,7 @@ function slotsHtml() {
   }
   const err = s.tried ? whenError() : '';
   return `<div class="field"><label>${pickup ? 'Pickup' : 'Delivery'} time <span class="muted">· ${esc(s.slot || soon)}</span></label>
-    <div class="chips">${row}</div>${more}${err ? `<span class="ferr">${err}</span>` : ''}</div>`;
+    <div class="chips">${row}</div><div class="chips">${pick}</div>${more}${err ? `<span class="ferr">${err}</span>` : ''}</div>`;
 }
 
 // "in 20 min" → "1:05 PM (in 20 min)"; stored on the order like a slot.

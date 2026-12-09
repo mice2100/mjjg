@@ -174,7 +174,7 @@ function choicesModal() {
 function itemsHtml() {
   const zhMenu = inZhMenu();
   const list = U.q && S.search ? S.search.searchMenu(S.menu, U.q).slice(0, 60).map((r) => r.item)
-    : zhMenu ? dishesIn(ZH_CAT) : dishesIn(U.cat).sort((a, b) => tileRank(a) - tileRank(b));
+    : zhMenu ? dishesIn(U.cat) : dishesIn(U.cat).sort((a, b) => tileRank(a) - tileRank(b));
   if (!list.length) return `<div class="empty">${U.q ? 'No dish matches “' + esc(U.q) + '”.' : 'No dishes.'}</div>`;
   // N1 / N2 / N3 noodles: one card per dish "with one choice of"; a search still finds each choice.
   const shown = new Set();
@@ -191,7 +191,7 @@ function itemsHtml() {
     return `<button class="tile ${out || away ? 'out' : ''}" data-act="item" data-id="${i.id}" ${out ? 'disabled aria-disabled="true"' : ''}>
       ${i.code && !zhMenu ? `<span class="tcode">${esc(i.code)}</span>` : ''}
       ${isGf(i.id) && !zhMenu ? '<span class="gfmark" title="Gluten free available" aria-label="Gluten free available">GF</span>' : ''}
-      ${zhMenu ? `<span class="tname"><b class="dn-short" lang="zh-Hans">${esc(i.zh)}</b></span>` : dishHtml(i.name, i.id, 'tname')}
+      ${zhMenu && i.zh ? `<span class="tname"><b class="dn-short" lang="zh-Hans">${esc(i.zh)}</b><span class="dn-full">${esc(shortName(i.name))}</span></span>` : dishHtml(i.name, i.id, 'tname')}
       ${combo ? `<span class="tdesc tlist">${combo}</span>` : ''}
       <span class="tmeta"><span>${$m(i.price)}</span>
         <span class="tflags">${out ? '<span class="pill danger">Sold out</span>' : away ? '<span class="pill">Dine-in only</span>' : opts ? '<span class="pill">Options</span>' : ''}</span></span>

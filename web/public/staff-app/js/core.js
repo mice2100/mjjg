@@ -138,9 +138,9 @@ function groupsFor(itemId) { return S.groups.filter((g) => g.item_ids.includes(i
 const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_ids.includes(itemId));
 // Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
 const GF_CAT = 'Gluten Free';
-// The Chinese menu (owner, 2026-12), after Traditional Chinese Food: the same dishes by their Chinese name only, in the order of the paper menu.
+// The Chinese menu (owner, 2026-12), after Traditional Chinese Food: the same dishes by their Chinese name with the English one below, in the order of the paper menu.
 const ZH_CAT = '中文菜单';
-const inZhMenu = () => !U.q && U.cat === ZH_CAT;
+const inZhMenu = () => !U.q && (U.cat === ZH_CAT || U.cat === 'Pre-Order Only');
 const zhOf = (l) => (l.zh ? S.byId.get(l.id)?.zh || '' : '');
 // Other (Sides & Sauces), then Drinks, then Alcohol, at the bottom of every order (inSlipOrder in worker/lib/menu.js).
 const lastRank = (l) => (l.custom ? { drink: 2, alcohol: 3 }[l.custom] || 0 : ['Sides & Sauces', 'Drinks', 'Alcohol'].indexOf(S.byId.get(l.id)?.category) + 1 - (S.byId.get(l.id)?.category === 'Alcohol' && !isLiquor(l))); // Corona Zero is rung up as a drink

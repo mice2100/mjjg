@@ -14,7 +14,7 @@ const POS_BY_ID = new Map(posData.menu.map((item) => [item.id, item]));
 
 export const getMenu = () => MENU;
 // The POS category "Chinese menu": [{id, name}] in the order of the paper menu "Traditional Chinese Dishes". Each is a
-// dish of the menus above, sold under its Chinese name; its order line has zh: true (staff screens and kitchen slip only).
+// dish of the menus above, sold under its Chinese name; its order line has zh: true (staff screens only, never printed).
 const ZH_BY_ID = new Map(zhNames.map((d) => [d.id, d.name]));
 export const getZhMenu = () => zhNames;
 export const zhName = (id) => ZH_BY_ID.get(id) || '';
