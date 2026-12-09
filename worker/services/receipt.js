@@ -135,22 +135,16 @@ class Slip {
     return this;
   }
   // "1x  GF  Gluten Free Combo            $14.95": quantity, GF in white on black, the dish, the price.
-  // Alcohol has ALCOHOL in white on black after its name, or on the next line when there is no room.
+  // Alcohol has ALC in the place of GF.
   dish(qty, gf, name, price, style, liquor = false) {
     const width = Math.floor(COLS / (style.w || 1)), q = `${qty}x `, r = plain(price || '');
-    const lead = q.length + (gf ? 5 : 0);
+    const tag = gf ? ' GF ' : liquor ? ' ALC ' : '', lead = q.length + (tag && tag.length + 1);
     const ls = wrap(name, width - lead - (r ? r.length + 1 : 0));
-    if (liquor) {
-      const w = style.w || 1, tag = ' ALCOHOL ', rest = COLS - (lead + ls.at(-1).length + 1) * w - tag.length - r.length; // in normal characters
-      const tagStyle = { ...style, w: 1, em: true, rev: true }; // as tall as the name, so they line up
-      if (ls.length === 1 && rest >= (r ? 1 : 0)) return this.style(style).raw(`${q}${ls[0]} `).style(tagStyle).raw(tag).style(style).raw(r && ' '.repeat(rest) + r).nl();
-      return this.dish(qty, gf, name, price, style).style().raw(' '.repeat(q.length * w)).style(tagStyle).raw(tag).nl();
-    }
     ls.forEach((l, i) => {
       if (i) this.style(style).raw(' '.repeat(q.length) + l).nl();
       else {
         this.style(style).raw(q);
-        if (gf) this.style({ ...style, rev: true }).raw(' GF ').style(style).raw(' ');
+        if (tag) this.style({ ...style, rev: true }).raw(tag).style(style).raw(' ');
         this.raw(r ? l.padEnd(width - lead - r.length) + r : l).nl();
       }
     });
@@ -181,7 +175,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
   s.rule('=');
   note();
-  // Dine-in: drinks and alcohol (marked) below a line (owner, 2026-12). The totals keep alcohol apart.
+  // Dine-in: drinks and alcohol (marked) below a line (owner, 2026-12).
   const otherAt = o.delivery_type === 'dinein' ? o.items.findIndex(isDrink) : -1;
   for (const [i, it] of o.items.entries()) {
     if (i === otherAt && i) s.gap(6).rule();
@@ -202,12 +196,14 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   }
   const itemDisc = o.items.reduce((sum, it) => sum + Math.round((it.disc_amount || 0) * 100), 0);
   const orderDisc = Math.round(o.discount * 100) - itemDisc;
-  const sp = o.split;
-  if (!sp || o.discount) s.row(sp ? 'Subtotal' : 'Food subtotal', money(o.subtotal));
+  const sp = copy === 'merchant' ? o.split : null; // two totals for the cash register; customers get one (owner, 2026-12)
+  if (!sp || o.discount) s.row(o.split ? 'Subtotal' : 'Food subtotal', money(o.subtotal));
   if (itemDisc) s.row('Item discounts', `-${money(itemDisc / 100)}`);
   if (orderDisc > 0) s.row(o.coupon_code ? `Coupon ${o.coupon_code}` : 'Discount', `-${money(orderDisc / 100)}`);
-  if (!sp) s.row('GST/PST (11%)', money(o.food_tax));
-  else {
+  if (!sp) {
+    if (!o.split || o.split.food) s.row('GST/PST (11%)', money(o.food_tax));
+    if (o.split) s.row('Alcohol GST/LCT (15%)', money(o.liquor_gst + o.lct));
+  } else {
     if (o.discount) s.rule();
     if (sp.food) s.row('FOOD & DRINKS', money(sp.food), { em: true }).row('  GST/PST (11%)', money(o.food_tax)).row('  Food & drinks total', money(sp.food_total), { em: true }).rule();
     s.row('ALCOHOL', money(sp.liquor), { em: true }).row('  GST (5%)', money(o.liquor_gst)).row('  LCT (10%)', money(o.lct)).row('  Alcohol total', money(sp.liquor_total), { em: true });
@@ -283,7 +279,7 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);
   };
-  // The bar slip is smaller, so a drink and its ALCOHOL tag fit on one line (owner, 2026-12).
+  // The bar slip is smaller, so a drink and its ALC tag fit on one line (owner, 2026-12).
   food.forEach((it, i) => { if (i) s.gap(10); dish(it, bar ? mid : big, bar ? { em: true } : mid); });
   // Takeout: drinks and utensils below a line, in smaller type.
   const utensils = o.utensils || [];

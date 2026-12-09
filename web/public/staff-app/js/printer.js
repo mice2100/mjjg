@@ -17,7 +17,7 @@ function printerBar() {
 async function printDirect(id, copy) {
   try {
     S.printer = (await api('POST', `${API}/print`, { order_id: id, copy })).printer;
-    toast('Sent to the printer');
+    toast(printerReady() ? 'Sent to the printer' : 'Printer not connected. It prints once the printer is back.');
   } catch (e) {
     toast('Not printed: ' + e.message);
   }

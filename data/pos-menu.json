@@ -229,7 +229,7 @@
     {
       "id": 244,
       "code": "",
-      "name": "Highball Cocktail - 1 Shot",
+      "name": "Highball - 1 Shot",
       "price": 7.5,
       "category": "Alcohol",
       "liquor": true,
@@ -238,7 +238,7 @@
     {
       "id": 245,
       "code": "",
-      "name": "Highball Cocktail - 2 Shots",
+      "name": "Highball - 2 Shots",
       "price": 12.5,
       "category": "Alcohol",
       "liquor": true,

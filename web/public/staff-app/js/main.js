@@ -209,6 +209,7 @@ const A = {
   reopen: async ({ id }) => { closeModal(); await setStatus(id, 'pending'); },
   print: ({ id }) => printReceipt(id || U.viewId || U.sel, 'customer'),
   printMerchant: ({ id }) => printReceipt(id || U.viewId || U.sel, 'merchant'),
+  printKitchen: ({ id }) => printReceipt(id || U.viewId || U.sel, 'kitchen'),
   printerAddress: () => newPrinterAddress(),
   printerTest: () => printerDo('POST', '/test', {}, 'Test sent to the printer'),
   printerOff: () => printerOff(),

@@ -83,7 +83,7 @@ export async function queuePrint(db, kind, orderId = null) {
   const cfg = await readState(db, 'printer');
   if (!cfg?.hash) throw new HttpError(409, 'No printer is connected');
   if (kind !== 'test') {
-    if (!['customer', 'merchant'].includes(kind)) throw new HttpError(400, 'Unknown receipt');
+    if (!['customer', 'merchant', 'kitchen'].includes(kind)) throw new HttpError(400, 'Unknown receipt');
     const order = await db.prepare('SELECT id FROM orders WHERE id = ?').bind(String(orderId)).first();
     if (!order) throw new HttpError(404, 'Order not found');
   }
@@ -128,9 +128,9 @@ async function checkToken(db, token) {
   return Boolean(cfg?.hash) && /^[0-9a-f]{48}$/.test(token) && (await sha(token)) === cfg.hash;
 }
 
-// Online orders have no kitchen ticket: the whole order as one.
+// Online orders have no kitchen ticket, and staff can print the slips again: the whole order as it is now.
 const orderTicket = (o) => ({ kind: 'NEW', voids: [], note: '', created_at: o.created_at,
-  items: o.items.map((it) => ({ id: it.id, qty: it.qty, name: it.name, mods: it.mods.map((m) => m.n), note: it.note, components: it.components })) });
+  items: o.items.map((it) => ({ id: it.id, liquor: it.liquor, drink: it.drink, custom: it.custom, qty: it.qty, name: it.name, mods: it.mods.map((m) => m.n), note: it.note, components: it.components })) });
 
 async function slipXml(db, job) {
   const again = job.attempts > 1 && !job.error; // sent before, and the printer never said what happened

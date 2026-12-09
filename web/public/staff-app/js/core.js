@@ -96,7 +96,7 @@ const shortOf = (idOrName) => menuItem(idOrName)?.short || '';
 // and receipt. Found by text, so website, POS and WordPress orders all match ("Gluten free", "GF", "Option: Gluten free").
 const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
 const isGfLine = (it) => (it.mods || []).some((m) => gfText(m.n ?? m)) || gfText(shortName(it.name));
-const ALC_TAG = ' <span class="alctag">ALCOHOL</span>';
+const ALC_TAG = '<span class="alctag" title="Alcohol">ALC</span> ';
 const GF_BADGE = '<span class="gfline" title="Gluten free">GF</span> ';
 const modHtml = (n, extra = '') => (gfText(n) ? `<span class="gfopt">${esc(n)}${extra}</span>` : esc(n) + extra);
 // zh: the Chinese name, for a line ordered from the Chinese menu.

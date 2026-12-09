@@ -71,6 +71,20 @@ test('dine-in prints only the kitchen ticket', async () => {
   assert.deepEqual(db.jobs().map((j) => j.kind), ['kitchen']);
 });
 
+test('Print > Kitchen & bar slips: the whole dine-in order, drinks (typed ones too) on the bar slip', async () => {
+  const db = fakeDb(), token = await newPrinterToken(db);
+  const items = [{ id: 42, name: 'Chicken Fried Rice', price_cents: 1395, qty: 1 }, { id: null, custom: 'alcohol', liquor: true, name: 'Sake', price_cents: 900, qty: 1 }];
+  await db.prepare("UPDATE orders SET id = 'ORD-1', source = 'Walk-in', delivery_type = 'dinein', items_json = ?").bind(JSON.stringify(items)).run();
+  await queuePrint(db, 'kitchen', 'ORD-1');
+  await queuePrint(db, 'kitchen', 'ORD-1'); // every tap prints
+  assert.equal(db.jobs().length, 2);
+  const [kitchen, bar] = (await printerRequest(db, token, GET)).split('<cut type="feed"/>');
+  assert.match(kitchen, /CK FR/);
+  assert.doesNotMatch(kitchen, /Sake|BAR</);
+  assert.match(bar, /BAR<[^]* ALC <[^]*Sake/);
+  assert.doesNotMatch(bar, /CK FR/);
+});
+
 test('out of paper: staff see it, and the slip prints after it is fixed', async () => {
   const db = fakeDb(), token = await newPrinterToken(db), now = Date.now() + 1000;
   await queuePrint(db, 'customer', 'WEB-1');

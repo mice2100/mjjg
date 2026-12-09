@@ -54,18 +54,21 @@ test('receipts total food & drinks and alcohol apart; dine-in drinks get their o
   const o = order([{ id: BEER, qty: 2 }, { id: CORONA_ZERO, qty: 1 }, { id: TRUFFLE, qty: 1 }]);
   assert.deepEqual(o.items.map((i) => i.id), [TRUFFLE, CORONA_ZERO, BEER]);
   assert.deepEqual(o.split, { food: 24.9, food_total: 27.64, liquor: 13.5, liquor_total: 15.53 });
-  assert.match(receiptXml(o, 'merchant'), /BT BAC FR[^]*Corona Zero[^]*Budweiser [^]* ALCOHOL [^]*Food &amp; drinks total[^]*Alcohol total/);
+  assert.match(receiptXml(o, 'merchant'), /BT BAC FR[^]*Corona Zero[^]* ALC [^]*Budweiser[^]*Food &amp; drinks total[^]*Alcohol total/);
   for (const disc of [{ t: 'pct', v: 15 }, { t: 'amt', v: 333 }, { t: 'pct', v: 100 }]) {
     const d = order([{ id: BEER, qty: 3, disc: { t: 'pct', v: 10 } }, { id: TRUFFLE, qty: 1 }], disc);
     assert.equal(Math.round((d.split.food_total + d.split.liquor_total) * 100), Math.round(d.total * 100));
   }
   assert.equal(order([{ id: TRUFFLE, qty: 1 }]).split, undefined);
   assert.doesNotMatch(receiptXml(o, 'merchant'), /OTHER/);
+  const c = receiptXml(o, 'customer');
+  assert.match(c, /Subtotal[^]*GST\/PST \(11%\)[^]*Alcohol GST\/LCT \(15%\)[^]*TOTAL/);
+  assert.doesNotMatch(c, /Alcohol total|drinks total/);
   const slips = (order) => ticketXml({ created_at: order.created_at, items: order.items.map((i) => ({ ...i, mods: [] })) }, order).split('<cut ').slice(0, -1);
   const [kitchen, bar, more] = slips(o);
   assert.equal(more, undefined);
   assert.doesNotMatch(kitchen, /Corona|Budweiser|OTHER|BAR</);
-  assert.match(bar, /TABLE|DINE-IN[^]*BAR<[^]*Corona Zero[^]*Budweiser[^]* ALCOHOL </);
+  assert.match(bar, /TABLE|DINE-IN[^]*BAR<[^]*Corona Zero[^]* ALC <[^]*Budweiser/);
   assert.doesNotMatch(bar, /BT BAC FR/);
   assert.equal(slips(order([{ id: TRUFFLE, qty: 1 }])).length, 1);
   assert.match(slips(order([{ id: BEER, qty: 1 }])).join('|'), /^[^|]*BAR<[^|]*$/); // only drinks: only the bar's slip
@@ -86,6 +89,6 @@ test('Chinese menu: known dishes, each once; the line keeps zh, nothing printed 
   assert.doesNotMatch(printed, /<image|[\u4e00-\u9fff]/);
 });
 
-test('bar slip: every alcoholic drink and its tag fit on one line', () => {
-  for (const item of getPosOnlyMenu().filter((i) => i.liquor)) assert.ok(`1x ${item.name}  ALCOHOL `.length <= 42, item.name);
+test('bar slip and receipts: every alcoholic drink, its tag and price fit on one line', () => {
+  for (const item of getPosOnlyMenu().filter((i) => i.liquor)) assert.ok(`1x  ALC  ${item.name} $12.50`.length <= 42, item.name);
 });

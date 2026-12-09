@@ -1,6 +1,6 @@
 // Receipt printer (services/printer.js).
 //   POST   /api/print/:token             the printer itself asks for slips and reports results (the secret address is the check)
-//   POST   /api/<kitchen|pos>/print      {order_id, copy:'customer'|'merchant'} queue a receipt
+//   POST   /api/<kitchen|pos>/print      {order_id, copy:'customer'|'merchant'|'kitchen'} queue a receipt or the kitchen and bar slips
 //   GET    /api/admin/printer            status and settings
 //   PUT    /api/admin/printer            {auto_tickets, auto_customer}
 //   POST   /api/admin/printer/address    a new secret address (shown once; the old one stops working)
@@ -19,7 +19,7 @@ export async function postPrinter(request, env, { token }) {
 
 export async function postPrint(request, env) {
   const body = await readJson(request);
-  await queuePrint(env.DB, ['customer', 'merchant'].includes(body.copy) ? body.copy : '', body.order_id);
+  await queuePrint(env.DB, ['customer', 'merchant', 'kitchen'].includes(body.copy) ? body.copy : '', body.order_id);
   return json({ success: true, printer: await printerStatus(env.DB) }, { status: 201 });
 }
 

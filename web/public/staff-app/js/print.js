@@ -22,9 +22,9 @@ function paperButton() {
   const b = $('paperBtn');
   if (b) b.textContent = `Paper: ${receiptMm()} mm`;
 }
-// One Print button; tapping it pops up the two receipts to choose from. Dine-in has no customer receipt (owner, 2026-12).
+// One Print button; tapping it pops up what can be printed (owner, 2026-12). Dine-in drinks have their own bar slip.
 const printButtons = ({ id, delivery_type: type }) => `<span class="printwrap"><button class="btn" type="button" data-print-toggle aria-haspopup="menu">Print</button>
-  <span class="printmenu" role="menu">${type === 'dinein' ? '' : `<button class="pmitem" role="menuitem" data-act="print" data-id="${esc(id)}">Customer receipt</button>`}<button class="pmitem" role="menuitem" data-act="printMerchant" data-id="${esc(id)}">Merchant receipt</button></span></span>`;
+  <span class="printmenu" role="menu"><button class="pmitem" role="menuitem" data-act="print" data-id="${esc(id)}">Customer receipt</button><button class="pmitem" role="menuitem" data-act="printMerchant" data-id="${esc(id)}">Merchant receipt</button><button class="pmitem" role="menuitem" data-act="printKitchen" data-id="${esc(id)}">${type === 'dinein' ? 'Kitchen &amp; bar slips' : 'Kitchen slip'}</button></span></span>`;
 document.addEventListener('click', (e) => {
   const wrap = e.target.closest('.printwrap');
   document.querySelectorAll('.printwrap.open').forEach((w) => { if (w !== wrap) w.classList.remove('open'); });
@@ -49,7 +49,7 @@ function thermalHtml(o, mm, copy = 'customer') {
   const short = (it) => (merchant ? shortOf(it.id ?? it.name) : ''); // customers read full names
   const otherAt = drinksAt(o); // dine-in: drinks and alcohol below a line
   const items = o.items.map((it, i) => `${i === otherAt ? i ? '<hr>' : '' : ''}
-    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${esc(short(it) || shortName(it.name))}${it.liquor ? ' <span class="gf">ALCOHOL</span>' : ''}</b>`, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty))}
+    <div class="item">${row(`<b>${it.qty} &times; ${isGfLine(it) ? '<span class="gf">GF</span> ' : ''}${it.liquor ? '<span class="gf">ALC</span> ' : ''}${esc(short(it) || shortName(it.name))}</b>`, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty))}
       ${short(it) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
       ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price && prices ? ' +' + money(m.price) : ''}</div>`).join('')}
       ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}
@@ -59,10 +59,11 @@ function thermalHtml(o, mm, copy = 'customer') {
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
   const orderDisc = cents(o.discount) - itemDisc;
   const totals = [
-    !o.split || o.discount ? row(o.split ? 'Subtotal' : 'Food subtotal', money(o.subtotal)) : '',
+    !o.split || o.discount || !merchant ? row(o.split ? 'Subtotal' : 'Food subtotal', money(o.subtotal)) : '',
     itemDisc ? row('Item discounts', '-' + money(itemDisc / 100)) : '',
     orderDisc > 0 ? row(o.coupon_code ? `Coupon ${esc(o.coupon_code)}` : 'Discount', '-' + money(orderDisc / 100)) : '',
-    o.split ? orderSplit(o).map(([n, v, b]) => (n === 'Alcohol' ? '<hr>' : '') + (b ? row(`<b>${esc(n)}</b>`, `<b>${money(v / 100)}</b>`) : row(`&nbsp;&nbsp;${n}`, money(v / 100)))).join('') : row('GST/PST (11%)', money(o.food_tax)),
+    o.split && !merchant ? (o.split.food ? row('GST/PST (11%)', money(o.food_tax)) : '') + row('Alcohol GST/LCT (15%)', money(o.liquor_gst + o.lct)) // the two totals are for the cash register
+      : o.split ? orderSplit(o).map(([n, v, b]) => (n === 'Alcohol' ? '<hr>' : '') + (b ? row(`<b>${esc(n)}</b>`, `<b>${money(v / 100)}</b>`) : row(`&nbsp;&nbsp;${n}`, money(v / 100)))).join('') : row('GST/PST (11%)', money(o.food_tax)),
     o.delivery_fee > 0 ? row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee)) : '',
     o.tip > 0 ? row('Tip', money(o.tip)) : '',
   ].join('');
@@ -122,7 +123,7 @@ function thermalHtml(o, mm, copy = 'customer') {
 function printReceipt(id, copy = 'customer') {
   const o = S.orders.find((x) => x.id === id);
   if (!o) return;
-  if (printerReady()) { printDirect(id, copy); return; }
+  if (copy === 'kitchen' || printerReady()) { printDirect(id, copy); return; }
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
   frame.srcdoc = thermalHtml(o, receiptMm(), copy);
