@@ -197,8 +197,7 @@ function slotsHtml() {
   const soon = S.slots.soonText(s.type);
   let row = chip('tmode', 'data-m="soon"', soon, m === 'soon' || (m === 'off' && s.slot.includes(`(in ${soon})`)));
   row += (pickup ? PICKUP_OFFSETS : DELIVERY_OFFSETS).map((n) => chip('toff', `data-n="${n}"`, `${n} min`, m === 'off' && s.slot.includes(`(in ${n} min)`))).join('');
-  if (pickup) row += chip('tmode', 'data-m="waiting"', S.slots.WAITING, m === 'waiting');
-  const pick = chip('tmode', 'data-m="time"', 'Pick a time', m === 'time') + chip('tmode', 'data-m="date"', 'Pick a date', m === 'date');
+  const pick = (pickup ? chip('tmode', 'data-m="waiting"', S.slots.WAITING, m === 'waiting') : '') + chip('tmode', 'data-m="time"', 'Pick a time', m === 'time') + chip('tmode', 'data-m="date"', 'Pick a date', m === 'date');
   let more = '';
   if (m === 'time') {
     const list = daySlots(ymdOf(now), pickup ? S.slots.PICKUP_LEAD_MIN : DELIVERY_MIN_LEAD);
