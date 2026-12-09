@@ -5,7 +5,7 @@ import { liquorCents, placeOfFee, cleanText, formatLocalDate, formatLocalTime, n
 import { buildQuote } from './pricing.js';
 import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
-import { inSlipOrder } from '../lib/menu.js';
+import { inSlipOrder, isOther } from '../lib/menu.js';
 import { wooView } from '../lib/wooView.js';
 import { shownSlot } from '../../web/src/lib/slots.js';
 import { findPaidOrders, isCloverConfigured } from './clover.js';
@@ -290,6 +290,7 @@ export function toStaffOrder(row, payments = []) {
       code: it.code || '',
       ...(it.custom ? { custom: it.custom } : {}), // 'dish' | 'drink' | 'alcohol': typed in by staff
       ...(it.liquor ? { liquor: true } : {}), // own tax
+      ...(isOther(it) ? { other: true } : {}), // side or drink: the kitchen's OTHER block
       name: it.free ? `${it.name} (FREE)` : it.name,
       price: toDollars(it.price_cents), // per unit, options included
       qty: it.qty,

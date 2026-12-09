@@ -90,10 +90,8 @@ const isTouch = () => window.matchMedia('(hover: none)').matches;
 
 // Kitchen short names ("short" in data/menu.json): bold on top, full name underneath.
 // Looked up by menu id, or by the dish name for ticket / order lines that only kept the name.
-function shortOf(idOrName) {
-  const item = typeof idOrName === 'number' ? S.byId.get(idOrName) : S.byName.get(String(idOrName || '').toLowerCase());
-  return item?.short || '';
-}
+const menuItem = (idOrName) => (typeof idOrName === 'number' ? S.byId.get(idOrName) : S.byName.get(String(idOrName || '').toLowerCase()));
+const shortOf = (idOrName) => menuItem(idOrName)?.short || '';
 // Gluten free lines get a solid "GF" badge before the dish and a coloured option, on every staff screen
 // and receipt. Found by text, so website, POS and WordPress orders all match ("Gluten free", "GF", "Option: Gluten free").
 const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
@@ -102,9 +100,9 @@ const GF_BADGE = '<span class="gfline" title="Gluten free">GF</span> ';
 const modHtml = (n, extra = '') => (gfText(n) ? `<span class="gfopt">${esc(n)}${extra}</span>` : esc(n) + extra);
 function dishHtml(name, idOrName = name, cls = 'dn', gf = false) {
   const short = shortOf(idOrName), full = shortName(name);
-  const badge = gf ? GF_BADGE : '';
-  return short ? `<span class="${cls}"><b class="dn-short">${badge}${esc(short)}</b><span class="dn-full">${esc(full)}</span></span>`
-    : `<span class="${cls}"><b class="dn-short">${badge}${esc(full)}</b></span>`;
+  const badge = gf ? GF_BADGE : '', zhName = menuItem(idOrName)?.zh, zh = zhName ? `<span class="dn-zh" lang="zh-Hans">${esc(zhName)}</span>` : '';
+  return short ? `<span class="${cls}"><b class="dn-short">${badge}${esc(short)}</b><span class="dn-full">${esc(full)}</span>${zh}</span>`
+    : `<span class="${cls}"><b class="dn-short">${badge}${esc(full)}</b>${zh}</span>`;
 }
 
 // Order numbers as staff say them: WooCommerce imports show the WordPress number (#2565).

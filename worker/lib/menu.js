@@ -4,6 +4,7 @@
 // so website pricing and coupons use getMenuItem, and staff code uses getPosItem (both lists).
 import menuData from '../../data/menu.json' with { type: 'json' };
 import posData from '../../data/pos-menu.json' with { type: 'json' };
+import zhNames from '../../data/zh-names.json' with { type: 'json' };
 import { toCents } from './util.js';
 
 const MENU = menuData.menu;
@@ -12,6 +13,8 @@ const BY_ID = new Map(MENU.map((item) => [item.id, item]));
 const POS_BY_ID = new Map(posData.menu.map((item) => [item.id, item]));
 
 export const getMenu = () => MENU;
+// Chinese dish names of the paper menu "Traditional Chinese Dishes" (menu id → name): staff screens and kitchen slip only.
+export const getZhNames = () => zhNames;
 export const getPosOnlyMenu = () => posData.menu;
 export const getPosItem = (id) => getMenuItem(id) || POS_BY_ID.get(Number(id)) || null;
 
@@ -28,6 +31,8 @@ const lastRank = (it) => {
   if (cat) return item.liquor ? 3 : cat === 'Alcohol' || cat === 'Drinks' ? 2 : cat === 'Sides & Sauces' ? 1 : 0;
   return /^D\d/.test(it.name || '') ? 2 : /^O\d/.test(it.name || '') ? 1 : 0;
 };
+// The kitchen sees sides, drinks and utensils in one block, OTHER, below the dishes (owner, 2026-12).
+export const isOther = (it) => lastRank(it) > 0;
 export const inSlipOrder = (items) => [...items].sort((a, b) => lastRank(a) - lastRank(b));
 
 export const priceCents = (item) => toCents(item.price);

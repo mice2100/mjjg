@@ -3,7 +3,8 @@
 // change both together. The kitchen ticket has large dish names and no prices.
 // The printer only has Latin characters: everything else is replaced, and all text is escaped here.
 
-import { getMenu, getPosItem } from '../lib/menu.js';
+import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
+import { getMenu, getPosItem, getZhNames, isOther } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
 import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
@@ -149,6 +150,12 @@ class Slip {
     });
     return this;
   }
+  // A Chinese dish name, as a picture: the printer's font has no Chinese (tools/make_zh_names.py).
+  zh(name) {
+    const b = zhBitmaps[name];
+    if (b) this.style().out.push(`<image width="${b.w}" height="${b.h}" color="color_1" align="left" mode="mono">${b.data}</image>`);
+    return this;
+  }
   liquorHead(rule) { if (rule) this.gap(6).rule(); return this.line('ALCOHOL', { align: 'center', em: true, rev: true }).gap(6); }
   gap(dots = 12) { this.out.push(`<feed unit="${dots}"/>`); return this; }
   done() { return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${this.out.join('')}<feed line="1"/><cut type="feed"/></epos-print>`; }
@@ -237,6 +244,14 @@ function slipDish(it) {
 const missingChoice = (it) => (/ Low Mein or Shanghai Noodles$/.test(it.name) ? 'LM or SH'
   : [92, 94].includes(it.id) && !(it.mods || []).some((m) => KITCHEN_MOD[m]) ? 'CKB or S/S PK' : '');
 
+// Chinese names: every dish that has one at the table; on takeout only the dishes of the Chinese menu, so the
+// others stay as short as the kitchen writes them.
+const ZH_CATEGORIES = ['Traditional Chinese Food & Specialties', 'Pre-Order Only'];
+function slipZh(it, o) {
+  const item = it.id != null ? getPosItem(it.id) : menuByName(it.name);
+  return item && (o.delivery_type === 'dinein' || ZH_CATEGORIES.includes(item.category)) ? getZhNames()[item.id] : '';
+}
+
 /** Kitchen slip, printed once per order (owner, 2026-12): short names only, no dish prices, no
  *  set-dinner contents; deliveries end with the amounts for the driver. Later changes are not printed: staff correct the paper by hand. t: toTicket shape. */
 export function ticketXml(t, o, { again = false } = {}) {
@@ -254,16 +269,21 @@ export function ticketXml(t, o, { again = false } = {}) {
   const notes = [o.customer_notes, t.note].filter(Boolean);
   const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
   if (notes.length) { note(); s.rule(); }
-  const liquorAt = t.items.findIndex((it) => it.liquor);
+  // Sides, drinks and utensils in one block below the dishes; alcohol says so.
+  const firstOther = t.items.findIndex(isOther), utensils = o.utensils || [];
+  const otherHead = (rule) => { if (rule) s.gap(10).rule(); s.line('OTHER', { ...mid, align: 'center', rev: true }).gap(6); };
   t.items.forEach((it, i) => {
-    if (i === liquorAt) s.liquorHead(i > 0);
+    if (i === firstOther) otherHead(i > 0);
     else if (i) s.gap(10);
     s.dish(it.qty, isGf(it), slipDish(it), '', big);
+    s.zh(slipZh(it, o));
+    if (it.liquor) s.indent('(ALCOHOL)', mid, 6);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, mid);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, mid);
   });
-  for (const u of o.utensils || []) s.gap(10).dish(u.qty, false, u.name, '', big);
+  if (utensils.length && firstOther < 0) otherHead(true);
+  utensils.forEach((u, i) => { if (i || firstOther >= 0) s.gap(10); s.dish(u.qty, false, u.name, '', big); });
   if (notes.length) { s.rule(); note(); }
   // Deliveries: the kitchen slips are used to settle with the driver at the end of the day (owner, 2026-12).
   if (o.delivery_type === 'delivery') {

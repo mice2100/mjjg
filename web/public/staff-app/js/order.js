@@ -164,7 +164,7 @@ function choicesModal() {
   const rows = list.map((m) => {
     const out = S.sold.has(m.id);
     return `<button type="button" class="choice ${out ? 'out' : ''}" data-act="pickChoice" data-id="${m.id}" ${out ? 'disabled' : ''}>
-      <span><b>${esc(m.choice)}</b>${m.short ? `<small>${esc(m.short)}</small>` : ''}</span>
+      <span><b>${esc(m.choice)}${m.zh ? ` <span lang="zh-Hans">${esc(m.zh)}</span>` : ''}</b>${m.short ? `<small>${esc(m.short)}</small>` : ''}</span>
       <span class="num">${out ? 'Sold out' : $m(m.price)}</span></button>`;
   }).join('');
   return sheet(`${first.code ? `<span class="tcode" style="font-size:16px">${esc(first.code)}</span> ` : ''}${esc(shortName(U.choices))}`,
@@ -391,7 +391,7 @@ function itemModal() {
   const discChips = [['none', 'No discount'], ['pct', '% off'], ['amt', '$ off'], ['comp', 'Comp (free)']]
     .map(([k, n]) => `<button type="button" class="chip ${M.dt === k ? 'on' : ''}" data-act="mdt" data-t="${k}">${n}</button>`).join('');
   const combo = (S.combos.get(item.id) || []).map((c) => `<li>${c.qty}× ${esc(shortName(c.name))}</li>`).join('');
-  return sheet(`${item.code ? `<span class="tcode" style="font-size:16px">${esc(item.code)}</span> ` : ''}${esc(shortName(item.name))}`,
+  return sheet(`${item.code ? `<span class="tcode" style="font-size:16px">${esc(item.code)}</span> ` : ''}${esc(shortName(item.name))}${item.zh ? ` <span lang="zh-Hans">${esc(item.zh)}</span>` : ''}`,
     `${esc(item.category)} · ${$m(item.price)}`,
     `${combo ? `<div><div class="eyebrow">Includes</div><ul class="inclist">${combo}</ul></div>` : ''}
      ${groups}

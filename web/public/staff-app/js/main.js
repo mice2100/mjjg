@@ -412,6 +412,7 @@ async function loadReference() {
     api('GET', `${API}/combos`),
   ]);
   S.menu = [...(menu.menu || []), ...(settings.pos_menu || [])]; // pos_menu: dine-in menu and drinks, not on the website
+  for (const i of S.menu) i.zh = settings.zh_names?.[i.id] || ''; // Chinese menu: staff screens and kitchen slip only
   S.byId = new Map(S.menu.map((i) => [i.id, i]));
   S.byName = new Map(S.menu.map((i) => [i.name.toLowerCase(), i]));
   // Sidebar order chosen by the owner; categories not listed go last.

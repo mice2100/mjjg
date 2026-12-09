@@ -13,7 +13,7 @@ function kitchenTickets() {
     .filter((o) => !o.ticketed && o.status !== 'cancelled' && (o.status === 'pending' || Date.now() - Date.parse(o.closed_at || o.updated_at) < 3 * 3600000))
     .map((o) => ({
       id: 'o:' + o.id, order_id: o.id, order: o, kind: 'NEW', whole: true, note: '',
-      items: o.items.map((it) => ({ id: it.id, qty: it.qty, name: it.name, mods: (it.mods || []).map((m) => m.n), note: it.note || '', components: it.components || [] })),
+      items: o.items.map((it) => ({ id: it.id, other: it.other, liquor: it.liquor, qty: it.qty, name: it.name, mods: (it.mods || []).map((m) => m.n), note: it.note || '', components: it.components || [] })),
       voids: [], created_at: o.created_at, done_at: o.status === 'pending' ? null : o.closed_at || o.updated_at,
     }));
   return [...real, ...whole];
@@ -22,7 +22,10 @@ function kitchenTickets() {
 function ticketHtml(t) {
   const o = t.order, m = mins(t.created_at), age = t.done_at ? '' : m >= 15 ? 'age-late' : m >= 10 ? 'age-warn' : '';
   const kl = { NEW: 'NEW', ADD: 'ADD-ON', VOID: 'VOID', CHANGE: 'CHANGE' }[t.kind];
-  const items = t.items.map((e) => `<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name, e.id ?? e.name, 'dn', isGfLine(e))}
+  // Sides, drinks and utensils in one block below the dishes; alcohol says so (same as the kitchen slip).
+  const otherAt = t.items.findIndex((e) => e.other), otherHead = '<li class="tk-other">Other</li>';
+  const items = t.items.map((e, i) => `${i === otherAt ? otherHead : ''}<li class="tk-item"><b>${e.qty}×</b> ${dishHtml(e.name, e.id ?? e.name, 'dn', isGfLine(e))}
+      ${e.liquor ? '<div class="tk-mods">(Alcohol)</div>' : ''}
       ${e.mods.length ? `<div class="tk-mods">${e.mods.map((n) => modHtml(n)).join(', ')}</div>` : ''}
       ${(e.components || []).map((c) => `<div class="tk-comp">↳ ${c.qty * e.qty}× ${esc(shortName(c.name))}</div>`).join('')}
       ${e.note ? `<div class="tk-note">** ${esc(e.note)}</div>` : ''}</li>`).join('');
@@ -38,7 +41,7 @@ function ticketHtml(t) {
       <div class="tk-sub"><span>${esc(orderLabel(o))}</span><span class="kind ${t.kind}">${kl}</span></div>
       <div class="tk-sub"><span>${sourceTag(o)} ${o.delivery_type !== 'dinein' && o.delivery_time_slot ? esc(o.delivery_time_slot) : ''}</span><span>${fmtTime(t.created_at)}</span></div>
     </header>
-    <ul>${t.note ? `<li class="chg">!! ${esc(t.note)}</li>` : ''}${notes}${items}${utensils}${voids ? `<li class="muted">— VOID —</li>${voids}` : ''}</ul>
+    <ul>${t.note ? `<li class="chg">!! ${esc(t.note)}</li>` : ''}${notes}${items}${utensils && otherAt < 0 ? otherHead : ''}${utensils}${voids ? `<li class="muted">— VOID —</li>${voids}` : ''}</ul>
     <footer><span class="ttype">${(TYPES[o.delivery_type] || '').toUpperCase()}</span>${pay}
       ${t.whole && !isPos(o) && !o.received_at && !t.done_at ? `<button class="btn sm accent" data-act="received" data-id="${esc(o.id)}">Received</button>` : ''}
       ${!can.bump && !t.whole ? '' : t.done_at ? `<button class="btn sm" data-act="recall" data-id="${doneId}" data-whole="${t.whole ? 1 : 0}">Recall</button>`

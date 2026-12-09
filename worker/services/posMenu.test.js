@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, inSlipOrder } from '../lib/menu.js';
+import bitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
+import { getMenu, getMenuItem, getPosItem, getPosOnlyMenu, getZhNames, inSlipOrder } from '../lib/menu.js';
 import { toStaffOrder } from './orders.js';
 import { receiptXml, ticketXml } from './receipt.js';
 import { resolveItems } from './pricing.js';
@@ -46,7 +47,7 @@ test('alcohol stands below the drinks', () => {
   assert.deepEqual(inSlipOrder([{ id: BEER }, { id: COFFEE }, { id: 110 }, { id: 201 }]).map((i) => i.id), [201, 110, COFFEE, BEER]);
 });
 
-test('receipts total food & drinks and alcohol apart; the kitchen slip has an alcohol block', () => {
+test('receipts total food & drinks and alcohol apart; the kitchen slip has one OTHER block', () => {
   const order = (raw, orderDiscount) => {
     const { lines } = priceLines(raw, []);
     return toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: 'dinein', created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify(lines), ...staffTotals(lines, { deliveryType: 'dinein', orderDiscount }) });
@@ -61,5 +62,21 @@ test('receipts total food & drinks and alcohol apart; the kitchen slip has an al
   }
   assert.equal(order([{ id: TRUFFLE, qty: 1 }]).split, undefined);
   const t = { created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) };
-  assert.match(ticketXml(t, o), /Corona Zero[^]*ALCOHOL[^]*Budweiser/);
+  assert.match(ticketXml(t, o), /OTHER[^]*Corona Zero[^]*Budweiser[^]*\(ALCOHOL\)/);
+  assert.equal(ticketXml(t, o).match(/OTHER/g).length, 1);
+});
+
+test('Chinese names: known dishes, each drawn for the printer, on the kitchen slip only', () => {
+  for (const [id, name] of Object.entries(getZhNames())) {
+    assert.ok(getPosItem(id), id);
+    const b = bitmaps[name];
+    assert.ok(b && b.w <= 504 && b.w % 8 === 0, `run tools/make_zh_names.py: ${name}`);
+    assert.equal(Buffer.from(b.data, 'base64').length, (b.w / 8) * b.h);
+  }
+  const images = (type, id) => {
+    const o = toStaffOrder({ id: 'ORD-1', source: 'Walk-in', delivery_type: type, created_at: '2026-12-09T00:20:00Z', items_json: JSON.stringify([{ id, name: getPosItem(id).name, qty: 1, price_cents: 100 }]) });
+    assert.doesNotMatch(receiptXml(o, 'customer'), /<image/);
+    return (ticketXml({ created_at: o.created_at, items: o.items.map((i) => ({ ...i, mods: [] })) }, o).match(/<image/g) || []).length;
+  };
+  assert.deepEqual([images('dinein', 42), images('pickup', 42), images('pickup', 78), images('dinein', 15)], [1, 0, 1, 0]);
 });
