@@ -317,6 +317,7 @@ async function startGo(reorderIdx = null) {
   if (Object.keys(startErrors()).length) { renderModal(); return; }
   const fields = { type: s.type, name: s.name.trim(), phone: s.phone, addr: s.type === 'delivery' ? startAddress() : '', place: startPlace(), notes: s.notes.trim(), dnote: s.dnote.trim(), skip: s.skip ? s.skipNo : '' };
   if (s.edit) {
+    if (staysDineIn(U.draft, s.type)) return;
     if (s.type !== U.draft.type && S.slots.isQuickTime(U.draft.slot)) U.draft.slot = ''; // 20 min is for pickup only
     Object.assign(U.draft, fields);
     touch();
@@ -341,6 +342,7 @@ function copyOrder(o) {
       || S.menu.find((m) => line.code && m.code && m.code.toUpperCase() === String(line.code).toUpperCase())
       || S.menu.find((m) => shortName(m.name).toLowerCase() === shortName(line.name).toLowerCase());
     if (!item || S.sold.has(item.id)) { missing.push(shortName(line.name) + (item ? ' (sold out)' : '')); continue; }
+    if (item.dine_in && U.draft.type !== 'dinein') { missing.push(shortName(line.name) + ' (dine-in only)'); continue; }
     const valid = (line.mods || []).filter((m) => groupsFor(item.id).some((g) => g.id === m.g && g.options.some((op) => op.name === m.n)));
     addLine(item, valid.map((m) => ({ g: m.g, n: m.n })), line.note || '', line.qty);
   }

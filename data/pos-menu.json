@@ -1,0 +1,248 @@
+{
+  "menu": [
+    {
+      "id": 201,
+      "code": "",
+      "name": "Xihu Beef Soup",
+      "price": 14.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 202,
+      "code": "",
+      "name": "Ultimate Hawaiian Fried Rice",
+      "price": 16.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 203,
+      "code": "",
+      "name": "Scramble Eggs with Tomato Sauce",
+      "price": 15.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 204,
+      "code": "",
+      "name": "Broccoli with Garlic Sauce",
+      "price": 14.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 205,
+      "code": "",
+      "name": "Sliced Beef in Chili Oil",
+      "price": 25.95,
+      "category": "Traditional Chinese Food & Specialties",
+      "spicy": true,
+      "dine_in": true
+    },
+    {
+      "id": 206,
+      "code": "",
+      "name": "Basa Fish Fillet Tofu Pot",
+      "price": 18.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 207,
+      "code": "",
+      "name": "Shrimps with Sugar Pea",
+      "price": 17.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 208,
+      "code": "",
+      "name": "Butter Garlic Shrimp",
+      "price": 23.95,
+      "category": "Traditional Chinese Food & Specialties"
+    },
+    {
+      "id": 211,
+      "code": "",
+      "name": "Cantonese Poached Chicken",
+      "price": 38,
+      "category": "Pre-Order Only"
+    },
+    {
+      "id": 212,
+      "code": "",
+      "name": "Fried Chicken",
+      "price": 38,
+      "category": "Pre-Order Only"
+    },
+    {
+      "id": 213,
+      "code": "",
+      "name": "Salt Baked Chicken",
+      "price": 38,
+      "category": "Pre-Order Only"
+    },
+    {
+      "id": 214,
+      "code": "",
+      "name": "Truffle Shredded Chicken",
+      "price": 48,
+      "category": "Pre-Order Only"
+    },
+    {
+      "id": 215,
+      "code": "",
+      "name": "Roast Duck",
+      "price": 50,
+      "category": "Pre-Order Only"
+    },
+    {
+      "id": 221,
+      "code": "",
+      "name": "Pop 1L Bottle",
+      "price": 4,
+      "category": "Drinks"
+    },
+    {
+      "id": 222,
+      "code": "",
+      "name": "Pop 2L Bottle",
+      "price": 6,
+      "category": "Drinks"
+    },
+    {
+      "id": 223,
+      "code": "",
+      "name": "Juice",
+      "price": 2,
+      "category": "Drinks"
+    },
+    {
+      "id": 224,
+      "code": "",
+      "name": "Tea (Bottomless)",
+      "price": 2.5,
+      "category": "Drinks"
+    },
+    {
+      "id": 225,
+      "code": "",
+      "name": "Coffee (Bottomless)",
+      "price": 2.5,
+      "category": "Drinks"
+    },
+    {
+      "id": 231,
+      "code": "",
+      "name": "Budweiser",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 232,
+      "code": "",
+      "name": "Bud Light",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 233,
+      "code": "",
+      "name": "Coors Light",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 234,
+      "code": "",
+      "name": "Molson Canadian",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 235,
+      "code": "",
+      "name": "Kokanee",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 236,
+      "code": "",
+      "name": "Pilsner",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 237,
+      "code": "",
+      "name": "Heineken",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 238,
+      "code": "",
+      "name": "Corona Zero",
+      "price": 6.75,
+      "category": "Alcohol",
+      "dine_in": true
+    },
+    {
+      "id": 241,
+      "code": "",
+      "name": "House Wine - Red",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 242,
+      "code": "",
+      "name": "House Wine - White",
+      "price": 6.75,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 243,
+      "code": "",
+      "name": "Classic Cocktail",
+      "price": 7.5,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 244,
+      "code": "",
+      "name": "Highball Cocktail - 1 Shot",
+      "price": 7.5,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    },
+    {
+      "id": 245,
+      "code": "",
+      "name": "Highball Cocktail - 2 Shots",
+      "price": 12.5,
+      "category": "Alcohol",
+      "liquor": true,
+      "dine_in": true
+    }
+  ]
+}

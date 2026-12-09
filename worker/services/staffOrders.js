@@ -2,18 +2,18 @@
 //
 // A POS order is created by the staff app with `lines` (not the website's `items`):
 //   {uid, id, qty, mods:[{g, n}], note, disc:{t:'pct'|'amt', v}}
-// A dish or drink that is not on the menu is typed in by staff: {uid, custom:'dish'|'drink', name, price, qty, note}.
+// A dish or drink that is not on the menu is typed in by staff: {uid, custom:'dish'|'drink'|'alcohol', name, price, qty, note}.
 // That is the only price taken from a request (staff only, dollars, checked in customItem).
 // For the rest the browser sends only ids, quantities, chosen options and staff discounts. Every price
-// below comes from data/menu.json and option_groups, so the server still decides prices.
+// below comes from data/menu.json, data/pos-menu.json and option_groups, so the server still decides prices.
 //
 // While status = 'pending' the order is open: staff can add or remove lines, move it to
 // another table and take payments. "Send to kitchen" creates a kitchen ticket with what
 // changed since the last send (NEW, ADD, VOID or CHANGE).
 
 import { HttpError } from '../lib/http.js';
-import { getMenuItem, inSlipOrder, priceCents } from '../lib/menu.js';
-import { MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
+import { getPosItem, inSlipOrder, priceCents } from '../lib/menu.js';
+import { LCT_PERCENT, LIQUOR_GST_PERCENT, MAX_QTY_PER_LINE, deliveryFeeCents, cleanText, normalizePhone, nowIso, taxOn, toCents } from '../lib/util.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { loadComboMap, withComponents } from './combos.js';
 import { assertAvailable, listOptionGroups, resolveMods } from './options.js';
@@ -53,7 +53,13 @@ function customItem(raw) {
   if (/[^\u0020-\u024f\u2010-\u2026]/.test(name)) throw new HttpError(400, 'Type the name in English: the printer cannot print other characters.');
   const price = toCents(raw.price);
   if (!(price > 0 && price <= MAX_CUSTOM_CENTS)) throw new HttpError(400, `Enter a price for ${name}.`);
-  return { id: null, code: '', name, custom: raw.custom === 'drink' ? 'drink' : 'dish', price_cents: price };
+  const kind = ['drink', 'alcohol'].includes(raw.custom) ? raw.custom : 'dish';
+  return { id: null, code: '', name, custom: kind, liquor: kind === 'alcohol', price_cents: price };
+}
+// Alcohol, and dishes the menu sells only at the table.
+export function assertDineIn(lines, deliveryType) {
+  const l = deliveryType === 'dinein' ? null : lines.find((x) => x.liquor || getPosItem(x.id)?.dine_in);
+  if (l) throw new HttpError(400, `${l.name} is for dine-in only.`);
 }
 const sameDish = (a, b) => a.id === b.id && (a.id != null || a.name === b.name);
 
@@ -71,7 +77,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
   const voids = [];
   for (const raw of rawLines) {
     const custom = raw?.custom ? customItem(raw) : null;
-    const item = custom || getMenuItem(raw?.id);
+    const item = custom || getPosItem(raw?.id);
     if (!item) throw new HttpError(400, `Unknown menu item: ${raw?.id}`);
     const qty = Math.floor(Number(raw?.qty));
     if (!(qty >= 1 && qty <= MAX_QTY_PER_LINE)) throw new HttpError(400, `Invalid quantity for ${item.name}`);
@@ -97,6 +103,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
       code: item.code,
       name: item.name,
       ...(custom ? { custom: custom.custom } : {}),
+      ...(item.liquor ? { liquor: true } : {}), // own tax (staffTotals)
       base_cents: base,
       price_cents: unit,
       qty,
@@ -122,7 +129,11 @@ export function staffTotals(lines, { deliveryType, deliveryPlace, orderDiscount 
   const orderDisc = discountCents(orderDiscount, afterItems);
   const discount = itemDiscount + orderDisc;
   const fee = deliveryFeeCents(deliveryType, deliveryPlace);
-  const tax = taxOn(subtotal - discount); // staff discounts are on food; the delivery fee is not taxed
+  // Alcohol is taxed apart; an order discount is shared between food and alcohol by price. The delivery fee is not taxed.
+  const liquorItems = lines.reduce((sum, l) => sum + (l.liquor ? l.price_cents * l.qty - l.disc_cents : 0), 0);
+  const liquor = liquorItems && liquorItems - Math.round((orderDisc * liquorItems) / afterItems);
+  const liquorGst = Math.round((liquor * LIQUOR_GST_PERCENT) / 100), lct = Math.round((liquor * LCT_PERCENT) / 100);
+  const tax = taxOn(subtotal - discount - liquor) + liquorGst + lct;
   return {
     subtotal_cents: subtotal,
     item_discount_cents: itemDiscount,
@@ -130,6 +141,8 @@ export function staffTotals(lines, { deliveryType, deliveryPlace, orderDiscount 
     discount_cents: discount,
     delivery_fee_cents: fee,
     tax_cents: tax,
+    liquor_gst_cents: liquorGst,
+    lct_cents: lct,
     total_cents: subtotal - discount + fee + tax,
   };
 }
@@ -242,6 +255,7 @@ export async function createStaffOrder(db, body) {
   const groups = await listOptionGroups(db);
   const { lines } = priceLines(body.lines, groups);
   if (!lines.length) throw new HttpError(400, 'Add at least one item.');
+  assertDineIn(lines, deliveryType);
   await checkAdded(db, lines);
   const orderDiscount = normalizeDiscount(body.discount);
   const deliveryPlace = staffPlace(body.delivery_place, cust.address);
@@ -270,8 +284,9 @@ export async function createStaffOrder(db, body) {
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
            delivery_fee_cents, tax_cents, tip_cents, total_cents, table_id, guests,
-           staff_discount_json, created_at, updated_at, delivery_note, payment_status, skip_no, cutlery, chopsticks)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           staff_discount_json, created_at, updated_at, delivery_note, payment_status, skip_no, cutlery, chopsticks,
+           liquor_gst_cents, lct_cents)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, deliveryType, customerId, cust.name, cust.phone || null, cust.address || null,
@@ -281,7 +296,7 @@ export async function createStaffOrder(db, body) {
         totals.tax_cents, totals.total_cents, tableId, guests,
         orderDiscount ? JSON.stringify(orderDiscount) : null, at, at,
         deliveryType === 'delivery' ? cleanText(body.delivery_note, 200) || null : null, paymentStatus, skipNo,
-        skipNo ? count(body.cutlery) : 0, skipNo ? count(body.chopsticks) : 0
+        skipNo ? count(body.cutlery) : 0, skipNo ? count(body.chopsticks) : 0, totals.liquor_gst_cents, totals.lct_cents
       ),
     ...afterOrderChange(db, { status: 'pending', payment_status: paymentStatus, delivery_type: deliveryType,
       delivery_address: cust.address, created_at: at }, customerId),
@@ -329,6 +344,7 @@ export async function updateStaffOrder(db, id, body) {
   const groups = await listOptionGroups(db);
   const { lines, voids } = body.lines ? priceLines(body.lines, groups, prevLines) : { lines: prevLines, voids: [] };
   if (!lines.length) throw new HttpError(400, 'An order needs at least one item. Cancel it instead.');
+  assertDineIn(lines, deliveryType);
   if (body.lines) await checkAdded(db, lines, prevLines);
   const orderDiscount = body.discount !== undefined ? normalizeDiscount(body.discount) : parse(row.staff_discount_json, null);
   const deliveryPlace = staffPlace(body.delivery_place, cust.address);
@@ -364,7 +380,7 @@ export async function updateStaffOrder(db, id, body) {
         `UPDATE orders SET delivery_type = ?, customer_id = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
            customer_notes = ?, delivery_time_slot = ?, items_json = ?, subtotal_cents = ?, discount_cents = ?, delivery_fee_cents = ?,
            tax_cents = ?, total_cents = ?, table_id = ?, guests = ?, staff_discount_json = ?, pending_voids_json = ?,
-           delivery_note = ?, skip_no = ?, cutlery = ?, chopsticks = ?, updated_at = ?
+           delivery_note = ?, skip_no = ?, cutlery = ?, chopsticks = ?, liquor_gst_cents = ?, lct_cents = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`
       )
       .bind(
@@ -379,7 +395,8 @@ export async function updateStaffOrder(db, id, body) {
         orderDiscount ? JSON.stringify(orderDiscount) : null,
         body.send || !pendingVoids.length ? null : JSON.stringify(pendingVoids),
         deliveryType !== 'delivery' ? null : body.delivery_note !== undefined ? cleanText(body.delivery_note, 200) || null : row.delivery_note,
-        skipNo, skipNo ? count(body.cutlery ?? row.cutlery) : 0, skipNo ? count(body.chopsticks ?? row.chopsticks) : 0, at, id
+        skipNo, skipNo ? count(body.cutlery ?? row.cutlery) : 0, skipNo ? count(body.chopsticks ?? row.chopsticks) : 0,
+        totals.liquor_gst_cents, totals.lct_cents, at, id
       )
   );
   if (ticket) batch.push(ticket);

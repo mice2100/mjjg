@@ -18,6 +18,10 @@ export const toDollars = (cents) => Math.round(Number(cents || 0)) / 100;
 // Tax is charged on food only: (subtotal - food discounts). Delivery fees and tips are not taxed.
 export const taxOn = (taxableCents) => Math.round((Math.max(0, taxableCents) * TAX_RATE_PERCENT) / 100);
 
+// Alcohol has no PST: GST 5% + Liquor Consumption Tax 10%, both on the price before tax (Saskatchewan PST-33, LCT-1).
+export const LIQUOR_GST_PERCENT = 5;
+export const LCT_PERCENT = 10;
+
 export const normalizePhone = (raw) => {
   const digits = String(raw || '').replace(/\D/g, '');
   // Drop North American country code so '+1 306…' and '306…' match.

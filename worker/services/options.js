@@ -5,7 +5,7 @@
 // browser. Sold-out dishes are refused by every channel until staff mark them available.
 
 import { HttpError } from '../lib/http.js';
-import { getMenuItem } from '../lib/menu.js';
+import { getPosItem } from '../lib/menu.js';
 import { cleanText, nowIso } from '../lib/util.js';
 
 export const MAX_OPTIONS = 30;
@@ -30,7 +30,7 @@ const toGroup = (row) => ({
 });
 
 // Groups only staff can pick (POS); the website neither shows nor accepts them.
-export const STAFF_ONLY_GROUPS = ['requests'];
+export const STAFF_ONLY_GROUPS = ['requests', 'coffee'];
 export const customerGroups = (groups) => groups.filter((g) => !STAFF_ONLY_GROUPS.includes(g.id));
 
 export async function listOptionGroups(db) {
@@ -64,7 +64,7 @@ export function normalizeGroup(raw) {
   if (!options.length) throw new HttpError(400, 'Add at least one option.');
   if (options.length > MAX_OPTIONS) throw new HttpError(400, `A group can have at most ${MAX_OPTIONS} options.`);
   if (!Array.isArray(raw?.item_ids)) throw new HttpError(400, 'item_ids must be a list');
-  const itemIds = [...new Set(raw.item_ids.map(Number))].filter((id) => getMenuItem(id)).sort((a, b) => a - b);
+  const itemIds = [...new Set(raw.item_ids.map(Number))].filter((id) => getPosItem(id)).sort((a, b) => a - b);
   return { name, min, max, options, item_ids: itemIds };
 }
 
@@ -107,7 +107,7 @@ export function resolveMods(groups, itemId, picked) {
       if (!opt) throw new HttpError(400, `"${p.n}" is not an option of ${g.name}.`);
       if (!chosen.some((c) => c.n === opt.name)) chosen.push({ g: g.id, group: g.name, n: opt.name, price_cents: opt.price_cents });
     }
-    if (chosen.length < g.min) throw new HttpError(400, `Choose ${g.name.toLowerCase()} for ${getMenuItem(itemId)?.name || 'this dish'}.`);
+    if (chosen.length < g.min) throw new HttpError(400, `Choose ${g.name.toLowerCase()} for ${getPosItem(itemId)?.name || 'this dish'}.`);
     if (chosen.length > g.max) throw new HttpError(400, `Too many choices for ${g.name}.`);
     mods.push(...chosen);
   }
@@ -126,7 +126,7 @@ export async function listSoldOut(db) {
 }
 
 export async function setSoldOut(db, itemId, soldOut, staffEmail) {
-  const item = getMenuItem(itemId);
+  const item = getPosItem(itemId);
   if (!item) throw new HttpError(404, 'Unknown menu item');
   await db
     .prepare(

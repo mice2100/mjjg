@@ -16,6 +16,7 @@ const can = { order: ROLE === 'pos', pay: ROLE === 'pos', bump: ROLE === 'kitche
 
 const TAX_PERCENT = 11; // Saskatchewan GST 5% + PST 6% (worker/lib/util.js)
 const TAX_NAME = 'GST + PST 11%';
+const LIQUOR_GST = 5, LCT = 10; // alcohol: GST + Liquor Consumption Tax, no PST (worker/lib/util.js)
 // Delivery: $7 to a house, $8 to an apartment, condo or hotel (worker/lib/util.js). Not taxed.
 const DELIVERY_FEES = { house: 700, apartment: 800 };
 const PLACES = { house: 'House', apartment: 'Apartment / hotel' };
@@ -136,8 +137,11 @@ function groupsFor(itemId) { return S.groups.filter((g) => g.item_ids.includes(i
 const isGf = (itemId) => S.groups.some((g) => g.id === 'gluten_free' && g.item_ids.includes(itemId));
 // Order screen: an extra category with every gluten free dish. Its dishes also stay in their own category.
 const GF_CAT = 'Gluten Free';
-// Other (Sides & Sauces), then Drinks, at the bottom of every order (inSlipOrder in worker/lib/menu.js).
-const lastRank = (l) => (l.custom ? (l.custom === 'drink' ? 2 : 0) : ['Sides & Sauces', 'Drinks'].indexOf(S.byId.get(l.id)?.category) + 1);
+// Other (Sides & Sauces), then Drinks, then Alcohol, at the bottom of every order (inSlipOrder in worker/lib/menu.js).
+const lastRank = (l) => (l.custom ? { drink: 2, alcohol: 3 }[l.custom] || 0 : ['Sides & Sauces', 'Drinks', 'Alcohol'].indexOf(S.byId.get(l.id)?.category) + 1);
+const isLiquor = (l) => l.custom === 'alcohol' || Boolean(S.byId.get(l.id)?.liquor);
+// Alcohol and dishes sold only at the table: the server refuses them on other orders too.
+const isDineInOnly = (l) => l.custom === 'alcohol' || Boolean(S.byId.get(l.id)?.dine_in);
 const dishesIn = (cat) => S.menu.filter((i) => (cat === GF_CAT ? isGf(i.id) : i.category === cat));
 function orderCats() {
   const cats = [...S.cats], at = cats.findIndex((c) => c.startsWith('Traditional Chinese'));
@@ -147,7 +151,7 @@ function orderCats() {
 // Open the option picker when a dish is tapped: a required choice, or options that cost extra (extra people).
 // Tapping a dish opens its options when a choice is required or priced, and for spice level and
 // gluten free (so staff ask the customer). Requests stay on the line's edit window.
-const ASK_GROUPS = ['spice', 'gluten_free'];
+const ASK_GROUPS = ['spice', 'gluten_free', 'coffee'];
 const asksOptions = (itemId) => groupsFor(itemId).some((g) => g.min > 0 || ASK_GROUPS.includes(g.id) || g.options.some((o) => o.price_cents > 0));
 function modPriceCents(m) {
   const g = S.groups.find((x) => x.id === m.g);
@@ -168,11 +172,18 @@ function draftTotals(d) {
   const after = sub - itemDisc;
   const orderDisc = discCents(d.disc, after);
   const fee = d.type === 'delivery' ? DELIVERY_FEES[d.place] ?? DELIVERY_FEES.house : 0;
-  const tax = Math.round((Math.max(0, after - orderDisc) * TAX_PERCENT) / 100); // food only
+  const liquorItems = d.lines.reduce((s, l) => s + (isLiquor(l) ? netCents(l) : 0), 0);
+  const liquor = liquorItems && liquorItems - Math.round((orderDisc * liquorItems) / after);
+  const liquorGst = Math.round((liquor * LIQUOR_GST) / 100), lct = Math.round((liquor * LCT) / 100);
+  const foodTax = Math.round((Math.max(0, after - orderDisc - liquor) * TAX_PERCENT) / 100); // food only
+  const tax = foodTax + liquorGst + lct;
   const total = after - orderDisc + fee + tax;
   const paid = d.paid || 0;
-  return { sub, itemDisc, after, orderDisc, fee, tax, total, paid, balance: total - paid };
+  return { sub, itemDisc, after, orderDisc, fee, tax, foodTax, liquorGst, lct, total, paid, balance: total - paid };
 }
+
+// Tax lines of an order: [name, cents]. Alcohol has its own two.
+const taxRows = (food, gst, lct) => [...(food || !lct ? [[TAX_NAME, food]] : []), ...(lct ? [[`Alcohol GST ${LIQUOR_GST}%`, gst], [`Alcohol LCT ${LCT}%`, lct]] : [])];
 
 // ---------- server ----------
 async function api(method, path, body) {

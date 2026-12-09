@@ -3,7 +3,7 @@
 // change both together. The kitchen ticket has large dish names and no prices.
 // The printer only has Latin characters: everything else is replaced, and all text is escaped here.
 
-import { getMenu, getMenuItem } from '../lib/menu.js';
+import { getMenu, getPosItem } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
 import { isPreOrder, isQuickTime, shownSlot, slotDateText } from '../../web/src/lib/slots.js';
 
@@ -27,7 +27,7 @@ function menuByName(name) {
   byName ||= new Map(getMenu().map((m) => [m.name.toLowerCase(), m]));
   return byName.get(String(name || '').toLowerCase());
 }
-const kitchenName = (id, name) => (id != null ? getMenuItem(id) : menuByName(name))?.short || '';
+const kitchenName = (id, name) => (id != null ? getPosItem(id) : menuByName(name))?.short || '';
 // Same rule as gfText / isGfLine in staff-app core.js.
 const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
 const isGf = (it) => (it.mods || []).some((m) => gfText(m.n ?? m)) || gfText(shortName(it.name));
@@ -190,10 +190,11 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   }
   const itemDisc = o.items.reduce((sum, it) => sum + Math.round((it.disc_amount || 0) * 100), 0);
   const orderDisc = Math.round(o.discount * 100) - itemDisc;
-  s.row('Food subtotal', money(o.subtotal));
+  s.row(o.lct ? 'Subtotal' : 'Food subtotal', money(o.subtotal));
   if (itemDisc) s.row('Item discounts', `-${money(itemDisc / 100)}`);
   if (orderDisc > 0) s.row(o.coupon_code ? `Coupon ${o.coupon_code}` : 'Discount', `-${money(orderDisc / 100)}`);
-  s.row('GST/PST (11%)', money(o.tax));
+  if (o.food_tax || !o.lct) s.row('GST/PST (11%)', money(o.food_tax));
+  if (o.lct) s.row('Alcohol GST (5%)', money(o.liquor_gst)).row('Alcohol LCT (10%)', money(o.lct));
   if (o.delivery_fee > 0) s.row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee));
   if (o.tip > 0) s.row('Tip', money(o.tip));
   s.rule('=').row('TOTAL', money(o.total), { em: true, h: 2 });

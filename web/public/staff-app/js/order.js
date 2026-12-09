@@ -186,14 +186,14 @@ function itemsHtml() {
     const out = S.sold.has(i.id);
     // Set dinners: what is in them, one per line, in the order the kitchen lists them.
     const combo = (S.combos.get(i.id) || []).map((c) => `<span>${c.qty > 1 ? c.qty + '× ' : ''}${esc(shortName(c.name))}</span>`).join('');
-    const opts = asksOptions(i.id);
-    return `<button class="tile ${out ? 'out' : ''}" data-act="item" data-id="${i.id}" ${out ? 'disabled aria-disabled="true"' : ''}>
+    const opts = asksOptions(i.id), away = i.dine_in && U.draft && U.draft.type !== 'dinein';
+    return `<button class="tile ${out || away ? 'out' : ''}" data-act="item" data-id="${i.id}" ${out ? 'disabled aria-disabled="true"' : ''}>
       ${i.code ? `<span class="tcode">${esc(i.code)}</span>` : ''}
       ${isGf(i.id) ? '<span class="gfmark" title="Gluten free available" aria-label="Gluten free available">GF</span>' : ''}
       ${dishHtml(i.name, i.id, 'tname')}
       ${combo ? `<span class="tdesc tlist">${combo}</span>` : ''}
       <span class="tmeta"><span>${$m(i.price)}</span>
-        <span class="tflags">${out ? '<span class="pill danger">Sold out</span>' : opts ? '<span class="pill">Options</span>' : ''}</span></span>
+        <span class="tflags">${out ? '<span class="pill danger">Sold out</span>' : away ? '<span class="pill">Dine-in only</span>' : opts ? '<span class="pill">Options</span>' : ''}</span></span>
     </button>`;
   }).join('');
 }
@@ -272,10 +272,10 @@ function orderPanel(d) {
     <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${utensils}${voids}</div>
     </div>
     <div class="totals">
-      <div class="trow"><span>Food subtotal</span><span>${$c(T.sub)}</span></div>
+      <div class="trow"><span>${T.lct ? 'Subtotal' : 'Food subtotal'}</span><span>${$c(T.sub)}</span></div>
       ${T.itemDisc ? `<div class="trow disc"><span>Item discounts</span><span>−${$c(T.itemDisc)}</span></div>` : ''}
       ${d.disc ? `<div class="trow disc"><span>Order discount (${discLabel(d.disc)}) <button class="x" data-act="clearOD" aria-label="Remove order discount">✕</button></span><span>−${$c(T.orderDisc)}</span></div>` : ''}
-      <div class="trow"><span>${TAX_NAME}</span><span>${$c(T.tax)}</span></div>
+      ${taxRows(T.foodTax, T.liquorGst, T.lct).map(([n, v]) => `<div class="trow"><span>${n}</span><span>${$c(v)}</span></div>`).join('')}
       ${T.fee ? `<div class="trow"><span>Delivery fee · ${PLACES[d.place] || PLACES.house}</span><span>${$c(T.fee)}</span></div>` : ''}
       <div class="trow big"><span>Total</span><span>${$c(T.total)}</span></div>
       ${d.skip ? '<div class="trow"><span class="muted">Our menu prices. The customer paid on Skip.</span></div>' : paidInfo}
@@ -311,7 +311,7 @@ function openCustom(lineUid = null) {
   const l = lineUid ? U.draft.lines.find((x) => x.uid === lineUid) : null;
   // A search that found nothing is usually the name.
   const typed = !l && U.q && S.search && !S.search.searchMenu(S.menu, U.q).length ? U.q.trim() : '';
-  U.ci = { uid: lineUid, sent: l ? l.sent : 0, kind: l ? l.custom : U.cat === 'Drinks' ? 'drink' : 'dish', name: l ? l.name : typed,
+  U.ci = { uid: lineUid, sent: l ? l.sent : 0, kind: l ? l.custom : U.cat === 'Drinks' ? 'drink' : U.cat === 'Alcohol' && U.draft.type === 'dinein' ? 'alcohol' : 'dish', name: l ? l.name : typed,
     price: l ? Number(l.price).toFixed(2) : '', qty: l ? l.qty : 1, note: l ? l.note : '', tried: false };
   U.modal = 'custom';
   renderModal();
@@ -326,9 +326,10 @@ function customErrors() {
 }
 function customModal() {
   const C = U.ci, e = C.tried ? customErrors() : {};
-  const kinds = [['dish', 'Dish'], ['drink', 'Drink']].map(([k, n]) => `<button type="button" class="chip ${C.kind === k ? 'on' : ''}" data-act="ciKind" data-k="${k}" aria-pressed="${C.kind === k}">${n}</button>`).join('');
+  const kinds = [['dish', 'Dish'], ['drink', 'Drink'], ...(U.draft.type === 'dinein' ? [['alcohol', 'Alcohol']] : [])].map(([k, n]) => `<button type="button" class="chip ${C.kind === k ? 'on' : ''}" data-act="ciKind" data-k="${k}" aria-pressed="${C.kind === k}">${n}</button>`).join('');
   return sheet(C.uid ? 'Edit item' : 'Type an item', 'Not on the menu',
-    `<div class="chips" role="group" aria-label="Dish or drink">${kinds}</div>
+    `<div class="chips" role="group" aria-label="Dish, drink or alcohol">${kinds}</div>
+     ${C.kind === 'alcohol' ? `<span class="muted">Dine-in only. Taxed with GST ${LIQUOR_GST}% + LCT ${LCT}%, no PST.</span>` : ''}
      <div class="field"><label for="ci-name">Name <span class="req">*</span></label><input id="ci-name" class="input" value="${esc(C.name)}" maxlength="60" autocomplete="off" data-input="ciName" ${C.sent ? 'disabled' : ''} ${e.name ? 'aria-invalid="true"' : ''}>${e.name ? `<span class="ferr">${e.name}</span>` : ''}
        ${C.sent ? '<span class="muted">The kitchen already has it. To change the name, remove it and type a new one.</span>' : ''}</div>
      <div class="field"><label for="ci-price">Price for one, before tax <span class="req">*</span></label><input id="ci-price" class="input" style="max-width:180px" inputmode="decimal" value="${esc(C.price)}" placeholder="0.00" maxlength="8" autocomplete="off" data-input="ciPrice" ${e.price ? 'aria-invalid="true"' : ''}>${e.price ? `<span class="ferr">${e.price}</span>` : ''}</div>

@@ -57,10 +57,22 @@ function closeModal() {
   renderModal();
 }
 
+// An order with alcohol or a dine-in only dish cannot become pickup or delivery.
+function staysDineIn(d, type) {
+  const l = type === 'dinein' ? null : d.lines.find(isDineInOnly);
+  if (l) toast(`${shortName(itemName(l))} is for dine-in only. Remove it first.`);
+  return Boolean(l);
+}
+
 function tapItem(id) {
   const item = S.byId.get(Number(id));
   if (!item) return;
   if (S.sold.has(item.id)) { toast(`${shortName(item.name)} is sold out`); return; }
+  if (item.dine_in && U.draft?.type !== 'dinein') {
+    if (!U.draft) { U.fan = true; render(); }
+    toast(`${shortName(item.name)} is for dine-in only${U.draft ? '' : ': start a dine-in order first'}`);
+    return;
+  }
   if (!U.draft) { openStart('pickup', { pendingItem: item.id }); return; }
   if (asksOptions(item.id)) { openItem(item.id); return; }
   addLine(item);
@@ -90,6 +102,7 @@ const A = {
   pickChoice: ({ id }) => { closeModal(); tapItem(id); },
   type: ({ t }) => {
     const d = U.draft;
+    if (staysDineIn(d, t)) return;
     if (t !== d.type && S.slots.isQuickTime(d.slot)) d.slot = '';
     d.type = t;
     if (t === 'dinein') d.source = 'Walk-in';
@@ -398,12 +411,12 @@ async function loadReference() {
     api('GET', `${API}/menu`),
     api('GET', `${API}/combos`),
   ]);
-  S.menu = menu.menu || [];
+  S.menu = [...(menu.menu || []), ...(settings.pos_menu || [])]; // pos_menu: dine-in menu and drinks, not on the website
   S.byId = new Map(S.menu.map((i) => [i.id, i]));
   S.byName = new Map(S.menu.map((i) => [i.name.toLowerCase(), i]));
   // Sidebar order chosen by the owner; categories not listed go last.
   const CAT_ORDER = ['Dinner for One', 'Family Dinners', 'Appetizers', 'Soup', 'Fried Rice', 'Noodles', 'Vegetables', 'Chicken', 'Beef',
-    'Pork', 'Seafood', 'Sides & Sauces', 'Drinks', 'Traditional Chinese Food'];
+    'Pork', 'Seafood', 'Sides & Sauces', 'Drinks', 'Alcohol', 'Traditional Chinese Food', 'Pre-Order Only'];
   const rank = (c) => { const i = CAT_ORDER.findIndex((p) => c.toLowerCase().startsWith(p.toLowerCase())); return i < 0 ? CAT_ORDER.length : i; };
   S.cats = [...new Set(S.menu.map((i) => i.category))].sort((a, b) => rank(a) - rank(b));
   S.streets = streets.streets || [];

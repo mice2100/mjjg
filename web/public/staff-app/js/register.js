@@ -168,9 +168,9 @@ function receiptHtml(o) {
   return `<div class="receipt">
     ${cust}<hr>
     ${lines || '<div class="c muted">No items</div>'}<hr>
-    ${r('Food subtotal', $m(o.subtotal))}${itemDisc ? r('Item discounts', '−' + $c(itemDisc)) : ''}
+    ${r(o.lct ? 'Subtotal' : 'Food subtotal', $m(o.subtotal))}${itemDisc ? r('Item discounts', '−' + $c(itemDisc)) : ''}
     ${orderDisc > 0 ? r(o.coupon_code ? 'Coupon ' + esc(o.coupon_code) : o.order_discount ? 'Order discount ' + discLabel(o.order_discount) : 'Discount', '−' + $c(orderDisc)) : ''}
-    ${r(TAX_NAME, $m(o.tax))}
+    ${taxRows(cents(o.food_tax), cents(o.liquor_gst), cents(o.lct)).map(([n, v]) => r(n, $c(v))).join('')}
     ${o.delivery_fee ? r(o.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', $m(o.delivery_fee)) : ''}${o.tip ? r('Tip', $m(o.tip)) : ''}${r('<b>TOTAL</b>', `<b>${$m(o.total)}</b>`)}
     ${o.payments.length ? '<hr>' + o.payments.map((p) => r(`${esc(p.label)} · ${esc(p.method.toUpperCase())}`, $m(p.amount))
       + (p.tendered != null ? r('&nbsp;&nbsp;Cash received', $m(p.tendered)) + r('&nbsp;&nbsp;Change', $m(p.change)) : '')).join('') : ''}
@@ -234,7 +234,7 @@ function checksFor(o) {
   if (mode === 'even') return splitAmounts(base, Array(n).fill(1)).map((amt, i) => ({ i, amt, items: [] }));
   const raws = Array(n).fill(0), lists = Array.from({ length: n }, () => []);
   o.items.forEach((l) => {
-    const a = assign[l.uid] ?? 'S', v = cents(l.price) * l.qty - cents(l.disc_amount);
+    const a = assign[l.uid] ?? 'S', v = (cents(l.price) * l.qty - cents(l.disc_amount)) * (l.liquor ? (100 + LIQUOR_GST + LCT) / (100 + TAX_PERCENT) : 1); // alcohol carries more tax
     if (a === 'S') for (let g = 0; g < n; g++) { raws[g] += v / n; lists[g].push(`${shortName(l.name)} (shared 1/${n})`); }
     else { const g = Math.min(+a, n - 1); raws[g] += v; lists[g].push(`${l.qty}× ${shortName(l.name)}`); }
   });

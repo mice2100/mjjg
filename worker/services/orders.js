@@ -279,7 +279,8 @@ export function toStaffOrder(row, payments = []) {
     items: inSlipOrder(items.map((it, i) => ({
       id: it.id ?? null, // menu id; null for WordPress dishes we do not have (wooView.js)
       code: it.code || '',
-      ...(it.custom ? { custom: it.custom } : {}), // 'dish' | 'drink': typed in by staff
+      ...(it.custom ? { custom: it.custom } : {}), // 'dish' | 'drink' | 'alcohol': typed in by staff
+      ...(it.liquor ? { liquor: true } : {}), // own tax
       name: it.free ? `${it.name} (FREE)` : it.name,
       price: toDollars(it.price_cents), // per unit, options included
       qty: it.qty,
@@ -302,7 +303,10 @@ export function toStaffOrder(row, payments = []) {
     delivery_place: row.delivery_type === 'delivery' ? placeOfFee(row.delivery_fee_cents) : null,
     tip: toDollars(row.tip_cents),
     payment_status: row.payment_status || 'in_store',
-    tax: toDollars(row.tax_cents),
+    tax: toDollars(row.tax_cents), // all of it: food_tax + liquor_gst + lct
+    food_tax: toDollars(row.tax_cents - (row.liquor_gst_cents || 0) - (row.lct_cents || 0)),
+    liquor_gst: toDollars(row.liquor_gst_cents || 0),
+    lct: toDollars(row.lct_cents || 0),
     total: toDollars(row.total_cents),
     table_id: row.table_id || null,
     guests: row.guests || null,

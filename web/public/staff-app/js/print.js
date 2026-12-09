@@ -58,10 +58,11 @@ function thermalHtml(o, mm, copy = 'customer') {
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
   const orderDisc = cents(o.discount) - itemDisc;
   const totals = [
-    row('Food subtotal', money(o.subtotal)),
+    row(o.lct ? 'Subtotal' : 'Food subtotal', money(o.subtotal)),
     itemDisc ? row('Item discounts', '-' + money(itemDisc / 100)) : '',
     orderDisc > 0 ? row(o.coupon_code ? `Coupon ${esc(o.coupon_code)}` : 'Discount', '-' + money(orderDisc / 100)) : '',
-    row('GST/PST (11%)', money(o.tax)),
+    o.food_tax || !o.lct ? row('GST/PST (11%)', money(o.food_tax)) : '',
+    o.lct ? row('Alcohol GST (5%)', money(o.liquor_gst)) + row('Alcohol LCT (10%)', money(o.lct)) : '',
     o.delivery_fee > 0 ? row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee)) : '',
     o.tip > 0 ? row('Tip', money(o.tip)) : '',
   ].join('');
