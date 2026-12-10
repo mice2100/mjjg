@@ -99,3 +99,22 @@ test('POS: pickup and delivery get the gift when staff add it; dine-in and Skip 
   u = await updateStaffOrder(db, o.id, { delivery_type: 'dinein', lines: [{ uid: 'a', id: GINGER_BEEF, qty: 5 }] });
   assert.deepEqual(gift(u), []);
 });
+
+test('a level can give more than one: a bigger level of the same dish sends only the extra ones', async () => {
+  const db = makeDb();
+  const rolls = { on: true, from: '', to: '', tiers: [1, 2, 3, 4].map((n) => ({ min_cents: 3000 * n, item_id: SPRING_ROLL, qty: n })) };
+  await saveGiftPromo(db, rolls);
+  assert.throws(() => cleanGiftPromo({ ...rolls, tiers: [{ min_cents: 3000, item_id: SPRING_ROLL, qty: 11 }] }));
+  const quote = await buildQuote(db, { items: [{ id: GINGER_BEEF, qty: 4 }], deliveryType: 'delivery', source: 'Web', now: NOON, wantGift: true }); // $67.80
+  assert.deepEqual([quote.gift.qty, quote.next_gift.qty, quote.next_gift.short_cents], [2, 3, 2220]);
+  const max = await buildQuote(db, { items: [{ id: GINGER_BEEF, qty: 10 }], deliveryType: 'pickup', source: 'Web', now: NOON, wantGift: true });
+  assert.deepEqual([max.gift.qty, max.next_gift], [4, null]); // never more than the top level
+  const o = await createStaffOrder(db, { delivery_type: 'pickup', customer_name: 'Test', lines: [{ uid: 'a', id: GINGER_BEEF, qty: 2 }], gift: true, send: true });
+  let u = await updateStaffOrder(db, o.id, { lines: [{ uid: 'a', id: GINGER_BEEF, qty: 4 }] });
+  let g = JSON.parse(u.items_json).find((l) => l.gift);
+  assert.deepEqual([g.qty, g.sent, JSON.parse(u.pending_voids_json || '[]')], [2, 1, []]);
+  u = await updateStaffOrder(db, o.id, { send: true });
+  u = await updateStaffOrder(db, o.id, { lines: [{ uid: 'a', id: GINGER_BEEF, qty: 2 }] });
+  g = JSON.parse(u.items_json).find((l) => l.gift);
+  assert.deepEqual([g.qty, g.sent, JSON.parse(u.pending_voids_json).filter((v) => /Spring/.test(v.name))], [1, 1, [{ qty: 1, name: 'A2 Spring Roll (2)' }]]);
+});

@@ -24,7 +24,7 @@ function draftFromOrder(o) {
       mods: it.mods.map((m) => ({ g: m.g, n: m.n, price: m.price })),
     })),
     gift: o.items.some((it) => it.gift), // the customer took the free gift
-    giftSent: o.items.find((it) => it.gift && it.sent > 0)?.id ?? null, // dish id of a gift the kitchen has
+    giftSent: ((g) => g ? { id: g.id, qty: Math.min(g.sent, g.qty) } : null)(o.items.find((it) => it.gift && it.sent > 0)), // gift the kitchen has
     disc: o.order_discount, paid: cents(o.paid), pendingVoids: o.pending_voids || [], removed: [],
     dirty: false, created_at: o.created_at,
   };
@@ -52,19 +52,22 @@ function giftNow(d) {
   if (!S.giftLib || !S.gift?.on || !d.lines.length) return { tier: null, next: null };
   return S.giftLib.giftFor(S.gift, { deliveryType: d.type, skip: Boolean(d.skip), subtotalCents: d.lines.reduce((s, l) => s + grossCents(l), 0) });
 }
-// Kitchen changes the gift makes: a new gift to send (+1), a sent one to take back (+1).
+// Kitchen changes the gift makes: gifts to send, sent ones to take back (like withGift on the server).
 function giftPending(d) {
-  const id = d.gift ? giftNow(d).tier?.item_id ?? null : null;
-  return id === (d.giftSent ?? null) ? 0 : (id != null) + (d.giftSent != null);
+  const tier = d.gift ? giftNow(d).tier : null;
+  const qty = tier ? S.giftLib.giftQty(tier) : 0, sent = d.giftSent?.qty || 0;
+  const keep = tier && d.giftSent?.id === tier.item_id ? Math.min(sent, qty) : 0;
+  return qty - keep + (sent - keep);
 }
 function giftRow(d) {
   const { tier, next } = giftNow(d);
   if (!tier && !next) return '';
   const name = (t) => esc(shortName(S.byId.get(t.item_id)?.name || ''));
-  return (tier && d.gift ? `<div class="line giftline"><span class="lmain"><span class="lq">1×</span><span class="lbody"><span class="lname">${name(tier)} <span class="pill gift">Free gift</span></span></span></span>
+  const q = (t) => S.giftLib.giftQty(t), named = (t) => (q(t) > 1 ? `${q(t)}× ` : '') + name(t);
+  return (tier && d.gift ? `<div class="line giftline"><span class="lmain"><span class="lq">${q(tier)}×</span><span class="lbody"><span class="lname">${name(tier)} <span class="pill gift">Free gift</span></span></span></span>
       <div class="lright"><span class="lprice">FREE</span><button class="btn sm" data-act="giftOff">Remove</button></div></div>`
-    : tier ? `<div class="giftoffer"><span>Free gift: <b>${name(tier)}</b><br><span class="muted">Ask the customer if they want it.</span></span><button class="btn sm accent" data-act="giftOn">Add free gift</button></div>` : '')
-    + (next ? `<div class="gifthint">${$c(next.short_cents)} more for a free ${name(next)}</div>` : '');
+    : tier ? `<div class="giftoffer"><span>Free gift: <b>${named(tier)}</b><br><span class="muted">Ask the customer if they want it.</span></span><button class="btn sm accent" data-act="giftOn">Add free gift</button></div>` : '')
+    + (next ? `<div class="gifthint">${$c(next.short_cents)} more for ${q(next) > 1 ? named(next) + ' free' : 'a free ' + name(next)}</div>` : '');
 }
 
 const draftLabel = (d) => d.type === 'dinein' ? (d.table ? 'Table ' + d.table : 'Dine-in (no table)')

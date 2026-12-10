@@ -114,12 +114,15 @@ textarea.input{resize:vertical;min-height:60px}
 .giftoffer{margin:6px;padding:8px 10px;border:1.5px solid var(--danger);border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--danger)}
 .giftoffer .muted{font-size:12px}
 .gifthint{margin:6px;padding:6px 10px;border:1.5px dashed var(--danger);border-radius:10px;color:var(--danger);font-size:13px;font-weight:600}
-.gprow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.gprow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .gprow label{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--muted)}
 .gpmin .input{width:90px}
+.gpqty .input{width:52px;text-align:center}
+.gpitem{flex:1 1 240px}
 .gpitem .input{flex:1;min-width:0}
+.gpmin .input,.gpqty .input{flex:none}
 .gpdates{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 12px}
-@media (max-width:640px){.gprow,.gpdates{grid-template-columns:1fr}}
+@media (max-width:640px){.gpdates{grid-template-columns:1fr}}
 .voidrow{font-size:12px;color:var(--danger);padding:6px;display:flex;justify-content:space-between}
 .empty{color:var(--muted);text-align:center;padding:28px 14px;display:flex;flex-direction:column;gap:6px;align-items:center}
 .totals{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}

@@ -244,14 +244,16 @@ function renderTotals() {
     const div = document.createElement('div');
     div.className = added ? 'gift' : 'gift-offer';
     div.innerHTML = `<dt></dt><dd>${added ? 'FREE <button type="button" class="gift-btn" data-gift="off" aria-label="Remove the free gift">Remove</button>' : '<button type="button" class="gift-btn add" data-gift="on">Add</button>'}</dd>`;
-    div.firstChild.textContent = added ? `+ Free gift: ${quote.gift.name}` : `Free gift: ${quote.gift_offer.name}`;
+    const what = (g) => (g.qty > 1 ? `${g.qty}× ${g.name}` : g.name);
+    div.firstChild.textContent = added ? `+ Free gift: ${what(quote.gift)}` : `Free gift: ${what(quote.gift_offer)}`;
     $$('[data-totals]').forEach((dl) => dl.prepend(div.cloneNode(true)));
   }
   if (quote?.next_gift) {
     const div = document.createElement('div');
     div.className = 'gift-hint';
     div.innerHTML = '<dt></dt>';
-    div.firstChild.textContent = `Add ${money(quote.next_gift.short_cents)} more for a free ${quote.next_gift.name}`;
+    const n = quote.next_gift;
+    div.firstChild.textContent = n.qty > 1 ? `Add ${money(n.short_cents)} more for ${n.qty} free ${n.name}` : `Add ${money(n.short_cents)} more for a free ${n.name}`;
     $$('[data-totals]').forEach((dl) => dl.prepend(div.cloneNode(true)));
   }
   $('[data-bar-total]').textContent = money(q.total_cents);

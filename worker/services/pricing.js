@@ -121,9 +121,9 @@ export async function buildQuote(db, opts) {
     tip_options: Object.fromEntries(TIP_CHOICES.map((c) => [c, tipCents(c, tipBase)])),
     total_cents: totalBeforeTipCents + tip,
     coupon: coupon && couponResult?.ok ? { code: coupon.code, description: coupon.description } : null,
-    gift: gift.line && opts.wantGift ? { name: gift.line.name } : null, // added to this order
-    gift_offer: gift.line ? { name: gift.line.name } : null, // earned: the customer may add it
-    next_gift: gift.next, // {name, min_cents, short_cents}: "Add $X more for a free ..."
+    gift: gift.line && opts.wantGift ? { name: gift.line.name, qty: gift.line.qty } : null, // added to this order
+    gift_offer: gift.line ? { name: gift.line.name, qty: gift.line.qty } : null, // earned: the customer may add it
+    next_gift: gift.next, // {name, qty, min_cents, short_cents}: "Add $X more for a free ..."
     coupon_message: couponResult ? (couponResult.ok ? couponResult.pending : couponResult.message) : null,
   };
 }
