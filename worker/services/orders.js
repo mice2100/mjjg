@@ -61,6 +61,7 @@ export async function createOrder(db, input, ctx) {
     deliveryType,
     deliveryPlace: deliveryPlaceFor(address), // house or apartment / hotel, from the address
     couponCode: input.coupon_code,
+    wantGift: input.want_gift === true,
     source,
     email,
     phone,

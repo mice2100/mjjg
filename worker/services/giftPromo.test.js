@@ -47,13 +47,15 @@ test('settings are checked before they are saved', () => {
   assert.equal(cleanGiftPromo({ on: false, tiers: [] }).on, false); // off with no levels is fine
 });
 
-test('website: a $0 gift line in the quote, not on the Clover lines', async () => {
+test('website: the gift is offered, and a $0 line only when the customer adds it; not on the Clover lines', async () => {
   const db = makeDb();
   await saveGiftPromo(db, PROMO);
-  const q = (items, extra = {}) => buildQuote(db, { items, deliveryType: 'pickup', source: 'Web', now: NOON, ...extra });
+  const q = (items, extra = {}) => buildQuote(db, { items, deliveryType: 'pickup', source: 'Web', now: NOON, wantGift: true, ...extra });
   let quote = await q([{ id: CK_FR, qty: 2 }]); // $27.90
   assert.equal(quote.gift, null);
   assert.deepEqual([quote.next_gift.short_cents, quote.next_gift.name], [210, 'A1. Egg Roll']);
+  const offered = await q([{ id: CK_FR, qty: 1 }, { id: GINGER_BEEF, qty: 1 }], { wantGift: false });
+  assert.deepEqual([offered.gift, offered.gift_offer.name, offered.items.some((l) => l.gift)], [null, 'A1. Egg Roll', false]);
   quote = await q([{ id: CK_FR, qty: 1 }, { id: GINGER_BEEF, qty: 1 }]); // $30.90
   const line = quote.items.find((l) => l.gift);
   assert.deepEqual([line.id, line.price_cents, line.qty, quote.subtotal_cents, quote.tax_cents], [EGG_ROLL, 0, 1, 3090, 340]);
@@ -64,15 +66,18 @@ test('website: a $0 gift line in the quote, not on the Clover lines', async () =
   assert.ok(lines.length > 1 && !lines.some((l) => /Egg Roll/.test(l.name))); // still one line per dish, no $0 line
 });
 
-test('POS: pickup and delivery get the gift; dine-in and Skip do not; it follows the order as it changes', async () => {
+test('POS: pickup and delivery get the gift when staff add it; dine-in and Skip do not; it follows the order as it changes', async () => {
   const db = makeDb();
   await saveGiftPromo(db, PROMO);
   const gift = (row) => toStaffOrder(row).items.filter((i) => i.gift).map((i) => [i.id, i.price, i.name]);
   const big = [{ uid: 'a', id: GINGER_BEEF, qty: 2 }]; // $33.90
   for (const extra of [{ delivery_type: 'dinein' }, { source: 'Skip', skip_no: '48213' }]) {
-    assert.deepEqual(gift(await createStaffOrder(db, { delivery_type: 'pickup', customer_name: 'Test', lines: big, ...extra })), []);
+    assert.deepEqual(gift(await createStaffOrder(db, { delivery_type: 'pickup', customer_name: 'Test', lines: big, gift: true, ...extra })), []);
   }
-  const o = await createStaffOrder(db, { delivery_type: 'pickup', customer_name: 'Test', lines: [...big, { gift: true, id: GINGER_BEEF, qty: 5 }], send: true });
+  assert.deepEqual(gift(await createStaffOrder(db, { delivery_type: 'pickup', customer_name: 'Test', lines: big })), []); // not asked for
+  {
+  }
+  const o = await createStaffOrder(db, { delivery_type: 'pickup', customer_name: 'Test', lines: [...big, { gift: true, id: GINGER_BEEF, qty: 5 }], gift: true, send: true });
   assert.deepEqual(gift(o), [[EGG_ROLL, 0, 'A1. Egg Roll (FREE GIFT)']]); // a gift line from the tablet is ignored
   assert.equal(o.subtotal_cents, 3390);
   // More food: the spring roll replaces the sent egg roll, and the kitchen is told.
@@ -83,6 +88,11 @@ test('POS: pickup and delivery get the gift; dine-in and Skip do not; it follows
   u = await updateStaffOrder(db, o.id, { send: true });
   u = await updateStaffOrder(db, o.id, { lines: [{ uid: 'a', id: GINGER_BEEF, qty: 5 }] });
   assert.equal(JSON.parse(u.items_json).find((l) => l.gift).sent, 1);
+  // The customer changes their mind: gone, and the kitchen is told; asked again: back.
+  u = await updateStaffOrder(db, o.id, { gift: false });
+  assert.deepEqual([gift(u), JSON.parse(u.pending_voids_json).at(-1)], [[], { qty: 1, name: 'A2 Spring Roll (2)' }]);
+  u = await updateStaffOrder(db, o.id, { gift: true });
+  assert.equal(gift(u).length, 1);
   // Below every level: the gift goes away. Turned into dine-in: also gone.
   u = await updateStaffOrder(db, o.id, { lines: [{ uid: 'a', id: GINGER_BEEF, qty: 1 }] });
   assert.deepEqual(gift(u), []);

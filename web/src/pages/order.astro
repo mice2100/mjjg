@@ -309,6 +309,10 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .totals dd { margin: 0; font-variant-numeric: tabular-nums; }
   .totals .discount dd { color: var(--lacquer); }
   .totals .gift dt, .totals .gift dd { color: var(--lacquer); font-weight: 700; }
+  .totals .gift-offer { padding: 8px 12px; border-radius: var(--radius); background: var(--cream); border: 1.5px solid var(--lacquer); align-items: center; }
+  .totals .gift-offer dt { color: var(--lacquer); font-weight: 700; }
+  .totals .gift-btn { font: inherit; font-size: .85rem; font-weight: 700; border-radius: 999px; padding: 4px 14px; cursor: pointer; border: 1.5px solid var(--lacquer); background: transparent; color: var(--lacquer); margin-left: 8px; }
+  .totals .gift-btn.add { background: var(--lacquer); color: #fff; margin-left: 0; }
   .totals .gift-hint { padding: 8px 12px; border-radius: var(--radius); background: var(--cream); border: 1.5px dashed var(--lacquer); }
   .totals .gift-hint dt { color: var(--lacquer); font-weight: 700; }
   .totals .grand { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; font-size: 18px; font-weight: 800; }

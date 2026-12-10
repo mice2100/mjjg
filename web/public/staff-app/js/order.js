@@ -6,7 +6,7 @@
 function newDraft(type, extra = {}) {
   return {
     id: null, type, source: type === 'dinein' ? 'Walk-in' : 'Phone', skip: '', cutlery: 0, chopsticks: 0, table: null,
-    name: '', phone: '', addr: '', place: 'house', notes: '', dnote: '', slot: '', lines: [], disc: null, paid: 0,
+    name: '', phone: '', addr: '', place: 'house', notes: '', dnote: '', slot: '', lines: [], disc: null, paid: 0, gift: false,
     pendingVoids: [], removed: [], dirty: false, created_at: new Date().toISOString(), ...extra,
   };
 }
@@ -23,6 +23,8 @@ function draftFromOrder(o) {
       uid: it.uid, id: it.id, qty: it.qty, sent: it.sent, note: it.note, disc: it.disc, price: it.price,
       mods: it.mods.map((m) => ({ g: m.g, n: m.n, price: m.price })),
     })),
+    gift: o.items.some((it) => it.gift), // the customer took the free gift
+    giftSent: o.items.find((it) => it.gift && it.sent > 0)?.id ?? null, // dish id of a gift the kitchen has
     disc: o.order_discount, paid: cents(o.paid), pendingVoids: o.pending_voids || [], removed: [],
     dirty: false, created_at: o.created_at,
   };
@@ -44,14 +46,24 @@ function syncDraftFromServer() {
 
 const touch = () => { U.draft.dirty = true; };
 
-// Free gift promotion (/jadmin/ → Free Gift, rules in /js/gift.js): shown here at once; the server adds the
-// $0 line itself when the order is saved, so the tablet never sends it.
+// Free gift promotion (/jadmin/ → Free Gift, rules in /js/gift.js): offered here when the order reaches a level;
+// staff ask the customer and tap Add (d.gift). The server adds the $0 line itself when the order is saved.
+function giftNow(d) {
+  if (!S.giftLib || !S.gift?.on || !d.lines.length) return { tier: null, next: null };
+  return S.giftLib.giftFor(S.gift, { deliveryType: d.type, skip: Boolean(d.skip), subtotalCents: d.lines.reduce((s, l) => s + grossCents(l), 0) });
+}
+// Kitchen changes the gift makes: a new gift to send (+1), a sent one to take back (+1).
+function giftPending(d) {
+  const id = d.gift ? giftNow(d).tier?.item_id ?? null : null;
+  return id === (d.giftSent ?? null) ? 0 : (id != null) + (d.giftSent != null);
+}
 function giftRow(d) {
-  if (!S.giftLib || !S.gift?.on || !d.lines.length) return '';
-  const { tier, next } = S.giftLib.giftFor(S.gift, { deliveryType: d.type, skip: Boolean(d.skip), subtotalCents: d.lines.reduce((s, l) => s + grossCents(l), 0) });
+  const { tier, next } = giftNow(d);
+  if (!tier && !next) return '';
   const name = (t) => esc(shortName(S.byId.get(t.item_id)?.name || ''));
-  return (tier ? `<div class="line giftline"><span class="lmain"><span class="lq">1×</span><span class="lbody"><span class="lname">${name(tier)} <span class="pill gift">Free gift</span></span></span></span>
-      <div class="lright"><span class="lprice">FREE</span></div></div>` : '')
+  return (tier && d.gift ? `<div class="line giftline"><span class="lmain"><span class="lq">1×</span><span class="lbody"><span class="lname">${name(tier)} <span class="pill gift">Free gift</span></span></span></span>
+      <div class="lright"><span class="lprice">FREE</span><button class="btn sm" data-act="giftOff">Remove</button></div></div>`
+    : tier ? `<div class="giftoffer"><span>Free gift: <b>${name(tier)}</b><br><span class="muted">Ask the customer if they want it.</span></span><button class="btn sm accent" data-act="giftOn">Add free gift</button></div>` : '')
     + (next ? `<div class="gifthint">${$c(next.short_cents)} more for a free ${name(next)}</div>` : '');
 }
 
@@ -63,7 +75,7 @@ function voidRows(d) {
   for (const l of d.lines) if (l.qty < l.sent) rows.push({ qty: l.sent - l.qty, name: itemName(l) });
   return rows;
 }
-const unsentCount = (d) => d.lines.reduce((a, l) => a + Math.max(0, l.qty - l.sent), 0) + voidRows(d).length;
+const unsentCount = (d) => d.lines.reduce((a, l) => a + Math.max(0, l.qty - l.sent), 0) + voidRows(d).length + giftPending(d);
 const itemName = (l) => { if (l.custom) return l.name; const it = S.byId.get(l.id); return it ? it.name : 'Item ' + l.id; };
 const modsKey = (mods) => mods.map((m) => m.g + ':' + m.n).join('|');
 
@@ -93,6 +105,7 @@ function draftBody(d, send) {
     customer_name: d.name, customer_phone: d.phone, delivery_address: d.type === 'delivery' ? d.addr : '', delivery_place: d.place,
     delivery_time_slot: d.type === 'dinein' ? '' : d.id ? d.slot : countFromNow(d.slot),
     customer_notes: d.notes, delivery_note: d.type === 'delivery' ? d.dnote : '', discount: d.disc, send,
+    gift: Boolean(d.gift),
     lines: d.lines.map((l) => ({ ...(l.custom ? { custom: l.custom, name: l.name, price: l.price } : {}), ...(l.zh ? { zh: true } : {}), uid: l.uid, id: l.id, qty: l.qty, note: l.note, disc: l.disc, mods: l.mods.map((m) => ({ g: m.g, n: m.n })) })),
   };
 }

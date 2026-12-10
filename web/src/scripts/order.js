@@ -11,7 +11,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
 
 let menu = new Map();
-let state = { lines: [], delivery_type: 'pickup', coupon_code: '', tip: 'none' }; // lines: [{id, qty, mods: [{g, n}]}]
+let state = { lines: [], delivery_type: 'pickup', coupon_code: '', tip: 'none', want_gift: false }; // want_gift: the customer added the free gift // lines: [{id, qty, mods: [{g, n}]}]
 let groups = []; // option groups from /api/options
 let quote = null;
 let quoteTimer = null;
@@ -185,7 +185,7 @@ function requestQuote() {
       const res = await fetch('/api/quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: cartItems(), delivery_type: state.delivery_type, coupon_code: state.coupon_code, tip: state.tip, ...contact() }),
+        body: JSON.stringify({ items: cartItems(), delivery_type: state.delivery_type, coupon_code: state.coupon_code, tip: state.tip, want_gift: state.want_gift, ...contact() }),
       });
       const data = await res.json();
       quote = res.ok ? data.quote : null;
@@ -232,11 +232,19 @@ function renderTotals() {
     );
   }
   // Free dishes: a coupon's, and the free gift for spending enough (worker/services/giftPromo.js).
-  for (const free of (quote?.items || []).filter((l) => l.free).reverse()) {
+  // The gift is the customer's choice (owner, 2026-12): offered with an Add button, removable.
+  for (const free of (quote?.items || []).filter((l) => l.free && !l.gift)) {
     const div = document.createElement('div');
-    div.className = free.gift ? 'gift' : '';
     div.innerHTML = '<dt></dt><dd>FREE</dd>';
-    div.firstChild.textContent = free.gift ? `+ Free gift: ${free.name}` : `+ ${free.name}`;
+    div.firstChild.textContent = `+ ${free.name}`;
+    $$('[data-totals]').forEach((dl) => dl.prepend(div.cloneNode(true)));
+  }
+  if (quote?.gift_offer) {
+    const added = Boolean(quote.gift);
+    const div = document.createElement('div');
+    div.className = added ? 'gift' : 'gift-offer';
+    div.innerHTML = `<dt></dt><dd>${added ? 'FREE <button type="button" class="gift-btn" data-gift="off" aria-label="Remove the free gift">Remove</button>' : '<button type="button" class="gift-btn add" data-gift="on">Add</button>'}</dd>`;
+    div.firstChild.textContent = added ? `+ Free gift: ${quote.gift.name}` : `Free gift: ${quote.gift_offer.name}`;
     $$('[data-totals]').forEach((dl) => dl.prepend(div.cloneNode(true)));
   }
   if (quote?.next_gift) {
@@ -466,6 +474,7 @@ async function placeOrder(event) {
     items: cartItems(),
     delivery_type: state.delivery_type,
     coupon_code: state.coupon_code,
+    want_gift: state.want_gift,
     customer_name: form.customer_name.value.trim(),
     customer_phone: form.customer_phone.value.trim(),
     customer_email: form.customer_email.value.trim(),
@@ -532,7 +541,7 @@ function setPending(value) {
 }
 
 function clearCart() {
-  state = { lines: [], delivery_type: state.delivery_type, coupon_code: '', tip: 'none' };
+  state = { lines: [], delivery_type: state.delivery_type, coupon_code: '', tip: 'none', want_gift: false };
   timeChoice = 'asap';
   timeMoved = false;
   save();
@@ -905,3 +914,12 @@ export function initOrderPage() {
   loadTimes();
   resumePayment(params);
 }
+
+// Free gift: Add / Remove (renderTotals draws the buttons).
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gift]');
+  if (!b) return;
+  state.want_gift = b.dataset.gift === 'on';
+  save();
+  requestQuote();
+});

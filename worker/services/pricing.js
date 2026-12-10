@@ -94,7 +94,7 @@ export async function buildQuote(db, opts) {
 
   // Free gift (giftPromo.js): website orders only, counted on the food before the coupon. A $0 line.
   const gift = opts.source === 'Web' ? webGift(await getGiftPromo(db), { deliveryType, subtotalCents, now: opts.now || new Date() }) : { line: null, next: null };
-  if (gift.line) items.push(gift.line);
+  if (gift.line && opts.wantGift) items.push(gift.line); // only when the customer chose to take it
 
   const fullSubtotal = items.reduce((sum, l) => sum + l.price_cents * l.qty, 0);
   discountCents = Math.min(discountCents, fullSubtotal + deliveryFeeCents);
@@ -121,7 +121,8 @@ export async function buildQuote(db, opts) {
     tip_options: Object.fromEntries(TIP_CHOICES.map((c) => [c, tipCents(c, tipBase)])),
     total_cents: totalBeforeTipCents + tip,
     coupon: coupon && couponResult?.ok ? { code: coupon.code, description: coupon.description } : null,
-    gift: gift.line ? { name: gift.line.name } : null,
+    gift: gift.line && opts.wantGift ? { name: gift.line.name } : null, // added to this order
+    gift_offer: gift.line ? { name: gift.line.name } : null, // earned: the customer may add it
     next_gift: gift.next, // {name, min_cents, short_cents}: "Add $X more for a free ..."
     coupon_message: couponResult ? (couponResult.ok ? couponResult.pending : couponResult.message) : null,
   };

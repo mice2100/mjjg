@@ -82,6 +82,8 @@ function tapItem(id) {
 // ---------- click actions ----------
 const A = {
   ...GIFT_ACTS, // promo.js
+  giftOn: () => { U.draft.gift = true; touch(); render(); },
+  giftOff: () => { U.draft.gift = false; touch(); render(); },
   close: closeModal,
   view: async ({ v }) => { if (!ROLE_VIEWS[ROLE].includes(v)) return; U.view = v; U.fan = false; closeModal(); render(); },
   osk: () => oskToggle(),

@@ -63,6 +63,7 @@ export async function postQuote(request, env) {
     deliveryType: body.delivery_type,
     deliveryPlace: deliveryPlaceFor(body.delivery_address), // from the address, never the browser's choice
     couponCode: body.coupon_code,
+    wantGift: body.want_gift === true,
     source: 'Web',
     email: normalizeEmail(body.customer_email),
     phone: normalizePhone(body.customer_phone),

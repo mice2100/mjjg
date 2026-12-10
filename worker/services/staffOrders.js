@@ -261,7 +261,7 @@ export async function createStaffOrder(db, body) {
   const groups = await listOptionGroups(db);
   const priced = priceLines(body.lines, groups).lines;
   if (!priced.length) throw new HttpError(400, 'Add at least one item.');
-  const lines = withGift(priced, [], [], await getGiftPromo(db), { deliveryType, skip: Boolean(skipNo) });
+  const lines = withGift(priced, [], [], await getGiftPromo(db), { deliveryType, skip: Boolean(skipNo), want: body.gift === true });
   assertDineIn(lines, deliveryType);
   await checkAdded(db, priced); // a sold-out gift dish never blocks the order
   const orderDiscount = normalizeDiscount(body.discount);
@@ -351,7 +351,8 @@ export async function updateStaffOrder(db, id, body) {
   const groups = await listOptionGroups(db);
   const priced = body.lines ? priceLines(body.lines, groups, prevLines) : { lines: prevLines, voids: [] };
   const voids = priced.voids;
-  const lines = withGift(priced.lines, prevLines, voids, await getGiftPromo(db), { deliveryType, skip: Boolean(skipNo) });
+  const want = typeof body.gift === 'boolean' ? body.gift : prevLines.some((l) => l.gift); // kept unless the POS says
+  const lines = withGift(priced.lines, prevLines, voids, await getGiftPromo(db), { deliveryType, skip: Boolean(skipNo), want });
   if (!lines.some((l) => !l.gift)) throw new HttpError(400, 'An order needs at least one item. Cancel it instead.');
   assertDineIn(lines, deliveryType);
   if (body.lines) await checkAdded(db, priced.lines, prevLines.filter((l) => !l.gift));

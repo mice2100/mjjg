@@ -1,7 +1,8 @@
 // Free gift promotion: settings (admin site) and the gift line on orders. The rules are in
 // web/src/lib/gift.js (shared with the website and the POS). Stored in D1 sync_state 'gift_promo'.
 // A gift line is a menu dish at $0: {id, code, name, price_cents: 0, qty: 1, free: true, gift: true}.
-// Customers and staff never send it: the server adds it, removes it, or changes it on every save.
+// Opt-in (owner, 2026-12): the customer chooses to take it (website `want_gift`, POS `gift`). Nobody sends
+// the line itself: the server adds it, removes it, or changes it on every save.
 
 import { HttpError } from '../lib/http.js';
 import { getMenuItem } from '../lib/menu.js';
@@ -54,7 +55,7 @@ export function giftLine(tier) {
   return item ? { id: item.id, code: item.code, name: item.name, price_cents: 0, qty: 1, free: true, gift: true } : null;
 }
 
-/** For the website quote: the gift line and the next level, from the food subtotal. */
+/** For the website quote: the gift line the order earns (offered; added only if the customer wants it) and the next level. */
 export function webGift(promo, ctx) {
   const { tier, next } = giftFor(promo, ctx);
   const line = giftLine(tier);
@@ -66,14 +67,14 @@ export function webGift(promo, ctx) {
 }
 
 /**
- * POS: lines (without a gift) + the gift the order earns now. prevLines keeps the gift's sent count when
+ * POS: lines (without a gift) + the gift the order earns now, if ctx.want (the customer said yes). prevLines keeps the gift's sent count when
  * it stays the same dish; a sent gift that goes away or changes is told to the kitchen (pushed to voids).
  */
 export function withGift(lines, prevLines, voids, promo, ctx) {
   const food = lines.filter((l) => !l.gift);
   const old = prevLines.find((l) => l.gift);
   const subtotalCents = food.reduce((s, l) => s + l.price_cents * l.qty, 0);
-  const line = giftLine(giftFor(promo, { ...ctx, subtotalCents }).tier);
+  const line = ctx.want ? giftLine(giftFor(promo, { ...ctx, subtotalCents }).tier) : null;
   const same = Boolean(old && line && old.id === line.id);
   if (old && old.sent > 0 && !same) voids.push({ qty: Math.min(old.sent, old.qty), name: old.name });
   if (!line) return food;
