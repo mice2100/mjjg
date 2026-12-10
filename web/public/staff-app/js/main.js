@@ -88,6 +88,7 @@ const A = {
   close: closeModal,
   view: async ({ v }) => { if (!ROLE_VIEWS[ROLE].includes(v)) return; U.view = v; U.fan = false; closeModal(); render(); },
   osk: () => oskToggle(),
+  fullscreen: () => toggleFullscreen(),
   sound: () => {
     // The tap itself unlocks audio; when sound was blocked this button means "enable", not "mute".
     if (sound.on && sound.blocked) { updateRinging(); return; }

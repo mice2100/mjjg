@@ -269,7 +269,7 @@ function orderPanel(d) {
         <span class="lq">${l.qty}×</span>
         <span class="lbody">
           <span class="lname">${dishHtml(itemName(l), l.id, 'dn', isGfLine({ name: itemName(l), mods: l.mods }), zhOf(l))} ${chip}</span>
-          ${l.mods.length ? `<span class="lmods">${l.mods.map((m) => modHtml(m.n, modPriceCents(m) ? ' +' + $c(modPriceCents(m)) : '')).join(' · ')}</span>` : ''}
+          ${shownMods(l.mods).length ? `<span class="lmods">${shownMods(l.mods).map((m) => modHtml(m.n, modPriceCents(m) ? ' +' + $c(modPriceCents(m)) : '')).join(' · ')}</span>` : ''}
           ${l.note ? `<span class="lnote">Note: ${esc(l.note)}</span>` : ''}
           ${l.disc ? `<span class="ldisc">${discLabel(l.disc)} −${$c(lineDiscCents(l))}</span>` : ''}
         </span>

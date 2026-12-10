@@ -12,6 +12,23 @@ const ROLE = location.pathname.startsWith('/pos') ? 'pos' : location.pathname.st
 const API = `/api/${ROLE}`;
 const ROLE_VIEWS = { pos: ['register', 'tables', 'menu'], kitchen: ['kds', 'tables', 'menu'], admin: ['tables', 'menu'] }; // admin: Orders, Settings
 const ROLE_TITLE = { pos: 'POS', kitchen: 'Kitchen', admin: 'Admin' };
+// Chrome on the tablet can add this screen to the home screen as an app that opens in full screen
+// (menu → Add to home screen → Install). One manifest per screen, so each opens its own page.
+document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: `/staff-app/${ROLE}.webmanifest` }));
+// Full screen button: hides the browser bars until the page is reloaded. Not shown inside the installed app.
+const inApp = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+function fsButton() {
+  const b = document.getElementById('fsBtn');
+  if (!b) return;
+  b.hidden = !document.fullscreenEnabled || inApp();
+  b.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+}
+document.addEventListener('fullscreenchange', fsButton);
+addEventListener('DOMContentLoaded', fsButton);
+function toggleFullscreen() {
+  if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('This browser cannot go full screen.'));
+}
 // orders: follows orders (every site; the admin site without the ringtone). manage: delete orders (managers).
 const can = { order: ROLE === 'pos', pay: ROLE === 'pos', bump: ROLE === 'kitchen', orders: true, manage: ROLE === 'admin' };
 
@@ -88,7 +105,7 @@ const shortName = (name) => String(name || '').replace(/^[A-Z]{1,2}\d+[A-Za-z]?\
 // One order line in a summary: "1× Chicken Low Mein (Low Mein (Soft Skinny Noodles))". Options the
 // customer picked are kept; WooCommerce ones ("Noodle Type: Low Mein") show just the choice.
 const modText = (m) => (m.g === 'wc' && m.group && m.n.startsWith(m.group + ': ') ? m.n.slice(m.group.length + 2) : m.n);
-const lineSummary = (it) => `${it.qty}× ${shortName(it.name)}${it.mods && it.mods.length ? ` (${it.mods.map(modText).join(', ')})` : ''}`;
+const lineSummary = (it) => { const mods = shownMods(it.mods); return `${it.qty}× ${isGfLine(it) ? 'GF ' : ''}${dishShort(it)}${mods.length ? ` (${mods.map(modText).join(', ')})` : ''}`; };
 const formatPhone = (d) => (d.length > 6 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : d.length > 3 ? `${d.slice(0, 3)}-${d.slice(3)}` : d);
 const digitsOf = (s) => {
   let d = String(s || '').replace(/\D/g, '');
@@ -108,6 +125,11 @@ const gfText = (n) => /gluten[\s-]*free|^gf$/i.test(n) && !/:\s*no\b/i.test(n);
 const isGfLine = (it) => (it.mods || []).some((m) => gfText(m.n ?? m)) || gfText(shortName(it.name));
 const ALC_TAG = '<span class="alctag" title="Alcohol">ALC</span> ';
 const GF_BADGE = '<span class="gfline" title="Gluten free">GF</span> ';
+// The GF badge already says it: the "Gluten free" option is not repeated under the dish (owner, 2026-12).
+const shownMods = (mods) => (mods || []).filter((m) => !gfText(m.n ?? m));
+// Order lines on screen: the kitchen short name ("CK FR"), else the dish name without its code (owner, 2026-12).
+const plainName = (n) => shortName(n).toLowerCase().trim();
+const dishShort = (it) => shortOf(it.id ?? it.name) || S.menu?.find((m) => plainName(m.name) === plainName(it.name))?.short || shortName(it.name);
 const modHtml = (n, extra = '') => (gfText(n) ? `<span class="gfopt">${esc(n)}${extra}</span>` : esc(n) + extra);
 // zh: the Chinese name, for a line ordered from the Chinese menu.
 function dishHtml(name, idOrName = name, cls = 'dn', gf = false, zh = '') {

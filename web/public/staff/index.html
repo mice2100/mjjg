@@ -10,6 +10,8 @@
      payments) and /jadmin/ (menu settings). The same file is served at all three (web/src/pages/pos,
      web/src/pages/jadmin); code and styles load from /staff-app/ with absolute paths. -->
 <link rel="stylesheet" href="/staff-app/staff.css">
+<meta name="theme-color" content="#14532d">
+<!-- The home-screen app (full screen, no address bar) for this screen: core.js adds /staff-app/<role>.webmanifest. -->
 </head>
 <body>
 <div class="app">
@@ -20,6 +22,7 @@
       <span class="sync" id="sync" role="status"></span>
       <button class="tbtn" id="oskBtn" type="button" data-act="osk" title="Switch between the on-screen keyboard and the tablet's own keyboard">Keyboard</button>
       <button class="tbtn" id="soundBtn" type="button" data-act="sound">Sound on</button>
+      <button class="tbtn" id="fsBtn" type="button" data-act="fullscreen" title="Hide the browser bars (tap again to show them)" hidden>Full screen</button>
       <button class="tbtn" id="paperBtn" type="button" data-act="paper" title="Receipt paper width (80 mm or 58 mm)">Paper</button>
       <div class="clock" id="clock"></div>
     </div>

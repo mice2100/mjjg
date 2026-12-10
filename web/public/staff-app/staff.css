@@ -497,6 +497,12 @@ textarea.input{resize:vertical;min-height:60px}
 .regsplit .orders{min-width:0;max-width:none;overflow:auto;height:100%;padding-right:4px}
 .regsplit .ogrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .regdetail{height:100%;min-height:0;display:flex;flex-direction:column}
+/* An open order takes about half the screen, in a larger type (owner, 2026-12: easier to read on the tablet). */
+.regsplit.has-sel{grid-template-columns:minmax(0,1fr) minmax(420px,50%)}
+.regdetail .receipt{font-size:18px;line-height:1.35;padding:18px 20px;gap:5px}
+.regdetail .receipt .s{font-size:16px}
+.regdetail .receipt .stamp{font-size:19px}
+.regdetail .shead h2{font-size:24px}
 .regdetail .sbody{flex:1;overflow:auto}
 .regdetail .empty{flex:1;justify-content:center}
 .ocard.sel{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy)}
