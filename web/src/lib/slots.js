@@ -131,19 +131,22 @@ export function orderSlot(text, createdAt) {
 }
 
 /** Nobody is promised "ASAP" (owner, 2026-12): an order without a chosen time is ready this long after it was placed. */
-export const PICKUP_LEAD_MIN = 20; // owner, 2026-12 (was 15)
-export const soonText = (deliveryType) => (deliveryType === 'delivery' ? `${DELIVERY_LEAD_MIN}+ min` : `${PICKUP_LEAD_MIN} min`);
-/** Times counted in minutes: "3:28 PM (in 20 min)", "4:00 PM (in 45+ min)". */
+// Pickup (owner, 2026-12): 15 min at the least on the POS (staff see that a small order is quick), 25 on the website.
+export const PICKUP_LEAD_MIN = 15;
+export const WEB_PICKUP_LEAD_MIN = 25;
+export const leadMin = (deliveryType, web = false) => (deliveryType === 'delivery' ? DELIVERY_LEAD_MIN : web ? WEB_PICKUP_LEAD_MIN : PICKUP_LEAD_MIN);
+export const soonText = (deliveryType, web = false) => `${leadMin(deliveryType, web)}${deliveryType === 'delivery' ? '+' : ''} min`;
+/** Times counted in minutes: "3:28 PM (in 25 min)", "4:00 PM (in 45+ min)". */
 export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
 
 /** Pickup time when the customer is already there (owner, 2026-12): stored as it is, without a clock time. */
 export const WAITING = 'Waiting Outside';
 
-/** The time staff see and slips print. Orders stored without one ("ASAP", "Pick Up") get the clock time. */
-export function shownSlot(text, deliveryType, placedAt) {
+/** The time staff see and slips print. Orders stored without one ("ASAP", "Pick Up") get the clock time; web = a website order. */
+export function shownSlot(text, deliveryType, placedAt, web = false) {
   if (deliveryType === 'dinein' || text === WAITING || /\d/.test(text || '')) return text || '';
-  const min = localClock(placedAt).min + (deliveryType === 'delivery' ? DELIVERY_LEAD_MIN : PICKUP_LEAD_MIN);
-  return `${timeLabel(min % 1440)} (in ${soonText(deliveryType)})`;
+  const min = localClock(placedAt).min + leadMin(deliveryType, web);
+  return `${timeLabel(min % 1440)} (in ${soonText(deliveryType, web)})`;
 }
 
 /** A chosen time with its day, also for today: "Tue Dec 8 · 6:30 – 7:00 PM". */
@@ -176,7 +179,7 @@ export function orderTimes(settings, counts, now = new Date()) {
     const current = Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES;
     const slots = [];
     for (let s = current + SLOT_MINUTES; s + SLOT_MINUTES <= hours.to; s += SLOT_MINUTES) {
-      if (s - min < PICKUP_LEAD_MIN) continue;
+      if (s - min < WEB_PICKUP_LEAD_MIN) continue; // the website's shortest pickup time
       slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= DELIVERY_LEAD_MIN });
     }
     return { open: true, message: '', asap: !isFull(current), slots };

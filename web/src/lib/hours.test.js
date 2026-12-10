@@ -36,14 +36,14 @@ test('extra closed dates, with the next open day after a range and a Monday', ()
 
 test('a full half hour moves customers to a later one', () => {
   const s = { ...DEFAULT_HOURS, limit: 2 };
-  const t = orderTimes(s, new Map([[1080, 2], [1110, 3], [1140, 1]]), regina('2026-12-08T18:10'));
+  const t = orderTimes(s, new Map([[1080, 2], [1110, 3], [1140, 1]]), regina('2026-12-08T18:05'));
   assert.equal(t.asap, false);
   assert.deepEqual(t.slots.map((x) => [x.label, x.full, x.delivery]), [
     ['6:30 – 7:00 PM', true, false],
     ['7:00 – 7:30 PM', false, true],
     ['7:30 – 8:00 PM', false, true],
   ]);
-  assert.equal(orderTimes(DEFAULT_HOURS, new Map([[1080, 99]]), regina('2026-12-08T18:10')).asap, true, 'no limit set');
+  assert.equal(orderTimes(DEFAULT_HOURS, new Map([[1080, 99]]), regina('2026-12-08T18:05')).asap, true, 'no limit set');
 });
 
 test('a half hour can have its own number: date, then weekday, then every day, then the usual limit', () => {
@@ -52,13 +52,13 @@ test('a half hour can have its own number: date, then weekday, then every day, t
   assert.equal(limitAt(s, '2026-12-15', 1080), 3); // another Tuesday
   assert.equal(limitAt(s, '2026-12-09', 1080), 4); // Wednesday
   assert.equal(limitAt(s, '2026-12-08', 1140), 5);
-  const t = orderTimes(s, new Map([[1110, 4], [1140, 4]]), regina('2026-12-08T18:10'));
+  const t = orderTimes(s, new Map([[1110, 4], [1140, 4]]), regina('2026-12-08T18:05'));
   assert.equal(t.asap, false, '0 = no website orders in that half hour');
   assert.deepEqual(t.slots.map((x) => x.full), [true, false, false]);
 });
 
 test('every kind of order time lands in its half hour', () => {
-  const placed = regina('2026-12-08T18:10');
+  const placed = regina('2026-12-08T18:05');
   const on = (text, at = placed) => orderSlot(text, at);
   assert.deepEqual(on('ASAP'), { ymd: '2026-12-08', min: 1080 });
   assert.deepEqual(on('Pick Up'), { ymd: '2026-12-08', min: 1080 });

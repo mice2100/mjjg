@@ -286,7 +286,7 @@ export function toStaffOrder(row, payments = []) {
     customer_phone: formatPhone(row.customer_phone),
     customer_email: row.customer_email || '',
     delivery_address: row.delivery_address || '',
-    delivery_time_slot: shownSlot(row.delivery_time_slot, row.delivery_type, row.paid_at || row.created_at),
+    delivery_time_slot: shownSlot(row.delivery_time_slot, row.delivery_type, row.paid_at || row.created_at, row.source === 'Web'),
     customer_notes: row.customer_notes || '', // about the food, for the whole order
     delivery_note: row.delivery_note || '', // for the driver
     items: inSlipOrder(items.map((it, i) => ({

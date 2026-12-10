@@ -207,7 +207,9 @@ test('ordered ahead: marked, with the day', () => {
   assert.ok(pre('Waiting Outside').some((l) => /^Pick up: Waiting Outside$/.test(l)) && !pre('Waiting Outside').includes(' PRE-ORDER '));
   const slip = paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [] }, { ...ORDER, delivery_time_slot: 'Waiting Outside' }));
   assert.ok(slip.includes(' WAITING OUTSIDE ') && !slip.some((l) => /^Pick up:/.test(l)));
-  assert.ok(pre('ASAP').some((l) => /^Pick up: 12:20 PM \(20 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
+  assert.ok(pre('ASAP').some((l) => /^Pick up: 12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l))); // POS: 15 min
+  const web = paper(receiptXml({ ...ORDER, id: 'WEB-1', source: 'Web', delivery_time_slot: 'ASAP' }, 'customer'));
+  assert.ok(web.some((l) => /^Pick up: 12:25 PM \(25 min\)$/.test(l))); // website: 25 min (owner, 2026-12)
 });
 
 test('text is reduced to what the printer has', () => {

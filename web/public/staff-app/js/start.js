@@ -100,14 +100,14 @@ function startPlace() {
 
 // Pickup / delivery time, asked last (owner, 2026-12): how long the kitchen needs depends on the size of the
 // order, so "Send to kitchen" opens this sheet the first time. "Set time" / "Change" in the order panel opens it too.
-// No "ASAP" (owner, 2026-12): 20 / 25 / 30 / 45 min for pickup (20 at the least since 2026-12), 45+ / 60 / 75 min
+// No "ASAP" (owner, 2026-12): 15 / 20 / 25 / 30 / 45 min for pickup (the website's shortest is 25), 45+ / 60 / 75 min
 // for delivery. The first one is the default and is stored as an empty slot: the server counts it from the moment
 // the order is saved (shownSlot in slots.js). Also
 // "Pick a time" (today's 30-minute slots) or "Pick a date" (a calendar; a future date needs a slot).
 // Hours and closed days are the ones set on /jadmin/ (S.hours, js/hours.js); the rules are in web/src/lib/slots.js (/js/slots.js).
 const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const PICKUP_OFFSETS = [25, 30, 45]; // after the default (PICKUP_LEAD_MIN)
+const PICKUP_OFFSETS = [20, 25, 30, 45]; // after the default (PICKUP_LEAD_MIN)
 const DELIVERY_OFFSETS = [60, 75];
 const DELIVERY_MIN_LEAD = 45; // minutes
 const CAL_DAYS_AHEAD = 60;

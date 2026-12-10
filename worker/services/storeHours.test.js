@@ -28,10 +28,10 @@ function fakeDb() {
 test('counts pickups and deliveries from every channel, not dine-in, cancelled or abandoned ones', async () => {
   const db = fakeDb(), now = regina('2026-12-08T18:25');
   db.add('Pick Up', regina('2026-12-08T18:05'));
-  db.add('ASAP', regina('2026-12-08T18:10'), { type: 'delivery', pay: 'paid' });
+  db.add('ASAP', regina('2026-12-08T18:05'), { type: 'delivery', pay: 'paid' });
   db.add('Tue Dec 8 · 6:00 – 6:30 PM', regina('2026-12-01T12:00')); // booked a week ago
-  db.add('Dine-in', regina('2026-12-08T18:10'), { type: 'dinein' });
-  db.add('ASAP', regina('2026-12-08T18:10'), { status: 'cancelled' });
+  db.add('Dine-in', regina('2026-12-08T18:05'), { type: 'dinein' });
+  db.add('ASAP', regina('2026-12-08T18:05'), { status: 'cancelled' });
   db.add('ASAP', regina('2026-12-08T18:00'), { pay: 'awaiting' }); // unpaid for 25 minutes
   db.add('ASAP', regina('2026-12-08T18:20'), { pay: 'awaiting', id: 'WEB-1', token: 'abc' });
   db.add('ASAP', regina('2026-12-07T18:10')); // yesterday
@@ -41,7 +41,7 @@ test('counts pickups and deliveries from every channel, not dine-in, cancelled o
 });
 
 test('a website order is refused when its half hour is full, and told the next open time', async () => {
-  const db = fakeDb(), now = regina('2026-12-08T18:10');
+  const db = fakeDb(), now = regina('2026-12-08T18:05');
   await saveStoreHours(db, { ...DEFAULT_HOURS, limit: 1 });
   assert.equal(await reserveOrderTime(db, 'asap', 'pickup', now), '');
   db.add('Pick Up', regina('2026-12-08T18:05'));
@@ -54,7 +54,7 @@ test('a website order is refused when its half hour is full, and told the next o
 });
 
 test('a time slot number works without a usual limit', async () => {
-  const db = fakeDb(), now = regina('2026-12-08T18:10');
+  const db = fakeDb(), now = regina('2026-12-08T18:05');
   await saveStoreHours(db, { ...DEFAULT_HOURS, slot_limits: { 2: { 1080: 1 } } });
   assert.equal(await reserveOrderTime(db, 'asap', 'pickup', now), '');
   db.add('Pick Up', regina('2026-12-08T18:05'));
