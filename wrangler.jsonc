@@ -13,7 +13,7 @@
     "directory": "web/dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/staff", "/staff/*", "/pos", "/pos/*", "/jadmin", "/jadmin/*"]
+    "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
     {
@@ -26,16 +26,9 @@
   ],
   // Paper menu pages (JPEG per page) uploaded on /jadmin/, shown at /menu/ (worker/routes/paperMenu.js).
   "kv_namespaces": [{ "binding": "PAPER_MENU", "id": "5e25a95a6b3b4f239ecedc31c65d0265" }],
-  // mjjadegarden.com is the public site since the cutover (owner, 2026-12); www goes to it with a Cloudflare
-  // redirect rule. w2 keeps the staff screens (Access applications, tablet PINs) and the receipt printer's address;
-  // staff pages on the public host redirect there (worker/index.js). wrangler creates the DNS records and
-  // certificates on deploy, which fails while another DNS record holds the name.
-  // workers_dev is off: Access cannot protect workers.dev.
-  "routes": [
-    { "pattern": "mjjadegarden.com", "custom_domain": true },
-    { "pattern": "www.mjjadegarden.com", "custom_domain": true },
-    { "pattern": "w2.mjjadegarden.com", "custom_domain": true }
-  ],
+  // Test host during dual-run. wrangler creates the DNS record and certificate on deploy.
+  // workers_dev is off: Access cannot protect workers.dev, so w2 is the only public host.
+  "routes": [{ "pattern": "w2.mjjadegarden.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
   "triggers": {
@@ -47,7 +40,7 @@
   "vars": {
     "ENVIRONMENT": "production",
     "PUBLIC_SITE_URL": "https://mjjadegarden.com",
-    "WC_STORE_URL": "", // WordPress import off since the cutover: www.mjjadegarden.com is this Worker now
+    "WC_STORE_URL": "https://www.mjjadegarden.com",
     "GOOGLE_CLIENT_ID": "",
     "APPLE_SERVICES_ID": "",
     "FACEBOOK_APP_ID": "",

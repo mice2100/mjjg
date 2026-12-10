@@ -164,7 +164,7 @@ cmd_deploy() {
   # Each part may find nothing (workers.dev is off); `|| true` keeps set -e / pipefail from ending the script.
   urls="$( { grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$TMP_DIR/deploy.log" | head -1 || true
     node -e 'const t=require("fs").readFileSync("wrangler.jsonc","utf8");
-      for (const m of t.matchAll(/"pattern":\s*"([^"/*]+)",\s*"custom_domain":\s*true/g)) if (!m[1].startsWith("www.")) console.log("https://"+m[1])'
+      for (const m of t.matchAll(/"pattern":\s*"([^"/*]+)",\s*"custom_domain":\s*true/g)) console.log("https://"+m[1])'
     [[ -n "${DEPLOY_URL:-}" ]] && echo "$DEPLOY_URL" || true; } | awk 'NF && !seen[$0]++')"
   [[ -n "$urls" ]] || { warn "no URL to smoke test. Set DEPLOY_URL in .deploy.env"; return 0; }
   for url in $urls; do smoke_test "$url"; done
