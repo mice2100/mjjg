@@ -231,11 +231,19 @@ function renderTotals() {
       })
     );
   }
-  const free = quote?.items?.find((l) => l.free);
-  if (free) {
+  // Free dishes: a coupon's, and the free gift for spending enough (worker/services/giftPromo.js).
+  for (const free of (quote?.items || []).filter((l) => l.free).reverse()) {
     const div = document.createElement('div');
+    div.className = free.gift ? 'gift' : '';
     div.innerHTML = '<dt></dt><dd>FREE</dd>';
-    div.firstChild.textContent = `+ ${free.name}`;
+    div.firstChild.textContent = free.gift ? `+ Free gift: ${free.name}` : `+ ${free.name}`;
+    $$('[data-totals]').forEach((dl) => dl.prepend(div.cloneNode(true)));
+  }
+  if (quote?.next_gift) {
+    const div = document.createElement('div');
+    div.className = 'gift-hint';
+    div.innerHTML = '<dt></dt>';
+    div.firstChild.textContent = `Add ${money(quote.next_gift.short_cents)} more for a free ${quote.next_gift.name}`;
     $$('[data-totals]').forEach((dl) => dl.prepend(div.cloneNode(true)));
   }
   $('[data-bar-total]').textContent = money(q.total_cents);

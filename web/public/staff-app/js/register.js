@@ -158,7 +158,7 @@ function receiptHtml(o) {
   const paid = o.balance <= 0;
   const stamp = o.status === 'cancelled' ? 'CANCELLED' : o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : paid ? (o.status === 'pending' ? 'PAID IN ADVANCE' : 'PAID') : 'BALANCE DUE ' + $m(o.balance);
   const otherAt = drinksAt(o);
-  const lines = o.items.map((it, i) => (i === otherAt ? i ? '<hr>' : '' : '') + r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${it.liquor ? ALC_TAG : ''}${esc(shortName(it.name))}</b>`, `<b>${$m(it.price * it.qty)}</b>`)
+  const lines = o.items.map((it, i) => (i === otherAt ? i ? '<hr>' : '' : '') + r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${it.liquor ? ALC_TAG : ''}${esc(shortName(it.name))}</b>`, `<b>${it.free ? 'FREE' : $m(it.price * it.qty)}</b>`)
     + (it.mods || []).map((m) => `<div class="s">${modHtml(m.n, m.price ? ' +' + $m(m.price) : '')}</div>`).join('')
     + (it.components || []).map((c) => `<div class="s">↳ ${c.qty * it.qty}× ${esc(shortName(c.name))}</div>`).join('')
     + (it.note ? `<div class="s">Note: ${esc(it.note)}</div>` : '')

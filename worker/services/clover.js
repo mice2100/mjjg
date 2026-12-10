@@ -36,7 +36,8 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
 const oneLine = (order) => [{ name: `${LINE_ITEM_PREFIX}${order.id}`, price: order.total_cents, unitQty: 1,
   note: cut(order.items.map((l) => `${l.qty}× ${l.name}`).join(', '), 250) }];
 export const ORDER_NOTE = 'Order ';
-export function checkoutLines(order, taxRate = null) {
+export function checkoutLines(full, taxRate = null) {
+  const order = { ...full, items: full.items.filter((l) => !l.gift) }; // a $0 free gift is not a Clover line
   if (order.discount_cents > 0 || !order.items.length || !order.items.every((l) => Number.isInteger(l.price_cents) && l.price_cents > 0)) return oneLine(order);
   const food = order.items.reduce((s, l) => s + l.price_cents * l.qty, 0);
   let taxLeft = order.tax_cents;

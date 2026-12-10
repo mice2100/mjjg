@@ -19,6 +19,7 @@ import { loadComboMap, withComponents } from './combos.js';
 import { assertAvailable, listOptionGroups, resolveMods } from './options.js';
 import { closeTicketsStatement } from './orders.js';
 import { assertUnit, staffPlace } from '../lib/places.js';
+import { getGiftPromo, withGift } from './giftPromo.js';
 
 export const STAFF_TYPES = ['dinein', 'pickup', 'delivery'];
 export const MAX_LINES = 100;
@@ -76,6 +77,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
   const lines = [];
   const voids = [];
   for (const raw of rawLines) {
+    if (raw?.gift) continue; // the free gift is the server's (withGift)
     const custom = raw?.custom ? customItem(raw) : null;
     const item = custom || getPosItem(raw?.id);
     if (!item) throw new HttpError(400, `Unknown menu item: ${raw?.id}`);
@@ -116,6 +118,7 @@ export function priceLines(rawLines, groups, prevLines = []) {
     });
   }
   for (const old of prevLines) {
+    if (old.gift) continue; // withGift decides
     const kept = lines.find((l) => l.uid === old.uid && sameDish(l, old));
     if (!kept && old.sent > 0) voids.push({ qty: Math.min(old.sent, old.qty), name: old.name });
   }
@@ -256,10 +259,11 @@ export async function createStaffOrder(db, body) {
   const cust = customerFields(body, deliveryType, skipNo);
   const tableId = deliveryType === 'dinein' ? await checkTable(db, body.table_id, null) : null;
   const groups = await listOptionGroups(db);
-  const { lines } = priceLines(body.lines, groups);
-  if (!lines.length) throw new HttpError(400, 'Add at least one item.');
+  const priced = priceLines(body.lines, groups).lines;
+  if (!priced.length) throw new HttpError(400, 'Add at least one item.');
+  const lines = withGift(priced, [], [], await getGiftPromo(db), { deliveryType, skip: Boolean(skipNo) });
   assertDineIn(lines, deliveryType);
-  await checkAdded(db, lines);
+  await checkAdded(db, priced); // a sold-out gift dish never blocks the order
   const orderDiscount = normalizeDiscount(body.discount);
   const deliveryPlace = staffPlace(body.delivery_place, cust.address);
   assertUnit(deliveryType, deliveryPlace, cust.address);
@@ -345,10 +349,12 @@ export async function updateStaffOrder(db, id, body) {
   const tableId = deliveryType === 'dinein' ? await checkTable(db, body.table_id !== undefined ? body.table_id : row.table_id, id) : null;
   const prevLines = storedLines(row);
   const groups = await listOptionGroups(db);
-  const { lines, voids } = body.lines ? priceLines(body.lines, groups, prevLines) : { lines: prevLines, voids: [] };
-  if (!lines.length) throw new HttpError(400, 'An order needs at least one item. Cancel it instead.');
+  const priced = body.lines ? priceLines(body.lines, groups, prevLines) : { lines: prevLines, voids: [] };
+  const voids = priced.voids;
+  const lines = withGift(priced.lines, prevLines, voids, await getGiftPromo(db), { deliveryType, skip: Boolean(skipNo) });
+  if (!lines.some((l) => !l.gift)) throw new HttpError(400, 'An order needs at least one item. Cancel it instead.');
   assertDineIn(lines, deliveryType);
-  if (body.lines) await checkAdded(db, lines, prevLines);
+  if (body.lines) await checkAdded(db, priced.lines, prevLines.filter((l) => !l.gift));
   const orderDiscount = body.discount !== undefined ? normalizeDiscount(body.discount) : parse(row.staff_discount_json, null);
   const deliveryPlace = staffPlace(body.delivery_place, cust.address);
   assertUnit(deliveryType, deliveryPlace, cust.address);

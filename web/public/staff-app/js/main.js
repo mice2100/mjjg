@@ -81,6 +81,7 @@ function tapItem(id) {
 
 // ---------- click actions ----------
 const A = {
+  ...GIFT_ACTS, // promo.js
   close: closeModal,
   view: async ({ v }) => { if (!ROLE_VIEWS[ROLE].includes(v)) return; U.view = v; U.fan = false; closeModal(); render(); },
   osk: () => oskToggle(),
@@ -403,15 +404,17 @@ window.addEventListener('beforeunload', (e) => {
 
 // ---------- start-up ----------
 async function loadReference() {
-  const [menu, streets, search, address, slots, settings, combos] = await Promise.all([
+  const [menu, streets, search, address, slots, giftLib, settings, combos] = await Promise.all([
     fetch('/api/menu').then((r) => r.json()),
     fetch('/api/streets', { cache: 'no-cache' }).then((r) => r.json()), // the lists change; do not use an old copy
     import('/js/search.js'),
     import('/js/address.js'),
     import('/js/slots.js'),
+    import('/js/gift.js'),
     api('GET', `${API}/menu`),
     api('GET', `${API}/combos`),
   ]);
+  S.webMenu = menu.menu || []; // free gift dishes: website menu only
   S.menu = [...(menu.menu || []), ...(settings.pos_menu || [])]; // pos_menu: dine-in menu and drinks, not on the website
   S.byId = new Map(S.menu.map((i) => [i.id, i]));
   S.zhMenu = settings.zh_menu || [];
@@ -427,6 +430,8 @@ async function loadReference() {
   S.search = search;
   S.address = address;
   S.slots = slots;
+  S.giftLib = giftLib;
+  S.gift = settings.gift_promo || null;
   S.buildings = streets.apartment_buildings || [];
   S.groups = settings.groups;
   S.sold = new Set(settings.sold_out);

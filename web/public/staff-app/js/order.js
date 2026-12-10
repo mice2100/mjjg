@@ -18,7 +18,7 @@ function draftFromOrder(o) {
     name: o.customer_name, phone: digitsOf(o.customer_phone), addr: o.delivery_address, notes: o.customer_notes, dnote: o.delivery_note || '',
     place: o.delivery_place || guessPlace(o.delivery_address),
     slot: /^(ASAP|Pick Up|Dine-in)$/i.test(o.delivery_time_slot || '') ? '' : o.delivery_time_slot || '',
-    lines: o.items.filter((it) => it.id != null || it.custom).map((it) => ({
+    lines: o.items.filter((it) => (it.id != null || it.custom) && !it.gift).map((it) => ({
       ...(it.custom ? { custom: it.custom, name: it.name } : {}), ...(it.zh ? { zh: true } : {}),
       uid: it.uid, id: it.id, qty: it.qty, sent: it.sent, note: it.note, disc: it.disc, price: it.price,
       mods: it.mods.map((m) => ({ g: m.g, n: m.n, price: m.price })),
@@ -43,6 +43,17 @@ function syncDraftFromServer() {
 }
 
 const touch = () => { U.draft.dirty = true; };
+
+// Free gift promotion (/jadmin/ → Free Gift, rules in /js/gift.js): shown here at once; the server adds the
+// $0 line itself when the order is saved, so the tablet never sends it.
+function giftRow(d) {
+  if (!S.giftLib || !S.gift?.on || !d.lines.length) return '';
+  const { tier, next } = S.giftLib.giftFor(S.gift, { deliveryType: d.type, skip: Boolean(d.skip), subtotalCents: d.lines.reduce((s, l) => s + grossCents(l), 0) });
+  const name = (t) => esc(shortName(S.byId.get(t.item_id)?.name || ''));
+  return (tier ? `<div class="line giftline"><span class="lmain"><span class="lq">1×</span><span class="lbody"><span class="lname">${name(tier)} <span class="pill gift">Free gift</span></span></span></span>
+      <div class="lright"><span class="lprice">FREE</span></div></div>` : '')
+    + (next ? `<div class="gifthint">${$c(next.short_cents)} more for a free ${name(next)}</div>` : '');
+}
 
 const draftLabel = (d) => d.type === 'dinein' ? (d.table ? 'Table ' + d.table : 'Dine-in (no table)')
   : (d.skip ? 'Skip ' + d.skip : TYPES[d.type]) + (d.name ? ' · ' + d.name : d.phone ? ' · ' + formatPhone(d.phone) : '');
@@ -271,7 +282,7 @@ function orderPanel(d) {
       <div class="field wide"><label for="f-note">Note for the whole order <span class="muted">(printed for the kitchen)</span></label>
         <input id="f-note" class="input" value="${esc(d.notes)}" placeholder="e.g. No extra MSG, no onion" data-input="onote" maxlength="200" autocomplete="off">
         <div class="chips">${ORDER_NOTES.map((n) => `<button class="chip ${hasNote(d, n) ? 'on' : ''}" data-act="onote" data-n="${esc(n)}" aria-pressed="${hasNote(d, n)}">${esc(n)}</button>`).join('')}</div></div></div>
-    <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${utensils}${voids}</div>
+    <div class="lines">${lines || '<div class="empty"><b>No items yet</b><span>Tap a dish to add it. Tap a line to add options, a note or a discount.</span></div>'}${giftRow(d)}${utensils}${voids}</div>
     </div>
     <div class="totals">
       ${liquorAt < 0 || T.itemDisc || d.disc ? `<div class="trow"><span>${liquorAt < 0 ? 'Food subtotal' : 'Subtotal'}</span><span>${$c(T.sub)}</span></div>` : ''}

@@ -2,6 +2,7 @@
 // which checks the caller's Access sign-in for the route's role (see auth/staff.js).
 
 import { HttpError, json, readJson } from '../lib/http.js';
+import { getGiftPromo, saveGiftPromo } from '../services/giftPromo.js';
 import { normalizePhone, toDollars } from '../lib/util.js';
 import { createOrder, listStaffOrderChanges, listStaffOrders, listStaffOrdersForDay, markReceived, setOrderStatus, toStaffOrder, withPayments } from '../services/orders.js';
 import { addPayment, createStaffOrder, listTickets, setTicketDone, updateStaffOrder } from '../services/staffOrders.js';
@@ -82,8 +83,13 @@ export async function patchTicket(request, env, { id }) {
 
 // Item options and sold-out switches (Menu tab).
 export async function getMenuSettings(request, env, params, staff) {
-  const [groups, soldOut] = await Promise.all([listOptionGroups(env.DB), listSoldOut(env.DB)]);
-  return json({ success: true, groups, sold_out: soldOut, pos_menu: getPosOnlyMenu(), zh_menu: getZhMenu(), can_edit: staff?.role === 'admin' });
+  const [groups, soldOut, giftPromo] = await Promise.all([listOptionGroups(env.DB), listSoldOut(env.DB), getGiftPromo(env.DB)]);
+  return json({ success: true, groups, sold_out: soldOut, gift_promo: giftPromo, pos_menu: getPosOnlyMenu(), zh_menu: getZhMenu(), can_edit: staff?.role === 'admin' });
+}
+
+// Free gift promotion (services/giftPromo.js), set on /jadmin/.
+export async function putGiftPromo(request, env) {
+  return json({ success: true, gift_promo: await saveGiftPromo(env.DB, await readJson(request)) });
 }
 
 export async function putOptionGroup(request, env, { id }, staff) {

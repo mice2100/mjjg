@@ -1,0 +1,81 @@
+// Free gift promotion: settings (admin site) and the gift line on orders. The rules are in
+// web/src/lib/gift.js (shared with the website and the POS). Stored in D1 sync_state 'gift_promo'.
+// A gift line is a menu dish at $0: {id, code, name, price_cents: 0, qty: 1, free: true, gift: true}.
+// Customers and staff never send it: the server adds it, removes it, or changes it on every save.
+
+import { HttpError } from '../lib/http.js';
+import { getMenuItem } from '../lib/menu.js';
+import { nowIso } from '../lib/util.js';
+import { MAX_TIERS, giftFor } from '../../web/src/lib/gift.js';
+
+const KEY = 'gift_promo';
+export const NO_PROMO = { on: false, from: '', to: '', tiers: [] };
+
+export async function getGiftPromo(db) {
+  const row = await db.prepare('SELECT value FROM sync_state WHERE key = ?').bind(KEY).first();
+  try {
+    return row ? { ...NO_PROMO, ...JSON.parse(row.value) } : NO_PROMO;
+  } catch {
+    return NO_PROMO;
+  }
+}
+
+const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+
+export function cleanGiftPromo(body) {
+  const from = String(body?.from || ''), to = String(body?.to || '');
+  if ((from && !isYmd(from)) || (to && !isYmd(to))) throw new HttpError(400, 'Enter valid dates, or leave them empty.');
+  if (from && to && to < from) throw new HttpError(400, 'The last day cannot be before the first day.');
+  if (!Array.isArray(body?.tiers) || body.tiers.length > MAX_TIERS) throw new HttpError(400, `Up to ${MAX_TIERS} gift levels.`);
+  const tiers = body.tiers.map((t) => {
+    const min = Math.round(Number(t?.min_cents));
+    if (!(Number.isInteger(min) && min >= 100 && min <= 100000)) throw new HttpError(400, 'Each level needs an amount from $1 to $1000.');
+    if (!getMenuItem(t?.item_id)) throw new HttpError(400, 'Choose a dish from the menu for each level.');
+    return { min_cents: min, item_id: Number(t.item_id) };
+  }).sort((a, b) => a.min_cents - b.min_cents);
+  if (new Set(tiers.map((t) => t.min_cents)).size !== tiers.length) throw new HttpError(400, 'Two levels have the same amount.');
+  const on = body.on === true;
+  if (on && !tiers.length) throw new HttpError(400, 'Add at least one gift level before turning the promotion on.');
+  return { on, from, to, tiers };
+}
+
+export async function saveGiftPromo(db, body) {
+  const promo = cleanGiftPromo(body);
+  await db
+    .prepare('INSERT INTO sync_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+    .bind(KEY, JSON.stringify(promo), nowIso())
+    .run();
+  return promo;
+}
+
+/** The $0 gift line for a tier, or null when its dish is no longer on the menu. */
+export function giftLine(tier) {
+  const item = tier && getMenuItem(tier.item_id);
+  return item ? { id: item.id, code: item.code, name: item.name, price_cents: 0, qty: 1, free: true, gift: true } : null;
+}
+
+/** For the website quote: the gift line and the next level, from the food subtotal. */
+export function webGift(promo, ctx) {
+  const { tier, next } = giftFor(promo, ctx);
+  const line = giftLine(tier);
+  const nextItem = next && getMenuItem(next.item_id);
+  return {
+    line,
+    next: nextItem ? { name: nextItem.name, min_cents: next.min_cents, short_cents: next.short_cents } : null,
+  };
+}
+
+/**
+ * POS: lines (without a gift) + the gift the order earns now. prevLines keeps the gift's sent count when
+ * it stays the same dish; a sent gift that goes away or changes is told to the kitchen (pushed to voids).
+ */
+export function withGift(lines, prevLines, voids, promo, ctx) {
+  const food = lines.filter((l) => !l.gift);
+  const old = prevLines.find((l) => l.gift);
+  const subtotalCents = food.reduce((s, l) => s + l.price_cents * l.qty, 0);
+  const line = giftLine(giftFor(promo, { ...ctx, subtotalCents }).tier);
+  const same = Boolean(old && line && old.id === line.id);
+  if (old && old.sent > 0 && !same) voids.push({ qty: Math.min(old.sent, old.qty), name: old.name });
+  if (!line) return food;
+  return [...food, { uid: 'GIFT', ...line, base_cents: 0, sent: same ? Math.min(old.sent, 1) : 0, mods: [], note: '', disc: null, disc_cents: 0 }];
+}

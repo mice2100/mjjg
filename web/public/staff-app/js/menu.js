@@ -54,6 +54,7 @@ const SECTIONS = [
   ['options', 'Item Options', optionsSection],
   ['menu', 'Menu', dishesSection],
   ['combos', 'Combo Contents', combosSection],
+  ['gift', 'Free Gift', () => giftSection()],
   ['paper', 'Paper Menu', () => paperMenuCard()],
   ['printer', 'Receipt Printer', () => printerSection()],
 ];

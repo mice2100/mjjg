@@ -308,6 +308,9 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .totals dt { color: var(--muted); }
   .totals dd { margin: 0; font-variant-numeric: tabular-nums; }
   .totals .discount dd { color: var(--lacquer); }
+  .totals .gift dt, .totals .gift dd { color: var(--lacquer); font-weight: 700; }
+  .totals .gift-hint { padding: 8px 12px; border-radius: var(--radius); background: var(--cream); border: 1.5px dashed var(--lacquer); }
+  .totals .gift-hint dt { color: var(--lacquer); font-weight: 700; }
   .totals .grand { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; font-size: 18px; font-weight: 800; }
   .totals .grand dt { color: var(--ink); }
   .checkout .back, .linklike { background: none; border: none; padding: 0; color: var(--jade-800); font-weight: 700; cursor: pointer; justify-self: start; text-decoration: underline; }

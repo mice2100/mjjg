@@ -292,10 +292,11 @@ export function toStaffOrder(row, payments = []) {
       ...(it.liquor ? { liquor: true } : {}), // own tax
       ...(it.zh ? { zh: true } : {}), // ordered from the Chinese menu
       ...(isDrink(it) ? { drink: true } : {}), // below the line, or for the bar
-      name: it.free ? `${it.name} (FREE)` : it.name,
+      name: it.gift ? `${it.name} (FREE GIFT)` : it.free ? `${it.name} (FREE)` : it.name,
       price: toDollars(it.price_cents), // per unit, options included
       qty: it.qty,
       free: Boolean(it.free),
+      ...(it.gift ? { gift: true } : {}), // free gift promotion (giftPromo.js)
       components: (it.components || []).map((c) => ({ name: c.name, qty: c.qty })),
       // POS lines (migration 0005); older orders get defaults.
       uid: it.uid || `L${i}`,
