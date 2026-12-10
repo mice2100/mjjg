@@ -18,8 +18,9 @@ function restoreFocus(f) {
 function render() {
   const open = S.orders.filter((o) => o.status === 'pending').length;
   const kds = S.loaded ? openTicketCount() : 0;
-  const TAB = { register: ['register', 'Order'], tables: ['tables', 'Register', open], kds: ['kds', 'Kitchen', kds], menu: ['menu', 'Menu'] };
-  $('tabs').innerHTML = ROLE === 'admin' ? '' : ROLE_VIEWS[ROLE].map((v) => TAB[v]) // each site's own tabs, in its own order
+  const admin = ROLE === 'admin';
+  const TAB = { register: ['register', 'Order'], tables: ['tables', admin ? 'Orders' : 'Register', open], kds: ['kds', 'Kitchen', kds], menu: ['menu', admin ? 'Settings' : 'Menu'] };
+  $('tabs').innerHTML = ROLE_VIEWS[ROLE].map((v) => TAB[v]) // each site's own tabs, in its own order
     .map(([v, n, b]) => `<button class="tab ${U.view === v ? 'on' : ''}" data-act="view" data-v="${v}" aria-current="${U.view === v}">${n}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
   // New online orders waiting to be acknowledged (the ringtone plays until "Received").
   const waiting = unreceived();
@@ -203,12 +204,24 @@ const A = {
     if (U.view === 'tables' && !U.modal && !window.matchMedia('(max-width: 860px)').matches) { U.sel = id; render(); return; }
     U.viewId = id; U.modal = 'view'; renderModal();
   },
-  unsel: () => { U.sel = null; U.confirmCancel = null; render(); },
+  unsel: () => { U.sel = null; U.confirmCancel = null; U.confirmDelete = null; render(); },
   open: ({ id }) => openExisting(id),
   payOrder: ({ id }) => openPay(id),
   askCancel: ({ id }) => { U.confirmCancel = id; renderModal(); render(); },
   keepOrder: () => { U.confirmCancel = null; renderModal(); render(); },
   cancelOrder: async ({ id }) => { closeModal(); await setStatus(id, 'cancelled'); },
+  askDelete: ({ id }) => { U.confirmDelete = id; U.confirmCancel = null; renderModal(); render(); },
+  keepDelete: () => { U.confirmDelete = null; renderModal(); render(); },
+  deleteOrder: async ({ id }) => {
+    try {
+      await api('DELETE', `${API}/orders/${encodeURIComponent(id)}`);
+      const o = S.orders.find((x) => x.id === id);
+      S.orders = S.orders.filter((x) => x.id !== id);
+      S.tickets = S.tickets.filter((t) => t.order_id !== id);
+      U.confirmDelete = null; U.sel = null; closeModal(); render();
+      toast(`${o ? orderNo(o) : id} deleted`);
+    } catch (e) { toast(e.message); }
+  },
   reopen: async ({ id }) => { closeModal(); await setStatus(id, 'pending'); },
   print: ({ id }) => printReceipt(id || U.viewId || U.sel, 'customer'),
   printMerchant: ({ id }) => printReceipt(id || U.viewId || U.sel, 'merchant'),
@@ -464,7 +477,7 @@ async function init() {
   }
   render();
   handleCallHash();
-  if (!can.orders) return; // the admin site only edits menu settings
+  if (!can.orders) return;
   await refresh({ full: true });
   setInterval(() => refresh(), POLL_MS);
   keepAwake();

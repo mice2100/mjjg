@@ -67,14 +67,15 @@ const ROUTES = [
   // Staff API: one Cloudflare Access application per role (worker/auth/staff.js).
   //   kitchen  /staff/   → /api/kitchen/*     pos  /pos/  → /api/pos/*     admin  /jadmin/ → /api/admin/*
   ...staffRoutes([
-    ['GET', 'orders', staff.getOrders, ['kitchen', 'pos']], // orders + kitchen tickets + sold out
-    ['GET', 'orders/day', staff.getOrdersDay, ['kitchen', 'pos']], // Register calendar: one day's orders
+    ['GET', 'orders', staff.getOrders, ['kitchen', 'pos', 'admin']], // orders + kitchen tickets + sold out
+    ['GET', 'orders/day', staff.getOrdersDay, ['kitchen', 'pos', 'admin']], // Register calendar: one day's orders
     ['POST', 'orders', staff.postOrder, ['pos']],
     ['PUT', 'orders/:id', staff.putOrder, ['pos']],
-    ['PATCH', 'orders/:id', staff.patchOrder, ['kitchen', 'pos']], // status, or {received:true}
-    ['POST', 'orders/:id/payments', staff.postPayment, ['pos']],
+    ['PATCH', 'orders/:id', staff.patchOrder, ['kitchen', 'pos', 'admin']], // status, or {received:true}
+    ['DELETE', 'orders/:id', staff.removeOrder, ['admin']], // for good (services/deleteOrder.js)
+    ['POST', 'orders/:id/payments', staff.postPayment, ['pos', 'admin']],
     ['PATCH', 'tickets/:id', staff.patchTicket, ['kitchen']],
-    ['POST', 'print', printer.postPrint, ['kitchen', 'pos']], // {order_id, copy} on the receipt printer
+    ['POST', 'print', printer.postPrint, ['kitchen', 'pos', 'admin']], // {order_id, copy} on the receipt printer
     ['GET', 'customers/lookup', staff.getCustomerLookup, ['pos']],
     ['GET', 'menu', staff.getMenuSettings, ['kitchen', 'pos', 'admin']], // option groups + sold out
     ['PUT', 'menu/:id/availability', staff.putAvailability, ['kitchen', 'pos', 'admin']],

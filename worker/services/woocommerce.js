@@ -7,6 +7,7 @@
 
 import { cleanText, normalizeEmail, normalizePhone, nowIso, toCents } from '../lib/util.js';
 import { linkOrderCustomer } from './customers.js';
+import { wasDeleted } from './deleteOrder.js';
 
 const CURSOR_KEY = 'woo_modified_after';
 const PAGE_SIZE = 50;
@@ -138,6 +139,7 @@ export function mapWooOrder(o) {
 export async function upsertWooOrder(db, wooOrder) {
   const o = mapWooOrder(wooOrder);
   if (!o) return false;
+  if (await wasDeleted(db, o.id)) return false; // a manager deleted it on /jadmin/
 
   // Status rule: a cancellation in WooCommerce always wins; otherwise never move an
   // order the kitchen already completed back to pending.

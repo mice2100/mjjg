@@ -3,6 +3,7 @@
 
 import { HttpError, json, readJson } from '../lib/http.js';
 import { getGiftPromo, saveGiftPromo } from '../services/giftPromo.js';
+import { deleteOrder, deletedSince } from '../services/deleteOrder.js';
 import { normalizePhone, toDollars } from '../lib/util.js';
 import { createOrder, listStaffOrderChanges, listStaffOrders, listStaffOrdersForDay, markReceived, setOrderStatus, toStaffOrder, withPayments } from '../services/orders.js';
 import { addPayment, createStaffOrder, listTickets, setTicketDone, updateStaffOrder } from '../services/staffOrders.js';
@@ -21,10 +22,10 @@ export async function getOrders(request, env) {
   const since = new URL(request.url).searchParams.get('since');
   if (since) {
     if (Number.isNaN(Date.parse(since))) throw new HttpError(400, 'Invalid since');
-    const [orders, tickets, soldOut, printer] = await Promise.all([
-      listStaffOrderChanges(env.DB, since), listTickets(env.DB, since), listSoldOut(env.DB), printerInfo(env),
+    const [orders, tickets, soldOut, printer, deleted] = await Promise.all([
+      listStaffOrderChanges(env.DB, since), listTickets(env.DB, since), listSoldOut(env.DB), printerInfo(env), deletedSince(env.DB, since),
     ]);
-    return json({ success: true, changes: true, orders, tickets, sold_out: soldOut, printer, server_time: serverTime });
+    return json({ success: true, changes: true, orders, tickets, sold_out: soldOut, printer, deleted, server_time: serverTime });
   }
   const [orders, tickets, soldOut, printer] = await Promise.all([listStaffOrders(env.DB), listTickets(env.DB), listSoldOut(env.DB), printerInfo(env)]);
   return json({ success: true, orders, tickets, sold_out: soldOut, printer, server_time: serverTime });
@@ -51,6 +52,11 @@ export async function postOrder(request, env) {
   const order = await createOrder(env.DB, body, { source });
   const row = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(order.id).first();
   return json({ success: true, order: toStaffOrder(row) }, { status: 201 });
+}
+
+// Managers only: delete an order for good (test orders, mistakes).
+export async function removeOrder(request, env, { id }) {
+  return json({ success: true, ...(await deleteOrder(env.DB, id)) });
 }
 
 export async function putOrder(request, env, { id }) {

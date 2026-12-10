@@ -89,7 +89,7 @@ function viewTables() {
   if (isToday) {
     body = (c === 'dinein'
       ? floorHtml() + (open.some((o) => !o.table_id) ? `<h3 class="osub">Dine-in without a table</h3>${grid(open.filter((o) => !o.table_id))}` : '')
-      : (open.length ? grid(open) : '<div class="empty">No open orders here. Tap + to start one.</div>'))
+      : (open.length ? grid(open) : `<div class="empty">No open orders here.${can.order ? ' Tap + to start one.' : ''}</div>`))
       + (closed.length ? `<h3 class="osub">Closed today</h3>${grid(closed)}` : '')
       + earlierDays.map((d) => `<h3 class="osub past">${fmtDay(`${d}T18:00:00Z`)} · still open</h3>${grid(earlier.filter((o) => dayKey(o.created_at) === d), true)}`).join('');
   } else {
@@ -98,7 +98,7 @@ function viewTables() {
   }
   return `<div class="regsplit ${sel ? 'has-sel' : ''}">
     <div class="orders" data-keep="reglist">
-      <div class="reghead"><h2>Register</h2>${picker}</div>
+      <div class="reghead"><h2>${ROLE === 'admin' ? 'Orders' : 'Register'}</h2>${picker}</div>
       <div class="dayline"><b>${isToday ? 'Today · ' : ''}${dateLabel}</b></div>
       ${held}
       <nav class="otabs" aria-label="Order category">${tabs}</nav>
@@ -198,13 +198,13 @@ function orderDetail(o, inPanel) {
   if (open) {
     // Row 1: cancel / received / edit. Row 2: print, then Complete (picked up, delivered or check closed).
     // Payments are taken on the order screen (Edit order → Pay in advance).
-    btns.push(`<button class="btn danger ghost" data-act="askCancel" data-id="${esc(o.id)}">Cancel order</button><span style="flex:1"></span>`);
+    btns.push(`<button class="btn danger ghost" data-act="askCancel" data-id="${esc(o.id)}">Cancel order</button>${can.manage ? `<button class="btn danger ghost" data-act="askDelete" data-id="${esc(o.id)}">Delete</button>` : ''}<span style="flex:1"></span>`);
     if (!isPos(o) && !o.received_at) btns.push(`<button class="btn accent" data-act="received" data-id="${esc(o.id)}">Received</button>`);
     if (isPos(o) && can.order) btns.push(`<button class="btn" data-act="open" data-id="${esc(o.id)}">Edit order</button>`);
     btns.push('<span style="flex-basis:100%;height:0"></span>');
     btns.push(`${printButtons(o)}<span style="flex:1"></span><button class="btn accent" data-act="complete" data-id="${esc(o.id)}" title="${done}">Complete</button>`);
   } else {
-    btns.push(`<button class="btn" data-act="reopen" data-id="${esc(o.id)}">Reopen</button><span style="flex:1"></span>`);
+    btns.push(`<button class="btn" data-act="reopen" data-id="${esc(o.id)}">Reopen</button>${can.manage ? `<button class="btn danger ghost" data-act="askDelete" data-id="${esc(o.id)}">Delete</button>` : ''}<span style="flex:1"></span>`);
     btns.push(`${printButtons(o)}<button class="btn accent" data-act="${inPanel ? 'unsel' : 'close'}">Close</button>`);
   }
   const ps = payState(o);
@@ -212,9 +212,13 @@ function orderDetail(o, inPanel) {
   const confirm = U.confirmCancel === o.id
     ? `<div class="callout"><span>Cancel ${esc(orderNo(o))}?${o.skip_no ? ' Cancel it on the Skip tablet too.' : o.payment_status === 'paid' ? ` It was paid online: refund it in ${o.source === 'WooCommerce' ? 'WordPress' : 'Clover'}.` : o.paid > 0 ? ` ${$m(o.paid)} was paid in store: give it back.` : ''}</span>
        <span class="row"><button class="btn sm" data-act="keepOrder">Keep it</button><button class="btn sm danger" data-act="cancelOrder" data-id="${esc(o.id)}">Yes, cancel</button></span></div>` : '';
+  // Managers: delete for good (worker/services/deleteOrder.js).
+  const confirmDel = can.manage && U.confirmDelete === o.id
+    ? `<div class="callout"><span><b>Delete ${esc(orderNo(o))} for good?</b> The order, its payments and kitchen tickets are removed from every screen and from the customer's history. This cannot be undone.${o.payment_status === 'paid' || o.paid > 0 ? ' Money already taken is not refunded by this.' : ''}</span>
+       <span class="row"><button class="btn sm" data-act="keepDelete">Keep it</button><button class="btn sm danger" data-act="deleteOrder" data-id="${esc(o.id)}">Yes, delete</button></span></div>` : '';
   return {
     title: `${esc(orderNo(o))} · ${esc(orderLabel(o))}`, sub,
-    body: `${confirm}${o.status !== 'cancelled' ? `<div class="banner-pay ${ps.cls === 'ok' ? 'ok' : 'due'}">${o.payment_status === 'paid' ? `${ps.txt} · do not collect` : ps.txt}</div>` : ''}${receiptHtml(o)}`,
+    body: `${confirmDel}${confirm}${o.status !== 'cancelled' ? `<div class="banner-pay ${ps.cls === 'ok' ? 'ok' : 'due'}">${o.payment_status === 'paid' ? `${ps.txt} · do not collect` : ps.txt}</div>` : ''}${receiptHtml(o)}`,
     btns: btns.join(''),
   };
 }

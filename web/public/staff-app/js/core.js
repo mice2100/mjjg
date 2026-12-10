@@ -10,9 +10,10 @@
 //   /jadmin/  menu settings: options, sold out, combos     → /api/admin/*
 const ROLE = location.pathname.startsWith('/pos') ? 'pos' : location.pathname.startsWith('/jadmin') ? 'admin' : 'kitchen';
 const API = `/api/${ROLE}`;
-const ROLE_VIEWS = { pos: ['register', 'tables', 'menu'], kitchen: ['kds', 'tables', 'menu'], admin: ['menu'] };
+const ROLE_VIEWS = { pos: ['register', 'tables', 'menu'], kitchen: ['kds', 'tables', 'menu'], admin: ['tables', 'menu'] }; // admin: Orders, Settings
 const ROLE_TITLE = { pos: 'POS', kitchen: 'Kitchen', admin: 'Admin' };
-const can = { order: ROLE === 'pos', pay: ROLE === 'pos', bump: ROLE === 'kitchen', orders: ROLE !== 'admin' };
+// orders: follows orders (every site; the admin site without the ringtone). manage: delete orders (managers).
+const can = { order: ROLE === 'pos', pay: ROLE === 'pos', bump: ROLE === 'kitchen', orders: true, manage: ROLE === 'admin' };
 
 const TAX_PERCENT = 11; // Saskatchewan GST 5% + PST 6% (worker/lib/util.js)
 const TAX_NAME = 'GST + PST 11%';
@@ -124,7 +125,8 @@ const S = {
   orders: [], tickets: [], loaded: false,
 };
 const U = {
-  view: ROLE_VIEWS[ROLE][0], cat: null, q: '', ocat: 'all',
+  // The admin site opens on Orders, or on Settings when the address names a section (#gift).
+  view: ROLE === 'admin' && location.hash.length > 1 ? 'menu' : ROLE_VIEWS[ROLE][0], cat: null, q: '', ocat: 'all',
   modal: null, draft: null, fan: false, panelMin: false,
 };
 const MINE = new Set(); // orders created on this device (no ringtone for them)
@@ -245,7 +247,10 @@ async function refresh({ full = false } = {}) {
     const tcut = new Date(Date.now() - 12 * 3600000).toISOString();
     S.orders = (delta ? mergeById(S.orders, data.orders, (o) => o.status === 'pending' || o.created_at >= cutoff) : data.orders)
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-    S.tickets = delta ? mergeById(S.tickets, data.tickets, (t) => !t.done_at || t.created_at >= tcut) : data.tickets;
+    // Orders a manager deleted (/jadmin/) leave every screen.
+    const gone = new Set(data.deleted || []);
+    if (gone.size) S.orders = S.orders.filter((o) => !gone.has(o.id));
+    S.tickets = (delta ? mergeById(S.tickets, data.tickets, (t) => !t.done_at || t.created_at >= tcut) : data.tickets).filter((t) => !gone.has(t.order_id));
     S.sold = new Set(data.sold_out || []);
     S.printer = data.printer;
     if (!delta) lastFull = Date.now();
@@ -276,7 +281,7 @@ async function refresh({ full = false } = {}) {
 function setSync() {
   const el = $('sync');
   if (!el) return;
-  if (!can.orders) { el.textContent = ''; return; } // the admin site does not follow orders
+  if (!can.orders) { el.textContent = ''; return; }
   el.className = 'sync' + (syncFailed ? ' bad' : '');
   el.textContent = syncFailed ? 'Offline' : lastServerTime ? 'Synced ' + fmtTime(lastServerTime) : 'Connecting…';
 }
@@ -295,7 +300,8 @@ function ringAudio() {
   return sound.audio;
 }
 // Online orders nobody has acknowledged yet.
-const unreceived = () => S.orders.filter((o) => !isPos(o) && o.status === 'pending' && !o.received_at);
+// The admin site never rings (managers are not at the counter).
+const unreceived = () => ROLE === 'admin' ? [] : S.orders.filter((o) => !isPos(o) && o.status === 'pending' && !o.received_at);
 
 async function updateRinging() {
   const a = ringAudio();
