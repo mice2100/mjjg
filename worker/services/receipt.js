@@ -6,6 +6,7 @@
 import zhBitmaps from '../../data/zh-bitmaps.json' with { type: 'json' };
 import { getMenu, getPosItem, isDrink, zhName } from '../lib/menu.js';
 import { RESTAURANT_TIME_ZONE } from '../lib/util.js';
+import { deliveryLabel } from '../../web/src/lib/address.js';
 import { isPreOrder, shownSlot, slotDateText, WAITING } from '../../web/src/lib/slots.js';
 
 const COLS = 42;
@@ -225,7 +226,7 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
     if (sp.food) s.row('FOOD & DRINKS', money(sp.food), { em: true }).row('  GST/PST (11%)', money(o.food_tax)).row('  Food & drinks total', money(sp.food_total), { em: true }).rule();
     s.row('ALCOHOL', money(sp.liquor), { em: true }).row('  GST (5%)', money(o.liquor_gst)).row('  LCT (10%)', money(o.lct)).row('  Alcohol total', money(sp.liquor_total), { em: true });
   }
-  if (o.delivery_fee > 0) s.row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee));
+  if (o.delivery_fee > 0) s.row(deliveryLabel(o.delivery_place, Math.round(o.subtotal * 100), true), money(o.delivery_fee));
   if (o.tip > 0) s.row('Tip', money(o.tip));
   s.rule('=').row('TOTAL', money(o.total), { em: true, h: 2 });
   const paid = o.payment_status === 'paid' || o.balance <= 0;

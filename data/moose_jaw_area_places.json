@@ -1,0 +1,24 @@
+{
+  "_note": "Places outside the Moose Jaw city limits, for the delivery fee (owner, 2026-12). km = straight-line distance from the restaurant (471 Main St N, 50.3951, -105.5344) to the place's centre (OpenStreetMap), rounded to 0.1. An address that names one of these (by name or one of names) is charged by distance: up to 10 km $10, 10-15 km $20, 15-30 km $40; over 30 km the website asks the customer to call. Staff can change it on the POS.",
+  "places": [
+    { "name": "15 Wing / Bushell Park", "names": ["15 Wing", "Bushell Park", "CFB Moose Jaw", "CFB", "Canadian Forces Base"], "km": 6.4 },
+    { "name": "Pasqua", "km": 10.8 },
+    { "name": "Boharm", "km": 12.9 },
+    { "name": "Baildon", "km": 14.2 },
+    { "name": "Archydal", "km": 18.1 },
+    { "name": "Tuxford", "km": 20.2 },
+    { "name": "Caronport", "km": 21.1 },
+    { "name": "Buffalo Pound Provincial Park", "names": ["Buffalo Pound"], "km": 23.4 },
+    { "name": "Grayburn", "km": 26.3 },
+    { "name": "Belle Plaine", "km": 26.8 },
+    { "name": "Marquis", "km": 28.3 },
+    { "name": "Drinkwater", "km": 30.2 },
+    { "name": "Briercrest", "km": 32.0 },
+    { "name": "Crestwynd", "km": 34.1 },
+    { "name": "Mortlach", "km": 38.3 },
+    { "name": "Pense", "km": 39.2 },
+    { "name": "Keeler", "km": 39.9 },
+    { "name": "Bethune", "km": 42.0 },
+    { "name": "Rouleau", "km": 50.2 }
+  ]
+}

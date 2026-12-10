@@ -1,12 +1,14 @@
 // Domain constants and small pure helpers. Business rules live here so every
 // channel (website, POS, WooCommerce import) uses the same numbers.
+import { DELIVERY_FEES, deliveryFee } from '../../web/src/lib/address.js';
 
 export const TAX_RATE_PERCENT = 11; // Saskatchewan: GST 5% + PST 6%
-// Moose Jaw delivery fee: $7 to a house, $8 to an apartment, condo or hotel. Not taxed.
-export const DELIVERY_FEES_CENTS = { house: 700, apartment: 800 };
+// Delivery fee (not taxed): $7 house, $8 apartment / hotel in Moose Jaw; outside the city by distance; large
+// orders at least $10-$20; the higher one wins. Rules in web/src/lib/address.js (shared with the website and POS).
+export const DELIVERY_FEES_CENTS = DELIVERY_FEES;
 export const DELIVERY_PLACES = Object.keys(DELIVERY_FEES_CENTS);
-export const deliveryFeeCents = (deliveryType, place) =>
-  deliveryType === 'delivery' ? DELIVERY_FEES_CENTS[place] ?? DELIVERY_FEES_CENTS.house : 0;
+export const deliveryFeeCents = (deliveryType, place, subtotalCents = 0) =>
+  deliveryType === 'delivery' ? deliveryFee(place, subtotalCents) : 0;
 // The place an existing order was charged for, from its stored fee.
 export const placeOfFee = (cents) => (cents === DELIVERY_FEES_CENTS.apartment ? 'apartment' : 'house');
 export const RESTAURANT_TIME_ZONE = 'America/Regina'; // Saskatchewan: CST all year, no DST

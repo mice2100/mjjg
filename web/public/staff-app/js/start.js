@@ -83,7 +83,8 @@ function startAddress() {
   }
   if (!s.street.trim()) return '';
   if (/moose jaw/i.test(s.street) && !raw) return s.street.trim(); // already a full address
-  return [s.street.trim(), aptFor(s.street), 'Moose Jaw, SK'].filter(Boolean).join(', ');
+  const town = S.address?.findArea(s.street, S.area) ? 'SK' : 'Moose Jaw, SK'; // a town outside the city names itself
+  return [s.street.trim(), aptFor(s.street), town].filter(Boolean).join(', ');
 }
 
 // Apartments, condos and hotels must have the unit / suite / apt or room number.
@@ -270,7 +271,7 @@ function startModal() {
   const banner = s.phone.length === 10 && s.state === 'done'
     ? (c.found ? `<div class="cbanner found">${esc(c.name || 'Returning customer')}<small>${c.stats.order_count} order(s) · ${$m(c.stats.total_spent)} spent${since ? ' · since ' + since : ''}</small></div>`
       : '<div class="cbanner new">No orders from this number yet<small>Enter the name below.</small></div>') : '';
-  const types = [['pickup', 'Pickup', 'Customer collects at the counter'], ['delivery', 'Delivery', `Driver takes it · ${$c(DELIVERY_FEES.house)} house / ${$c(DELIVERY_FEES.apartment)} apartment`]]
+  const types = [['pickup', 'Pickup', 'Customer collects at the counter'], ['delivery', 'Delivery', `Driver takes it · ${$c(DELIVERY_FEES.house)} house / ${$c(DELIVERY_FEES.apartment)} apartment · out of town ${$c(DELIVERY_FEES.km10)}–${$c(DELIVERY_FEES.km30)}`]]
     .map(([k, n, dsc]) => `<button type="button" class="typecard ${s.type === k ? 'on' : ''}" data-act="stype" data-t="${k}" aria-pressed="${s.type === k}"><b>${n}</b><span>${dsc}</span></button>`).join('');
   const saved = c?.addresses || [];
   const addrList = s.type === 'delivery' ? `<div class="field"><label>Delivery address <span class="req">*</span></label>
@@ -281,7 +282,7 @@ function startModal() {
         <div class="acdrop" id="acdrop" hidden></div></div>
       ${aptInput(e)}` : s.addrIdx >= 0 && (needsUnit() || s.apt) ? aptInput(e) : ''}
     ${e.addr ? `<span class="ferr">${e.addr}</span>` : ''}${e.apt ? `<span class="ferr">${e.apt}</span>` : ''}
-    <div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button type="button" class="chip ${startPlace() === k ? 'on' : ''}" data-act="splace" data-p="${k}" aria-pressed="${startPlace() === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div></div>` : '';
+    ${placeChips(startPlace(), 'splace', startAddress())}</div>` : '';
   const hist = c && c.found && c.orders.length ? `<div class="field"><label>Order history (${c.orders.length})</label><div class="alist">${c.orders.map((o, i) => {
     const sum = o.items.filter((it) => !it.free).map(lineSummary).join(', ');
     return `<div class="hist ${o.status === 'cancelled' ? 'cancelled' : ''}"><span class="muted">${fmtDate(o.created_at)}</span><span class="sum" title="${esc(sum)}">${o.delivery_type === 'delivery' ? 'Delivery' : o.delivery_type === 'dinein' ? 'Dine-in' : 'Pickup'} · ${esc(sum)}</span>
@@ -362,6 +363,9 @@ const allPlaces = () => (placesCache ??= [
   ...S.hotels,
   ...S.buildings.map((b) => ({ ...b, type: b.type || 'Apartment', street: b.address, address: [b.address, ...(b.also || [])].join(' / ') || b.name,
     display: (b.address || 'Address not on file') + (b.also?.length ? ` (+${b.also.length} more)` : '') })),
+  // Towns and 15 Wing outside the city: charged by distance.
+  ...(S.area || []).map((p) => ({ ...p, area: true, type: 'Out of town', address: (p.names || []).join(' / '),
+    display: `${p.km} km · ${p.km > S.address.MAX_KM ? 'phone only on the website' : $c(DELIVERY_FEES[S.address.placeForKm(p.km)])}` })),
 ]);
 function streetSearch(q, all = false) {
   const s = U.start;
@@ -382,7 +386,7 @@ function drawAc() {
   el.innerHTML = list.map((r, i) => {
     if (r.kind === 'hotel') {
       const name = r.positions.length ? S.search.fuzzyHighlight(r.place.name, r.positions) : esc(r.place.name);
-      return `${i === 0 ? '<div class="grp-h">HOTELS & APARTMENTS</div>' : ''}<button type="button" class="acitem ${i === active ? 'on' : ''}" data-act="acPick" data-i="${i}"><span>${name}<br><small>${esc(r.place.display || r.place.address)}</small></span><small>${esc(r.place.type || 'Hotel')}</small></button>`;
+      return `${i === 0 ? '<div class="grp-h">HOTELS, APARTMENTS & TOWNS</div>' : ''}<button type="button" class="acitem ${i === active ? 'on' : ''}" data-act="acPick" data-i="${i}"><span>${name}<br><small>${esc(r.place.display || r.place.address)}</small></span><small>${esc(r.place.type || 'Hotel')}</small></button>`;
     }
     const head = !shownStreets && i > 0 ? '<div class="grp-h">STREETS</div>' : '';
     shownStreets = true;
@@ -397,6 +401,7 @@ function acPick(i) {
     // A building named by its street address ("217 High St E") is not repeated.
     const street = r.place.street || r.place.address;
     s.street = !street || r.place.name === street ? r.place.name || street : `${r.place.name}, ${street}`;
+    if (r.place.area) { s.street = r.place.name; s.hotel = null; s.ac = { list: [], i: -1 }; renderModal(); toast(`${r.place.name}: add the house number and street, or box, in front`); return; }
     s.hotel = r.place;
     toast(`${r.place.name}: ask for the ${r.place.type === 'Trailer court' ? 'lot' : isLodging(r.place) ? 'room' : 'unit'} number`);
   }

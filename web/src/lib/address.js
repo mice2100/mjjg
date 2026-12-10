@@ -1,8 +1,16 @@
-// House or apartment / hotel? Decides the delivery fee ($7 house, $8 apartment, condo or hotel).
+// Where a delivery goes, and what it costs (owner, 2026-12):
+//   Moose Jaw (inside the city limits): $7 to a house, $8 to an apartment, condo or hotel;
+//   outside the city, by straight-line distance from the restaurant: up to 10 km $10, 10-15 km $20,
+//   15-30 km $40; further than 30 km: by phone only (staff decide);
+//   large orders (food subtotal before discounts) at least $300: $10, $600: $15, $1000: $20.
+//   When more than one applies, the higher fee wins.
 // Dependency-free and shared: the Worker prices orders with it (worker/services/pricing.js,
 // staffOrders.js), the order page and the staff app (/js/address.js) show the same answer.
 //
-// An address counts as an apartment / hotel when it
+// Outside the city = the address names a place in data/moose_jaw_area_places.json (15 Wing / Bushell Park,
+// Pasqua, ...). Street addresses alone cannot tell: 15 Wing uses street names the city has too.
+//
+// Inside the city, an address counts as an apartment / hotel when it
 //   1. names a hotel or motel, or is at a hotel's street address (data/moose_jaw_hotels.json),
 //   2. is at a known apartment / condo building (data/moose_jaw_apartment_buildings.json), or
 //   3. has a unit: "Apt 4", "Unit 12", "Suite 3", "Room 210", "#204", "204-123 Main St", "Lobby".
@@ -40,12 +48,14 @@ export function streetKey(address) {
 const parts = (address) => String(address || '').split(',').map((p) => streetKey(p)).filter(Boolean);
 
 /**
- * places = { hotels: [{name, address}], buildings: [{name?, address}] }
- * Returns 'apartment' or 'house'.
+ * places = { hotels: [{name, address}], buildings: [{name?, address}], area: [{name, names?, km}] }
+ * Returns 'house', 'apartment', or outside the city 'km10', 'km15', 'km30' or 'far' (over 30 km).
  */
 export function placeForAddress(address, places = {}) {
   const text = String(address || '');
   if (!text.trim()) return 'house';
+  const area = findArea(text, places.area);
+  if (area) return placeForKm(area.km);
   if (UNIT.test(text) || LODGING.test(text)) return 'apartment';
   return findPlace(text, places) ? 'apartment' : 'house';
 }
@@ -74,4 +84,68 @@ export function findPlace(address, places = {}) {
     }
   }
   return null;
+}
+
+// ---------- Delivery fee ----------
+export const DELIVERY_FEES = { house: 700, apartment: 800, km10: 1000, km15: 2000, km30: 4000 };
+export const MAX_KM = 30;
+// [food subtotal at least, fee]
+export const BIG_ORDER_FEES = [[100000, 2000], [60000, 1500], [30000, 1000]];
+export const bigOrderFee = (subtotalCents) => BIG_ORDER_FEES.find(([min]) => subtotalCents >= min)?.[1] || 0;
+/** The fee for a place ('far' is charged like 15-30 km) and a food subtotal: the higher rule wins. */
+export const deliveryFee = (place, subtotalCents = 0) =>
+  Math.max(DELIVERY_FEES[place === 'far' ? 'km30' : place] ?? DELIVERY_FEES.house, bigOrderFee(subtotalCents));
+export const placeForKm = (km) => (km <= 10 ? 'km10' : km <= 15 ? 'km15' : km <= MAX_KM ? 'km30' : 'far');
+export const outOfTown = (place) => /^km|^far$/.test(String(place || ''));
+
+/** What the fee is for, in plain ASCII (receipts are printed): "Delivery (out of town, 10-15 km)"; short: "Delivery (10-15 km)". */
+export function deliveryLabel(place, subtotalCents = 0, short = false) {
+  const p = place === 'far' ? 'km30' : place;
+  if (bigOrderFee(subtotalCents) > (DELIVERY_FEES[p] ?? DELIVERY_FEES.house)) return 'Delivery (large order)';
+  const what = { apartment: short ? 'apt/hotel' : 'apartment / hotel', km10: 'up to 10 km', km15: '10-15 km', km30: '15-30 km' }[p];
+  return !what ? 'Delivery' : `Delivery (${!short && outOfTown(p) ? 'out of town, ' : ''}${what})`;
+}
+
+const STREET_AFTER = /^\s+(st|street|ave?|avenue|dr|drive|cres|crescent|cr|rd|road|blvd|boulevard|bay|pl|place|way|ct|court|lane|ln)\b/i;
+/** The out-of-town place an address names ("Box 12, Pasqua"; "Marquis Ave" is a Moose Jaw street), or null. */
+export function findArea(address, area = []) {
+  const text = String(address || '');
+  for (const p of area || []) {
+    for (const n of [p.name, ...(p.names || [])]) {
+      const re = new RegExp(`(^|[^a-z0-9])${String(n).toLowerCase().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?![a-z0-9])`, 'gi');
+      for (const m of text.matchAll(re)) if (!STREET_AFTER.test(text.slice(m.index + m[0].length))) return p;
+    }
+  }
+  return null;
+}
+
+// Rural addresses: rural route, land location (SW-12-17-26-W2), highway or grid road. The website cannot price them.
+const RURAL = /\b(rr|r\.r\.|rural route)\s*#?\s*\d|\b(nw|ne|sw|se)\s*-?\s*\d{1,2}\s*-\s*\d{1,2}\s*-\s*\d{1,2}|\b(hwy|highway)\s*#?\s*\d|\bgrid\s*(rd|road)\b|\bacreage\b/i;
+
+// "Caribou Street West" -> "caribou"; "10th Avenue Northeast" -> "10 av" (a numbered street keeps its type).
+function streetCore(name) {
+  const k = streetKey(name).replace(QUADRANT, '');
+  return /^\d/.test(k) ? k : k.replace(/\s+\S+$/, '') || k;
+}
+let cores = null;
+/** Does the address name a Moose Jaw street? (streets = data/moose_jaw_streets.json) */
+export function knownStreet(address, streets = []) {
+  if (!cores || cores.src !== streets) cores = { src: streets, list: [...new Set(streets.map(streetCore))].filter(Boolean) };
+  const keys = parts(String(address || '').replace(/moose\s*jaw/gi, ',')).map((k) => ` ${k} `); // the city is not a street (Moose Square)
+  return cores.list.some((c) => keys.some((k) => k.includes(` ${c} `)));
+}
+
+/**
+ * Can the website take this delivery? null = yes; 'far' = over 30 km; 'unknown' = not a Moose Jaw street,
+ * hotel or building, and not a known place outside the city (or a rural address). Both: please call.
+ * places = { hotels, buildings, area, streets }
+ */
+export function addressProblem(address, places = {}) {
+  const text = String(address || '');
+  if (!text.trim()) return null;
+  const area = findArea(text, places.area);
+  if (area) return placeForKm(area.km) === 'far' ? 'far' : null;
+  if (RURAL.test(text)) return 'unknown';
+  if (findPlace(text, places) || knownStreet(text, places.streets || [])) return null;
+  return 'unknown';
 }

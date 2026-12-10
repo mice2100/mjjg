@@ -27,7 +27,7 @@ export const SITE = {
   ],
   openDays: 'Tuesday – Sunday',
   closedDays: 'Closed Mondays',
-  deliveryFee: 7, // house; apartments, condos and hotels pay deliveryFeeApartment (worker/lib/util.js)
+  deliveryFee: 7, // house in Moose Jaw; apartments, condos and hotels pay deliveryFeeApartment; out of town and large orders: web/src/lib/address.js
   deliveryFeeApartment: 8,
 };
 

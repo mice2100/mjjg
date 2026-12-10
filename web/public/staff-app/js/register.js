@@ -172,7 +172,7 @@ function receiptHtml(o) {
     ${!o.split || o.discount ? r(o.split ? 'Subtotal' : 'Food subtotal', $m(o.subtotal)) : ''}${itemDisc ? r('Item discounts', '−' + $c(itemDisc)) : ''}
     ${orderDisc > 0 ? r(o.coupon_code ? 'Coupon ' + esc(o.coupon_code) : o.order_discount ? 'Order discount ' + discLabel(o.order_discount) : 'Discount', '−' + $c(orderDisc)) : ''}
     ${o.split ? orderSplit(o).map(([n, v, b]) => (n === 'Alcohol' ? '<hr>' : '') + (b ? r(`<b>${esc(n)}</b>`, `<b>${$c(v)}</b>`) : r(`&nbsp;&nbsp;${n}`, $c(v)))).join('') : r(TAX_NAME, $m(o.food_tax))}
-    ${o.delivery_fee ? r(o.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', $m(o.delivery_fee)) : ''}${o.tip ? r('Tip', $m(o.tip)) : ''}${r('<b>TOTAL</b>', `<b>${$m(o.total)}</b>`)}
+    ${o.delivery_fee ? r(esc(o.delivery_label || 'Delivery'), $m(o.delivery_fee)) : ''}${o.tip ? r('Tip', $m(o.tip)) : ''}${r('<b>TOTAL</b>', `<b>${$m(o.total)}</b>`)}
     ${o.payments.length ? '<hr>' + o.payments.map((p) => r(`${esc(p.label)} · ${esc(p.method.toUpperCase())}`, $m(p.amount))
       + (p.tendered != null ? r('&nbsp;&nbsp;Cash received', $m(p.tendered)) + r('&nbsp;&nbsp;Change', $m(p.change)) : '')).join('') : ''}
     <hr><div class="c stamp ${paid && o.status !== 'cancelled' ? 'ok' : 'due'}"><b>${stamp}</b></div><div class="c">Thank you!</div></div>`;

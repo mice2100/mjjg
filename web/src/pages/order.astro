@@ -130,11 +130,12 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
               <span class="hint">For your order confirmation.</span>
             </div>
             <div class="field address-field" data-address-field hidden>
-              <label for="f-address">Delivery address (Moose Jaw)</label>
+              <label for="f-address">Delivery address (Moose Jaw and area)</label>
               <input id="f-address" name="delivery_address" autocomplete="street-address" placeholder="House # and street, e.g. 740 thatcher"
                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="street-list" />
               <ul class="street-list" id="street-list" role="listbox" aria-label="Matching streets" data-street-list hidden></ul>
-              <small class="hint">Apartment, condo or hotel? The unit or room number is required, e.g. 123 Main St N, Apt 4.</small>
+              <p class="form-error" role="alert" data-address-error hidden></p>
+              <small class="hint">Apartment, condo or hotel? The unit or room number is required, e.g. 123 Main St N, Apt 4. Outside the city? Add the town, e.g. Pasqua or 15 Wing.</small>
             </div>
             <div class="field" data-delivery-note hidden><label for="f-dnote">Note for the driver (optional)</label><input id="f-dnote" name="delivery_note" maxlength="200" autocomplete="off" placeholder="e.g. side door, please call when you arrive" /></div>
             <div class="field" data-time-field hidden>

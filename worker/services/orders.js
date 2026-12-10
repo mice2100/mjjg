@@ -3,7 +3,8 @@
 import { HttpError } from '../lib/http.js';
 import { liquorCents, placeOfFee, cleanText, formatLocalDate, formatLocalTime, normalizeEmail, normalizePhone, nowIso, randomId, toDollars } from '../lib/util.js';
 import { buildQuote } from './pricing.js';
-import { assertUnit, deliveryPlaceFor } from '../lib/places.js';
+import { assertUnit, assertWebAddress, deliveryPlaceFor } from '../lib/places.js';
+import { deliveryLabel } from '../../web/src/lib/address.js';
 import { afterOrderChange, prepareCustomerForOrder } from './customers.js';
 import { inSlipOrder, isDrink } from '../lib/menu.js';
 import { wooView } from '../lib/wooView.js';
@@ -44,6 +45,7 @@ export async function createOrder(db, input, ctx) {
     throw new HttpError(400, 'Please choose pickup or delivery.');
   }
   if (deliveryType === 'delivery' && !address) throw new HttpError(400, 'Please enter a delivery address.');
+  if (source === 'Web') assertWebAddress(deliveryType, address); // too far or not found: by phone
   assertUnit(deliveryType, deliveryPlaceFor(address), address);
 
   const payOnline = Boolean(ctx.payOnline);
@@ -59,7 +61,7 @@ export async function createOrder(db, input, ctx) {
   const quote = await buildQuote(db, {
     items: input.items,
     deliveryType,
-    deliveryPlace: deliveryPlaceFor(address), // house or apartment / hotel, from the address
+    deliveryPlace: deliveryPlaceFor(address), // house, apartment / hotel or out of town, from the address
     couponCode: input.coupon_code,
     wantGift: input.want_gift === true,
     source,
@@ -97,8 +99,8 @@ export async function createOrder(db, input, ctx) {
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone, customer_email,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
            delivery_fee_cents, tax_cents, tip_cents, tip_choice, total_cents, coupon_code, payment_status, public_token,
-           created_at, updated_at, delivery_note)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           created_at, updated_at, delivery_note, delivery_place)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, quote.delivery_type, customerId, name, phone, email || null,
@@ -109,7 +111,8 @@ export async function createOrder(db, input, ctx) {
         quote.subtotal_cents, quote.discount_cents, quote.delivery_fee_cents, quote.tax_cents,
         quote.tip_cents, source === 'Web' ? quote.tip_choice : null, quote.total_cents,
         quote.coupon?.code || null, paymentStatus, publicToken, at, at,
-        quote.delivery_type === 'delivery' ? cleanText(input.delivery_note, 200) || null : null
+        quote.delivery_type === 'delivery' ? cleanText(input.delivery_note, 200) || null : null,
+        quote.delivery_place
       ),
   ];
   // Online orders join the customer's stats and saved addresses once paid (markOrderPaid).
@@ -313,7 +316,8 @@ export function toStaffOrder(row, payments = []) {
     discount: toDollars(row.discount_cents),
     coupon_code: row.coupon_code || '',
     delivery_fee: toDollars(row.delivery_fee_cents),
-    delivery_place: row.delivery_type === 'delivery' ? placeOfFee(row.delivery_fee_cents) : null,
+    delivery_place: row.delivery_type === 'delivery' ? row.delivery_place || placeOfFee(row.delivery_fee_cents) : null,
+    delivery_label: row.delivery_type === 'delivery' ? deliveryLabel(row.delivery_place || placeOfFee(row.delivery_fee_cents), row.subtotal_cents) : null,
     tip: toDollars(row.tip_cents),
     payment_status: row.payment_status || 'in_store',
     tax: toDollars(row.tax_cents), // all of it: food_tax + liquor_gst + lct

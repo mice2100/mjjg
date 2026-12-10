@@ -18,12 +18,21 @@ const can = { order: ROLE === 'pos', pay: ROLE === 'pos', bump: ROLE === 'kitche
 const TAX_PERCENT = 11; // Saskatchewan GST 5% + PST 6% (worker/lib/util.js)
 const TAX_NAME = 'GST + PST 11%';
 const LIQUOR_GST = 5, LCT = 10; // alcohol: GST + Liquor Consumption Tax, no PST (worker/lib/util.js)
-// Delivery: $7 to a house, $8 to an apartment, condo or hotel (worker/lib/util.js). Not taxed.
-const DELIVERY_FEES = { house: 700, apartment: 800 };
-const PLACES = { house: 'House', apartment: 'Apartment / hotel' };
-// Automatic answer for an address (same rule as the server: web/src/lib/address.js, hotel list,
-// apartment-building list, unit numbers). Staff can switch it on the order.
-const guessPlace = (addr) => (S.address ? S.address.placeForAddress(addr, { hotels: S.hotels, buildings: S.buildings }) : 'house');
+// Delivery (not taxed): Moose Jaw $7 house / $8 apartment, condo or hotel; outside the city by distance;
+// large orders at least $10-$20; the higher fee wins. Rules: web/src/lib/address.js (the server's too).
+const DELIVERY_FEES = { house: 700, apartment: 800, km10: 1000, km15: 2000, km30: 4000 };
+const PLACES = { house: 'House', apartment: 'Apartment / hotel', km10: 'Out of town ≤ 10 km', km15: 'Out of town 10–15 km', km30: 'Out of town 15–30 km' };
+const placeLists = () => ({ hotels: S.hotels, buildings: S.buildings, area: S.area, streets: S.streets });
+// Automatic answer for an address (same rule as the server: hotel list, apartment-building list, unit numbers,
+// towns outside the city). Staff can switch it on the order. Over 30 km is charged like 15-30 km.
+const guessPlace = (addr) => { const p = S.address ? S.address.placeForAddress(addr, placeLists()) : 'house'; return p === 'far' ? 'km30' : p; };
+const placeFee = (place, sub) => (S.address ? S.address.deliveryFee(place, sub) : DELIVERY_FEES[place] ?? DELIVERY_FEES.house);
+// A warning under the area buttons: the website would have sent this customer to the phone.
+function placeNote(addr) {
+  const p = addr && S.address ? S.address.addressProblem(addr, placeLists()) : null;
+  return p === 'far' ? 'More than 30 km from the restaurant.' : p === 'unknown' ? 'Not a Moose Jaw street on our list: check the area.' : '';
+}
+const placeChips = (on, act, addr) => `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button type="button" class="chip ${on === k ? 'on' : ''}" data-act="${act}" data-p="${k}" aria-pressed="${on === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>${placeNote(addr) ? `<span class="ferr">${placeNote(addr)}</span>` : ''}`;
 const TYPES = { dinein: 'Dine-in', pickup: 'Pickup', delivery: 'Delivery' };
 
 // Floor plan (percent of the room). Ids are stored on dine-in orders (orders.table_id).
@@ -179,7 +188,7 @@ function draftTotals(d) {
   const itemDisc = d.lines.reduce((s, l) => s + lineDiscCents(l), 0);
   const after = sub - itemDisc;
   const orderDisc = discCents(d.disc, after);
-  const fee = d.type === 'delivery' ? DELIVERY_FEES[d.place] ?? DELIVERY_FEES.house : 0;
+  const fee = d.type === 'delivery' ? placeFee(d.place, sub) : 0; // the place, or the size of the order
   const liquorItems = d.lines.reduce((s, l) => s + (isLiquor(l) ? netCents(l) : 0), 0);
   const liquor = liquorItems && liquorItems - Math.round((orderDisc * liquorItems) / after);
   const liquorGst = Math.round((liquor * LIQUOR_GST) / 100), lct = Math.round((liquor * LCT) / 100);

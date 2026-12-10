@@ -9,7 +9,7 @@ import { createCheckout, isCloverConfigured } from '../services/clover.js';
 import { customerGroups, listOptionGroups, listSoldOut } from '../services/options.js';
 import { listCombos } from '../services/combos.js';
 import { customerContents } from '../../web/src/lib/customerNames.js';
-import { PLACES, deliveryPlaceFor } from '../lib/places.js';
+import { PLACES, deliveryPlaceFor, webAddressProblem } from '../lib/places.js';
 import { getSessionCustomerId } from '../auth/session.js';
 import streets from '../../data/moose_jaw_streets.json' with { type: 'json' };
 import hotelData from '../../data/moose_jaw_hotels.json' with { type: 'json' };
@@ -50,7 +50,7 @@ export async function getAvailability(request, env) {
 }
 
 export function getStreets() {
-  return json({ success: true, streets, hotels: hotelData.hotels, apartment_buildings: PLACES.buildings }, { headers: { 'Cache-Control': 'public, max-age=3600' } });
+  return json({ success: true, streets, hotels: hotelData.hotels, apartment_buildings: PLACES.buildings, area: PLACES.area }, { headers: { 'Cache-Control': 'public, max-age=3600' } });
 }
 
 // Cart preview: same calculation as the real order, but coupon problems are reported
@@ -71,6 +71,8 @@ export async function postQuote(request, env) {
     strict: false,
     tip: body.tip,
   });
+  // An address the website cannot deliver to (too far, or not found): shown under the address field.
+  quote.address_error = quote.delivery_type === 'delivery' ? webAddressProblem(body.delivery_address) : null;
   return json({ success: true, quote });
 }
 

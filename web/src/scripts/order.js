@@ -168,7 +168,7 @@ function contact() {
   return {
     customer_email: form.customer_email.value.trim(),
     customer_phone: form.customer_phone.value.trim(),
-    // The server prices delivery from the address: $7 house, $8 apartment / hotel.
+    // The server prices delivery from the address: Moose Jaw $7 house, $8 apartment / hotel; out of town by distance.
     delivery_address: state.delivery_type === 'delivery' ? form.delivery_address.value.trim() : '',
   };
 }
@@ -213,7 +213,14 @@ function renderTotals() {
   const rows = [['Food subtotal', money(q.subtotal_cents)]];
   if (q.discount_cents) rows.push([`Discount${q.coupon ? ` (${q.coupon.code})` : ''}`, `−${money(q.discount_cents)}`, 'discount']);
   rows.push(['GST + PST (11%)', money(q.tax_cents)]);
-  if (state.delivery_type === 'delivery') rows.push([q.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', money(q.delivery_fee_cents)]);
+  if (state.delivery_type === 'delivery') rows.push([q.delivery_label || 'Delivery', money(q.delivery_fee_cents)]);
+  // Too far, or not found: the website cannot take it (the customer calls).
+  const addrErr = $('[data-address-error]');
+  if (addrErr) {
+    const typing = document.activeElement === $('#f-address'); // shown once the customer leaves the field
+    addrErr.textContent = (state.delivery_type === 'delivery' && !typing && quote?.address_error) || '';
+    addrErr.hidden = !addrErr.textContent;
+  }
   if (q.tip_cents) rows.push(['Tip', money(q.tip_cents)]);
   rows.push(['Total', money(q.total_cents), 'grand']);
 
@@ -460,6 +467,12 @@ async function placeOrder(event) {
     form.delivery_address.focus();
     return;
   }
+  if (state.delivery_type === 'delivery' && quote?.address_error) {
+    errorEl.textContent = quote.address_error;
+    errorEl.hidden = false;
+    form.delivery_address.focus();
+    return;
+  }
   // Apartments, condos and hotels (the server decides which): the driver needs the unit or room.
   if (state.delivery_type === 'delivery' && quote?.delivery_place === 'apartment' && !hasUnit(form.delivery_address.value)) {
     errorEl.textContent = 'This looks like an apartment, condo, hotel or trailer court. Please add your unit, suite, room or lot number, e.g. "Unit 904", "Room 210" or "Lot A24".';
@@ -689,8 +702,8 @@ function setUpCategories() {
   };
 }
 
-// Moose Jaw street autocomplete, same matching as the staff POS. Hotels and apartment
-// buildings are suggested too, by name ("langdon") or street address ("450 langdon").
+// Moose Jaw street autocomplete, same matching as the staff POS. Hotels, apartment buildings and
+// towns outside the city are suggested too, by name ("langdon") or street address ("450 langdon").
 function setUpAddress() {
   const input = $('#f-address');
   const list = $('[data-street-list]');
@@ -706,6 +719,8 @@ function setUpAddress() {
         places: [
           ...(d.hotels || []),
           ...(d.apartment_buildings || []).map((b) => ({ ...b, type: b.type || 'Apartment', street: b.address, address: [b.address, ...(b.also || [])].join(' / ') || b.name })),
+          // Towns and 15 Wing outside the city (delivery by distance); over 30 km is by phone only.
+          ...(d.area || []).filter((p) => p.km <= 30).map((p) => ({ ...p, type: 'Out of town', street: p.name, address: (p.names || []).join(' / ') })),
         ],
       }))
       .catch(() => ((streets = null), { streets: [], places: [] })));
@@ -751,7 +766,7 @@ function setUpAddress() {
         li.setAttribute('role', 'option');
         if (r.place) {
           li.innerHTML = `<span>${fuzzyHighlight(r.place.name, r.positions)}<small class="st-addr"></small></span><span class="st-tag"></span>`;
-          $('.st-addr', li).textContent = r.place.street || r.place.address;
+          $('.st-addr', li).textContent = r.place.km ? `${r.place.km} km from the restaurant` : r.place.street || r.place.address;
           $('.st-tag', li).textContent = r.place.type || 'Hotel';
         } else {
           li.innerHTML = `<span>${r.house ? '<span class="st-house"></span>' : ''}${fuzzyHighlight(r.street, r.positions)}</span><span class="st-tag"></span>`;
@@ -776,6 +791,7 @@ function setUpAddress() {
   input.addEventListener('input', update);
   input.addEventListener('input', requestQuote); // house or apartment changes the delivery fee
   input.addEventListener('blur', close);
+  input.addEventListener('blur', () => setTimeout(renderTotals, 250)); // a problem with the address shows now
   input.addEventListener('keydown', (e) => {
     if (list.hidden) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

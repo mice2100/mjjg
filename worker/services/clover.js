@@ -5,6 +5,8 @@
 //   -> Clover webhook (signed) -> markOrderPaid -> the order appears on the kitchen board.
 
 import { HttpError } from '../lib/http.js';
+import { placeOfFee } from '../lib/util.js';
+import { deliveryLabel } from '../../web/src/lib/address.js';
 
 const API_BASE = {
   production: 'https://api.clover.com',
@@ -53,7 +55,7 @@ export function checkoutLines(full, taxRate = null) {
     return line;
   });
   if (!taxRate && order.tax_cents > 0) lines.push({ name: 'GST + PST (11%)', price: order.tax_cents, unitQty: 1 });
-  if (order.delivery_fee_cents > 0) lines.push({ name: order.delivery_place === 'apartment' ? 'Delivery (apartment / hotel)' : 'Delivery', price: order.delivery_fee_cents, unitQty: 1 });
+  if (order.delivery_fee_cents > 0) lines.push({ name: deliveryLabel(order.delivery_place || placeOfFee(order.delivery_fee_cents), order.subtotal_cents), price: order.delivery_fee_cents, unitQty: 1 });
   if (order.tip_cents > 0) lines.push({ name: 'Tip', price: order.tip_cents, unitQty: 1 });
   const sum = lines.reduce((s, l) => s + l.price * l.unitQty + (l.taxRates ? l.taxRates[0].taxAmount : 0), 0);
   return sum === order.total_cents ? lines : oneLine(order);

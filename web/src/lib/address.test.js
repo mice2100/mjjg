@@ -67,3 +67,48 @@ test('trailer courts: lot numbers and other spellings', async () => {
     assert.equal(hasUnit(a), true, a);
   assert.equal(hasUnit('1455 9th Ave NE, Moose Jaw'), false);
 });
+
+// ---------- Delivery area and fee (owner, 2026-12) ----------
+import areaData from '../../../data/moose_jaw_area_places.json' with { type: 'json' };
+import streetList from '../../../data/moose_jaw_streets.json' with { type: 'json' };
+import { addressProblem, deliveryFee, deliveryLabel, placeForKm } from './address.js';
+
+const AREA = { hotels: [], buildings: [], area: areaData.places, streets: streetList };
+
+test('a place outside the city is charged by distance; a Moose Jaw street of the same name is not', () => {
+  assert.equal(placeForAddress('15 9 Ave SW, 15 Wing', AREA), 'km10');
+  assert.equal(placeForAddress('Bushell Park, 12 Hornet St', AREA), 'km10');
+  assert.equal(placeForAddress('Box 12, Pasqua, SK', AREA), 'km15'); // 10.8 km
+  assert.equal(placeForAddress('Unit 2, 40 Main St, Caronport', AREA), 'km30'); // out of town beats apartment
+  assert.equal(placeForAddress('Box 3, Mortlach', AREA), 'far');
+  assert.equal(placeForAddress('1100 Marquis Ave', AREA), 'house'); // Marquis Avenue is in Moose Jaw
+  assert.equal(placeForAddress('Apt 4, 1250 Caribou St W', AREA), 'apartment');
+  assert.deepEqual([10, 10.1, 15, 15.1, 30, 30.1].map(placeForKm), ['km10', 'km15', 'km15', 'km30', 'km30', 'far']);
+});
+
+test('the website takes Moose Jaw streets and known towns; too far or not found = please call', () => {
+  assert.equal(addressProblem('740 Thatcher Dr W, Moose Jaw, SK', AREA), null);
+  assert.equal(addressProblem('1250 Caribou W', AREA), null); // street type left out
+  assert.equal(addressProblem('12 Main St, Belle Plaine', AREA), null);
+  assert.equal(addressProblem('Box 3, Mortlach', AREA), 'far');
+  assert.equal(addressProblem('RR 1 Site 5, Moose Jaw', AREA), 'unknown');
+  assert.equal(addressProblem('SW-12-17-26-W2', AREA), 'unknown');
+  assert.equal(addressProblem('45 Nowhere Rd, Moose Jaw', AREA), 'unknown');
+});
+
+test('delivery fee: place, then large orders; the higher one wins', () => {
+  assert.equal(deliveryFee('house', 2000), 700);
+  assert.equal(deliveryFee('apartment', 29999), 800);
+  assert.equal(deliveryFee('house', 30000), 1000);
+  assert.equal(deliveryFee('apartment', 59999), 1000);
+  assert.equal(deliveryFee('house', 60000), 1500);
+  assert.equal(deliveryFee('house', 100000), 2000);
+  assert.equal(deliveryFee('km10', 35000), 1000);
+  assert.equal(deliveryFee('km10', 100000), 2000);
+  assert.equal(deliveryFee('km15', 100000), 2000);
+  assert.equal(deliveryFee('km30', 100000), 4000);
+  assert.equal(deliveryLabel('house', 65000), 'Delivery (large order)');
+  assert.equal(deliveryLabel('km15', 2000), 'Delivery (out of town, 10-15 km)');
+  assert.equal(deliveryLabel('km15', 2000, true), 'Delivery (10-15 km)');
+  assert.equal(deliveryLabel('house', 2000), 'Delivery');
+});

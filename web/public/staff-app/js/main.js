@@ -448,6 +448,7 @@ async function loadReference() {
   S.giftLib = giftLib;
   S.gift = settings.gift_promo || null;
   S.buildings = streets.apartment_buildings || [];
+  S.area = streets.area || []; // towns outside the city, by distance
   S.groups = settings.groups;
   S.sold = new Set(settings.sold_out);
   S.canEditOptions = settings.can_edit;

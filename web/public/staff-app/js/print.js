@@ -69,7 +69,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     orderDisc > 0 ? row(o.coupon_code ? `Coupon ${esc(o.coupon_code)}` : 'Discount', '-' + money(orderDisc / 100)) : '',
     o.split && !merchant ? (o.split.food ? row('GST/PST (11%)', money(o.food_tax)) : '') + row('Alcohol GST/LCT (15%)', money(o.liquor_gst + o.lct)) // the two totals are for the cash register
       : o.split ? orderSplit(o).map(([n, v, b]) => (n === 'Alcohol' ? '<hr>' : '') + (b ? row(`<b>${esc(n)}</b>`, `<b>${money(v / 100)}</b>`) : row(`&nbsp;&nbsp;${n}`, money(v / 100)))).join('') : row('GST/PST (11%)', money(o.food_tax)),
-    o.delivery_fee > 0 ? row(o.delivery_place === 'apartment' ? 'Delivery (apt/hotel)' : 'Delivery', money(o.delivery_fee)) : '',
+    o.delivery_fee > 0 ? row(S.address ? S.address.deliveryLabel(o.delivery_place, cents(o.subtotal), true) : 'Delivery', money(o.delivery_fee)) : '',
     o.tip > 0 ? row('Tip', money(o.tip)) : '',
   ].join('');
   const pays = (o.payments || []).map((p) => row(`${esc(p.label)} ${esc(p.method.toUpperCase())}`, money(p.amount))

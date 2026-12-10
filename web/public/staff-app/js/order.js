@@ -258,7 +258,7 @@ function orderPanel(d) {
       <button class="btn sm" data-act="editCustomer">${d.name || d.phone || d.skip ? 'Edit' : 'Add'}</button></div>
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:13px">${d.type === 'delivery' ? 'Deliver' : 'Pick up'}: ${noTime ? 'asked when you send it' : `<b class="st-unsent">${esc(d.slot || S.slots.soonText(d.type))}</b>`}</span>
       <button class="btn sm" data-act="setTime">${noTime ? 'Set time' : 'Change'}</button></div>
-      ${d.type === 'delivery' ? `<div class="chips" role="group" aria-label="Delivery to">${Object.entries(PLACES).map(([k, n]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-act="place" data-p="${k}" aria-pressed="${d.place === k}">${n} · ${$c(DELIVERY_FEES[k])}</button>`).join('')}</div>` : ''}</div>`;
+      ${d.type === 'delivery' ? placeChips(d.place, 'place', d.addr) : ''}</div>`;
   }
   const sorted = [...d.lines].sort((a, b) => lastRank(a) - lastRank(b)), liquorAt = sorted.findIndex(isLiquor);
   const lines = sorted.map((l, i) => {
@@ -305,7 +305,7 @@ function orderPanel(d) {
       ${T.itemDisc ? `<div class="trow disc"><span>Item discounts</span><span>−${$c(T.itemDisc)}</span></div>` : ''}
       ${d.disc ? `<div class="trow disc"><span>Order discount (${discLabel(d.disc)}) <button class="x" data-act="clearOD" aria-label="Remove order discount">✕</button></span><span>−${$c(T.orderDisc)}</span></div>` : ''}
       ${(liquorAt < 0 ? [[TAX_NAME, T.foodTax]] : splitRows(T).filter(([n]) => !n.endsWith('total'))).map(([n, v, b]) => `<div class="trow">${b ? `<b>${n}</b><b>${$c(v)}</b>` : `<span>${n}</span><span>${$c(v)}</span>`}</div>`).join('')}
-      ${T.fee ? `<div class="trow"><span>Delivery fee · ${PLACES[d.place] || PLACES.house}</span><span>${$c(T.fee)}</span></div>` : ''}
+      ${T.fee ? `<div class="trow"><span>${S.address ? S.address.deliveryLabel(d.place, T.sub) : 'Delivery'}</span><span>${$c(T.fee)}</span></div>` : ''}
       <div class="trow big"><span>Total</span><span>${$c(T.total)}</span></div>
       ${d.skip ? '<div class="trow"><span class="muted">Our menu prices. The customer paid on Skip.</span></div>' : paidInfo}
     </div>

@@ -3,7 +3,8 @@
 
 import { HttpError } from '../lib/http.js';
 import { getMenuItem, priceCents } from '../lib/menu.js';
-import { MAX_QTY_PER_LINE, deliveryFeeCents as feeFor, taxOn } from '../lib/util.js';
+import { DELIVERY_PLACES, MAX_QTY_PER_LINE, deliveryFeeCents as feeFor, taxOn } from '../lib/util.js';
+import { deliveryLabel } from '../../web/src/lib/address.js';
 import { evaluateCoupon, findCoupon, loadCouponStats } from './coupons.js';
 import { assertAvailable, customerGroups, listOptionGroups, resolveMods } from './options.js';
 import { getGiftPromo, webGift } from './giftPromo.js';
@@ -54,7 +55,7 @@ export function resolveItems(rawItems, groups = []) {
 
 /**
  * Builds a full price breakdown.
- * opts = { items, deliveryType, deliveryPlace ('house' | 'apartment'), couponCode, source, email, phone, signedIn, strict, now }
+ * opts = { items, deliveryType, deliveryPlace ('house' | 'apartment' | 'km10' | 'km15' | 'km30'), couponCode, source, email, phone, signedIn, strict, now }
  */
 export async function buildQuote(db, opts) {
   // Website orders: staff-only groups (requests) are refused.
@@ -62,7 +63,7 @@ export async function buildQuote(db, opts) {
   await assertAvailable(db, items); // dishes staff marked sold out
   const deliveryType = DELIVERY_TYPES.includes(opts.deliveryType) ? opts.deliveryType : 'pickup';
   const subtotalCents = items.reduce((sum, l) => sum + l.price_cents * l.qty, 0);
-  const deliveryFeeCents = feeFor(deliveryType, opts.deliveryPlace);
+  const deliveryFeeCents = feeFor(deliveryType, opts.deliveryPlace, subtotalCents); // the food ordered, before any discount
 
   let discountCents = 0;
   let coupon = null;
@@ -113,7 +114,8 @@ export async function buildQuote(db, opts) {
     subtotal_cents: fullSubtotal,
     discount_cents: discountCents,
     delivery_fee_cents: deliveryFeeCents,
-    delivery_place: deliveryType === 'delivery' ? (opts.deliveryPlace === 'apartment' ? 'apartment' : 'house') : null,
+    delivery_place: deliveryType === 'delivery' ? (opts.deliveryPlace === 'far' ? 'km30' : DELIVERY_PLACES.includes(opts.deliveryPlace) ? opts.deliveryPlace : 'house') : null,
+    delivery_label: deliveryType === 'delivery' ? deliveryLabel(opts.deliveryPlace, subtotalCents) : null,
     tax_cents: taxCents,
     tip_choice: tipChoice,
     tip_cents: tip,
