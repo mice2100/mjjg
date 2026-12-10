@@ -131,9 +131,9 @@ export function orderSlot(text, createdAt) {
 }
 
 /** Nobody is promised "ASAP" (owner, 2026-12): an order without a chosen time is ready this long after it was placed. */
-export const PICKUP_LEAD_MIN = 15;
+export const PICKUP_LEAD_MIN = 20; // owner, 2026-12 (was 15)
 export const soonText = (deliveryType) => (deliveryType === 'delivery' ? `${DELIVERY_LEAD_MIN}+ min` : `${PICKUP_LEAD_MIN} min`);
-/** Times counted in minutes: "3:28 PM (in 15 min)", "4:00 PM (in 45+ min)". */
+/** Times counted in minutes: "3:28 PM (in 20 min)", "4:00 PM (in 45+ min)". */
 export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
 
 /** Pickup time when the customer is already there (owner, 2026-12): stored as it is, without a clock time. */

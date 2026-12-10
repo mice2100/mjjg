@@ -207,7 +207,7 @@ test('ordered ahead: marked, with the day', () => {
   assert.ok(pre('Waiting Outside').some((l) => /^Pick up: Waiting Outside$/.test(l)) && !pre('Waiting Outside').includes(' PRE-ORDER '));
   const slip = paper(ticketXml({ kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [] }, { ...ORDER, delivery_time_slot: 'Waiting Outside' }));
   assert.ok(slip.includes(' WAITING OUTSIDE ') && !slip.some((l) => /^Pick up:/.test(l)));
-  assert.ok(pre('ASAP').some((l) => /^Pick up: 12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
+  assert.ok(pre('ASAP').some((l) => /^Pick up: 12:20 PM \(20 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l)));
 });
 
 test('text is reduced to what the printer has', () => {

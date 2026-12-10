@@ -3,6 +3,7 @@
 import { getConfig, getCustomer, onCustomerChange, updateProfile } from './account.js';
 import { searchMenu, searchStreets, searchPlaces, fuzzyHighlight } from '../lib/search.js';
 import { hasUnit } from '../lib/address.js';
+import { DELIVERY_LEAD_MIN, PICKUP_LEAD_MIN } from '../lib/slots.js';
 
 const STORAGE_KEY = 'jg_cart_v3'; // v3: lines with options; v2 (id → qty) is read once and converted
 const PENDING_KEY = 'jg_pending_payment'; // {id, t} while the customer is on the Clover page
@@ -396,7 +397,7 @@ function renderTimes() {
   const select = $('#f-time');
   select.hidden = !ok;
   select.replaceChildren(
-    ...(times.asap ? [new Option(delivery ? '45+ minutes' : '15 minutes', 'asap')] : []),
+    ...(times.asap ? [new Option(delivery ? `${DELIVERY_LEAD_MIN}+ minutes` : `${PICKUP_LEAD_MIN} minutes`, 'asap')] : []),
     ...times.slots
       .filter((s) => !delivery || s.delivery)
       .map((s) => Object.assign(new Option(s.full ? `${s.label} (full)` : s.label, String(s.start_min)), { disabled: s.full }))
@@ -567,7 +568,7 @@ function showDone(order, paidHow) {
   $('[data-done-eyebrow]').textContent = 'Thank you!';
   $('[data-done-title]').innerHTML = 'Order <span data-order-id></span> received';
   $('[data-order-id]').textContent = order.id;
-  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? `today, ${order.time_slot}` : order.delivery_type === 'delivery' ? 'in about 45 minutes or a little more' : 'in about 15 minutes'}.`;
+  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? `today, ${order.time_slot}` : order.delivery_type === 'delivery' ? `in about ${DELIVERY_LEAD_MIN} minutes or a little more` : `in about ${PICKUP_LEAD_MIN} minutes`}.`;
   const paid =
     paidHow === 'online'
       ? `Total ${money(order.total_cents)}, paid online.`
