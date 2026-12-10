@@ -78,6 +78,9 @@ const AREA = { hotels: [], buildings: [], area: areaData.places, streets: street
 test('a place outside the city is charged by distance; a Moose Jaw street of the same name is not', () => {
   assert.equal(placeForAddress('15 9 Ave SW, 15 Wing', AREA), 'km10');
   assert.equal(placeForAddress('Bushell Park, 12 Hornet St', AREA), 'km10');
+  assert.equal(placeForAddress('15 9 Ave SW, the base', AREA), 'km10'); // owner: "the base" is 15 Wing
+  assert.equal(placeForAddress('Base, 21 Hornet Cres', AREA), 'km10');
+  assert.equal(placeForAddress('Basement suite, 740 Thatcher Dr W', AREA), 'apartment');
   assert.equal(placeForAddress('Box 12, Pasqua, SK', AREA), 'km15'); // 10.8 km
   assert.equal(placeForAddress('Unit 2, 40 Main St, Caronport', AREA), 'km30'); // out of town beats apartment
   assert.equal(placeForAddress('Box 3, Mortlach', AREA), 'far');
