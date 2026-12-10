@@ -89,10 +89,21 @@ const ROUTES = [
   ['POST', '/api/webhooks/clover', postCloverWebhook],
 ].map(([method, path, handler, opts = {}]) => ({ method, pattern: new URLPattern({ pathname: path }), handler, opts }));
 
+// The public site is mjjadegarden.com (owner, 2026-12). Staff screens, their APIs and the receipt printer stay on
+// w2.mjjadegarden.com, where the Access applications, tablet PIN cookies and the printer's address are set up.
+const STAFF_HOST = 'w2.mjjadegarden.com';
+const PUBLIC_HOSTS = new Set(['mjjadegarden.com', 'www.mjjadegarden.com']);
+const STAFF_PAGE = /^\/(staff|pos|jadmin)(\/|$)/;
+
 export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      // Staff pages (run_worker_first in wrangler.jsonc): on the public host, send staff to w2.
+      if (STAFF_PAGE.test(url.pathname)) {
+        if (PUBLIC_HOSTS.has(url.hostname)) return Response.redirect(`https://${STAFF_HOST}${url.pathname}${url.search}`, 302);
+        return env.ASSETS.fetch(request);
+      }
       let pathMatched = false;
       for (const route of ROUTES) {
         const match = route.pattern.exec(url);
