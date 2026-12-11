@@ -10,7 +10,7 @@
 //   /jadmin/  menu settings: options, sold out, combos     → /api/admin/*
 const ROLE = location.pathname.startsWith('/pos') ? 'pos' : location.pathname.startsWith('/jadmin') ? 'admin' : 'kitchen';
 const API = `/api/${ROLE}`;
-const ROLE_VIEWS = { pos: ['register', 'tables', 'menu'], kitchen: ['kds', 'tables', 'menu'], admin: ['tables', 'menu'] }; // admin: Orders, Settings
+const ROLE_VIEWS = { pos: ['register', 'tables', 'resv', 'menu'], kitchen: ['kds', 'tables', 'menu'], admin: ['tables', 'resv', 'menu'] }; // admin: Orders, Settings
 const ROLE_TITLE = { pos: 'POS', kitchen: 'Kitchen', admin: 'Admin' };
 // Chrome on the tablet can add this screen to the home screen as an app that opens in full screen
 // (menu → Add to home screen → Install). One manifest per screen, so each opens its own page.

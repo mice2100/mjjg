@@ -11,6 +11,7 @@ import * as pin from './routes/pin.js';
 import * as paperMenu from './routes/paperMenu.js';
 import * as printer from './routes/printer.js';
 import * as storeHours from './routes/storeHours.js';
+import * as reservations from './routes/reservations.js';
 import { postCloverWebhook, postWooWebhook } from './routes/webhooks.js';
 import { syncWooOrders } from './services/woocommerce.js';
 import { expireAbandonedCheckouts, reconcileCloverPayments } from './services/orders.js';
@@ -83,6 +84,10 @@ const ROUTES = [
     ['DELETE', 'options/:id', staff.removeOptionGroup, ['admin']],
     ['GET', 'combos', staff.getCombos, ['kitchen', 'pos', 'admin']],
     ['PUT', 'combos/:id', staff.putCombo, ['admin']],
+    ['GET', 'reservations', reservations.getReservations, ['pos', 'admin']], // table reservations (owner, 2026-12)
+    ['POST', 'reservations', reservations.postReservation, ['pos', 'admin']],
+    ['PUT', 'reservations/:id', reservations.putReservation, ['pos', 'admin']],
+    ['DELETE', 'reservations/:id', reservations.removeReservation, ['pos', 'admin']],
   ]),
 
   ['POST', '/api/webhooks/woocommerce', postWooWebhook],

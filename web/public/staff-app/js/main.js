@@ -19,7 +19,7 @@ function render() {
   const open = S.orders.filter((o) => o.status === 'pending').length;
   const kds = S.loaded ? openTicketCount() : 0;
   const admin = ROLE === 'admin';
-  const TAB = { register: ['register', 'Order'], tables: ['tables', admin ? 'Orders' : 'Register', open], kds: ['kds', 'Kitchen', kds], menu: ['menu', admin ? 'Settings' : 'Menu'] };
+  const TAB = { register: ['register', 'Order'], tables: ['tables', admin ? 'Orders' : 'Register', open], kds: ['kds', 'Kitchen', kds], resv: ['resv', 'Reservations', RV.coming.filter((r) => r.date === todayKey()).length], menu: ['menu', admin ? 'Settings' : 'Menu'] };
   $('tabs').innerHTML = ROLE_VIEWS[ROLE].map((v) => TAB[v]) // each site's own tabs, in its own order
     .map(([v, n, b]) => `<button class="tab ${U.view === v ? 'on' : ''}" data-act="view" data-v="${v}" aria-current="${U.view === v}">${n}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
   // New online orders waiting to be acknowledged (the ringtone plays until "Received").
@@ -34,7 +34,7 @@ function render() {
   const keep = {};
   document.querySelectorAll('[data-keep]').forEach((e) => (keep[e.dataset.keep] = e.scrollTop));
   $('main').innerHTML = !S.loaded ? `<div class="empty">${esc(S.loadError || 'Loading the menu…')}</div>`
-    : U.view === 'register' ? viewRegister() : U.view === 'tables' ? viewTables() : U.view === 'kds' ? viewKds() : ROLE === 'admin' ? viewAdmin() : viewMenu();
+    : U.view === 'register' ? viewRegister() : U.view === 'tables' ? viewTables() : U.view === 'kds' ? viewKds() : U.view === 'resv' ? viewResv() : ROLE === 'admin' ? viewAdmin() : viewMenu();
   document.querySelectorAll('[data-keep]').forEach((e) => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep]; });
   restoreFocus(focus);
 }
@@ -47,14 +47,14 @@ function renderModal() {
   const same = el.dataset.modal === U.modal, top = same ? [...el.querySelectorAll('.sbody')].map((b) => b.scrollTop) : [];
   el.dataset.modal = U.modal;
   el.hidden = false;
-  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, custom: customModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal }[U.modal]();
+  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, custom: customModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal, resv: resvModal }[U.modal]();
   if (U.modal === 'start') drawAc();
   el.querySelectorAll('.sbody').forEach((b, i) => { if (top[i]) b.scrollTop = top[i]; });
   restoreFocus(focus);
 }
 
 function closeModal() {
-  U.modal = null; U.mod = null; U.od = null; U.start = null; U.when = null; U.ci = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null;
+  U.modal = null; U.mod = null; U.od = null; U.start = null; U.when = null; U.ci = null; U.pay = null; U.ge = null; U.ce = null; U.choices = null; U.confirmCancel = null; U.pinEdit = null; U.he = null; U.re = null;
   renderModal();
 }
 
@@ -83,10 +83,11 @@ function tapItem(id) {
 // ---------- click actions ----------
 const A = {
   ...GIFT_ACTS, // promo.js
+  ...RESV_ACTS, // reservations.js
   giftOn: () => { U.draft.gift = true; touch(); render(); },
   giftOff: () => { U.draft.gift = false; touch(); render(); },
   close: closeModal,
-  view: async ({ v }) => { if (!ROLE_VIEWS[ROLE].includes(v)) return; U.view = v; U.fan = false; closeModal(); render(); },
+  view: async ({ v }) => { if (!ROLE_VIEWS[ROLE].includes(v)) return; U.view = v; U.fan = false; closeModal(); render(); if (v === 'resv') rvLoad(); },
   osk: () => oskToggle(),
   fullscreen: () => toggleFullscreen(),
   sound: () => {
@@ -353,6 +354,7 @@ $('modal').addEventListener('click', (e) => { if (e.target === $('modal') && ['s
 
 // ---------- typing ----------
 const INPUT = {
+  ...RESV_INPUT, // reservations.js
   q: (v) => { U.q = v; const it = $('items'); if (it) { it.innerHTML = itemsHtml(); it.scrollTop = 0; } },
   ciName: (v) => { U.ci.name = v; },
   ciPrice: (v) => { U.ci.price = v.replace(',', '.'); },
@@ -472,6 +474,7 @@ async function init() {
   try {
     await loadReference();
     S.loaded = true;
+    if (ROLE_VIEWS[ROLE].includes('resv')) rvLoad(); // the tab's badge: reservations today
   } catch (e) {
     S.loadError = 'Could not load the menu: ' + e.message + ' Check the connection and reload.';
     render();

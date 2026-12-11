@@ -160,7 +160,6 @@ function receiptHtml(o) {
   const otherAt = drinksAt(o);
   const lines = o.items.map((it, i) => (i === otherAt ? i ? '<hr>' : '' : '') + r(`<b>${it.qty} ${isGfLine(it) ? GF_BADGE : ''}${it.liquor ? ALC_TAG : ''}${esc(dishShort(it))}</b>`, `<b>${it.free ? 'FREE' : $m(it.price * it.qty)}</b>`)
     + shownMods(it.mods).map((m) => `<div class="s">${modHtml(m.n, m.price ? ' +' + $m(m.price) : '')}</div>`).join('')
-    + (it.components || []).map((c) => `<div class="s">↳ ${c.qty * it.qty}× ${esc(shortName(c.name))}</div>`).join('')
     + (it.note ? `<div class="s">Note: ${esc(it.note)}</div>` : '')
     + (it.disc ? r(`&nbsp;&nbsp;${discLabel(it.disc)}`, '−' + $m(it.disc_amount)) : '')).join('')
     + (o.utensils || []).map((u) => r(`<b>${u.qty} ${esc(u.name)}</b>`, '')).join('');
