@@ -209,7 +209,7 @@ test('ordered ahead: marked, with the day', () => {
   assert.ok(slip.includes(' WAITING OUTSIDE ') && !slip.some((l) => /^Pick up:/.test(l)));
   assert.ok(pre('ASAP').some((l) => /^Pick up: 12:15 PM \(15 min\)$/.test(l)) && !pre('ASAP').some((l) => /ASAP/.test(l))); // POS: 15 min
   const web = paper(receiptXml({ ...ORDER, id: 'WEB-1', source: 'Web', delivery_time_slot: 'ASAP' }, 'customer'));
-  assert.ok(web.some((l) => /^Pick up: 12:25 PM \(25 min\)$/.test(l))); // website: 25 min (owner, 2026-12)
+  assert.ok(web.some((l) => /^Pick up: 12:45 PM \(45 min\)$/.test(l))); // website: 45 min (owner, 2026-12-11)
 });
 
 test('text is reduced to what the printer has', () => {

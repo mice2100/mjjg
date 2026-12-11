@@ -58,7 +58,8 @@ export function getSlotDays(now = new Date(), { days = 5 } = {}) {
 //              slot_limits: { <scope>: { <slot start minute>: orders } } for half hours with their own number;
 //              scope = a date (YYYY-MM-DD), a weekday ('0'–'6') or 'all'. 0 = no website orders in that half hour }
 
-export const DELIVERY_LEAD_MIN = 45; // a chosen delivery time is never sooner than this (same as the POS)
+export const DELIVERY_LEAD_MIN = 45; // POS: a chosen delivery time is never sooner than this
+export const WEB_DELIVERY_LEAD_MIN = 60; // website (owner, 2026-12-11)
 
 export const DEFAULT_HOURS = {
   weekly: DOW.map((_, d) => ({ open: !CLOSED_WEEKDAYS.includes(d), from: OPEN_FROM_MIN, to: OPEN_TO_MIN })),
@@ -131,10 +132,11 @@ export function orderSlot(text, createdAt) {
 }
 
 /** Nobody is promised "ASAP" (owner, 2026-12): an order without a chosen time is ready this long after it was placed. */
-// Pickup (owner, 2026-12): 15 min at the least on the POS (staff see that a small order is quick), 25 on the website.
+// Pickup (owner, 2026-12): 15 min at the least on the POS (staff see that a small order is quick).
+// Website (owner, 2026-12-11): pickup 45 min, delivery 60 min.
 export const PICKUP_LEAD_MIN = 15;
-export const WEB_PICKUP_LEAD_MIN = 25;
-export const leadMin = (deliveryType, web = false) => (deliveryType === 'delivery' ? DELIVERY_LEAD_MIN : web ? WEB_PICKUP_LEAD_MIN : PICKUP_LEAD_MIN);
+export const WEB_PICKUP_LEAD_MIN = 45;
+export const leadMin = (deliveryType, web = false) => (deliveryType === 'delivery' ? (web ? WEB_DELIVERY_LEAD_MIN : DELIVERY_LEAD_MIN) : web ? WEB_PICKUP_LEAD_MIN : PICKUP_LEAD_MIN);
 export const soonText = (deliveryType, web = false) => `${leadMin(deliveryType, web)}${deliveryType === 'delivery' ? '+' : ''} min`;
 /** Times counted in minutes: "3:28 PM (in 25 min)", "4:00 PM (in 45+ min)". */
 export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
@@ -180,7 +182,7 @@ export function orderTimes(settings, counts, now = new Date()) {
     const slots = [];
     for (let s = current + SLOT_MINUTES; s + SLOT_MINUTES <= hours.to; s += SLOT_MINUTES) {
       if (s - min < WEB_PICKUP_LEAD_MIN) continue; // the website's shortest pickup time
-      slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= DELIVERY_LEAD_MIN });
+      slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= WEB_DELIVERY_LEAD_MIN });
     }
     return { open: true, message: '', asap: !isFull(current), slots };
   }

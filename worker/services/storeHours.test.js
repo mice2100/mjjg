@@ -45,11 +45,12 @@ test('a website order is refused when its half hour is full, and told the next o
   await saveStoreHours(db, { ...DEFAULT_HOURS, limit: 1 });
   assert.equal(await reserveOrderTime(db, 'asap', 'pickup', now), '');
   db.add('Pick Up', regina('2026-12-08T18:05'));
-  await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', now), (e) => e.status === 409 && e.extra.slot_error && /next open time is 6:30 – 7:00 PM/.test(e.message));
-  await assert.rejects(reserveOrderTime(db, undefined, 'delivery', now), /next open time is 7:00 – 7:30 PM/);
-  assert.equal(await reserveOrderTime(db, 1110, 'pickup', now), '6:30 – 7:00 PM');
-  await assert.rejects(reserveOrderTime(db, 1110, 'delivery', now), /no longer available/);
-  await assert.rejects(reserveOrderTime(db, 1115, 'pickup', now), /no longer available/);
+  await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', now), (e) => e.status === 409 && e.extra.slot_error && /next open time is 7:00 – 7:30 PM/.test(e.message));
+  await assert.rejects(reserveOrderTime(db, undefined, 'delivery', now), /next open time is 7:30 – 8:00 PM/);
+  await assert.rejects(reserveOrderTime(db, 1110, 'pickup', now), /no longer available/); // 25 min: too soon for the website
+  assert.equal(await reserveOrderTime(db, 1140, 'pickup', now), '7:00 – 7:30 PM');
+  await assert.rejects(reserveOrderTime(db, 1140, 'delivery', now), /no longer available/);
+  await assert.rejects(reserveOrderTime(db, 1145, 'pickup', now), /no longer available/);
   await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', regina('2026-12-08T20:00')), /closed for today/);
 });
 
@@ -58,7 +59,7 @@ test('a time slot number works without a usual limit', async () => {
   await saveStoreHours(db, { ...DEFAULT_HOURS, slot_limits: { 2: { 1080: 1 } } });
   assert.equal(await reserveOrderTime(db, 'asap', 'pickup', now), '');
   db.add('Pick Up', regina('2026-12-08T18:05'));
-  await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', now), /next open time is 6:30/);
+  await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', now), /next open time is 7:00/);
 });
 
 test('settings are checked before they are saved', () => {

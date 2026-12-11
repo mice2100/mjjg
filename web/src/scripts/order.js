@@ -3,7 +3,7 @@
 import { getConfig, getCustomer, onCustomerChange, updateProfile } from './account.js';
 import { searchMenu, searchStreets, searchPlaces, fuzzyHighlight } from '../lib/search.js';
 import { hasUnit } from '../lib/address.js';
-import { DELIVERY_LEAD_MIN, WEB_PICKUP_LEAD_MIN as PICKUP_LEAD_MIN } from '../lib/slots.js';
+import { WEB_DELIVERY_LEAD_MIN as DELIVERY_LEAD_MIN, WEB_PICKUP_LEAD_MIN as PICKUP_LEAD_MIN } from '../lib/slots.js';
 
 const STORAGE_KEY = 'jg_cart_v3'; // v3: lines with options; v2 (id → qty) is read once and converted
 const PENDING_KEY = 'jg_pending_payment'; // {id, t} while the customer is on the Clover page
