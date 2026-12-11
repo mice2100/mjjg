@@ -212,14 +212,12 @@ function itemsHtml() {
       return groupTile(i.group);
     }
     const out = S.sold.has(i.id);
-    // Set dinners: what is in them, one per line, in the order the kitchen lists them.
-    const combo = (S.combos.get(i.id) || []).map((c) => `<span>${c.qty > 1 ? c.qty + '× ' : ''}${esc(shortName(c.name))}</span>`).join('');
+    // Set dinners show only their name and price on the tile (owner, 2026-12: simpler screen); its line on the order opens a window that lists what it includes.
     const opts = asksOptions(i.id), away = i.dine_in && U.draft && U.draft.type !== 'dinein';
     return `<button class="tile ${out || away ? 'out' : ''}" data-act="item" data-id="${i.id}" ${out ? 'disabled aria-disabled="true"' : ''}>
       ${i.code && !zhMenu ? `<span class="tcode">${esc(i.code)}</span>` : ''}
       ${isGf(i.id) && !zhMenu ? '<span class="gfmark" title="Gluten free available" aria-label="Gluten free available">GF</span>' : ''}
       ${zhMenu && i.zh ? `<span class="tname"><b class="dn-short" lang="zh-Hans">${esc(i.zh)}</b><span class="dn-full">${esc(shortName(i.name))}</span></span>` : dishHtml(i.name, i.id, 'tname')}
-      ${combo ? `<span class="tdesc tlist">${combo}</span>` : ''}
       <span class="tmeta"><span>${$m(i.price)}</span>
         <span class="tflags">${out ? '<span class="pill danger">Sold out</span>' : away ? '<span class="pill">Dine-in only</span>' : opts ? '<span class="pill">Options</span>' : ''}</span></span>
     </button>`;
