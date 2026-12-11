@@ -498,21 +498,30 @@ textarea.input{resize:vertical;min-height:60px}
 .regsplit .ogrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .regdetail{height:100%;min-height:0;display:flex;flex-direction:column}
 /* Reservations (owner, 2026-12): month calendar left, the day's list (or Coming up) right. */
-.rvsplit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);gap:18px;height:100%;min-height:0}
+.rvsplit{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:18px;height:100%;min-height:0}
 .rvcal,.rvside{display:flex;flex-direction:column;min-height:0;gap:10px;padding:16px}
 .rvbar{display:flex;align-items:center;gap:8px}
 .rvbar h2{margin:0 6px;font-size:22px;min-width:170px;text-align:center}
 .rvbar .badge{margin-left:4px}
-.rvweek,.rvgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.rvweek,.rvgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.rvcal{overflow:hidden}
 .rvweek span{font-size:12px;font-weight:700;color:var(--muted);text-align:center;text-transform:uppercase}
-.rvgrid{flex:1;grid-auto-rows:minmax(64px,1fr)}
+.rvgrid{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr)}
 .rvday{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;cursor:pointer;min-width:0}
-.rvday .n{font-weight:700;font-size:17px}
+.rvday .n{font-weight:700;font-size:17px;line-height:1.2}
 .rvday.out{opacity:.4}
 .rvday.past{background:var(--sunk)}
 .rvday.today .n{background:var(--accent);color:#fff;border-radius:999px;padding:0 8px}
 .rvday.on{outline:3px solid var(--accent);outline-offset:-2px}
-.rvbadge{font-size:12px;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rvday{justify-content:flex-start;gap:3px;overflow:hidden}
+.rvitems{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0}
+.rvitem{font-size:12px;line-height:1.25;background:var(--accent-soft);color:var(--ink,#1f2a22);border-radius:5px;padding:2px 5px;display:flex;flex-direction:column;min-width:0}
+.rvitem > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvitem .nm{font-weight:600;font-size:13px}
+.rvitem b{color:var(--accent)}
+.rvitem i{font-style:normal;color:var(--muted)}
+.rvtop{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}
+.rvmore{font-size:11px;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:1px 7px;white-space:nowrap}
 .rvhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .rvhead h2{margin:2px 0 0;font-size:22px}
 .rvlist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}

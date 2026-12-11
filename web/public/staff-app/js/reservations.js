@@ -11,6 +11,9 @@ const rvDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
 const rvAdd = (ymd, n) => { const d = rvDate(ymd); d.setUTCDate(d.getUTCDate() + n); return rvYmd(d); };
 const rvTime = (min) => { const h = Math.floor(min / 60), m = min % 60; return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const rvDayLabel = (ymd, long) => rvDate(ymd).toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric' });
+// In a day cell: time, people and name of up to RV_CELL reservations ("6:30", no AM / PM), then "+N more".
+const RV_CELL = 2;
+const rvShort = (min) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, '0')}`;
 const rvPhone = (p) => (p && p.length === 10 ? `${p.slice(0, 3)}-${p.slice(3, 6)}-${p.slice(6)}` : p || '');
 // The calendar shows whole weeks, Sunday first.
 function rvGrid(month) {
@@ -66,8 +69,8 @@ function viewResv() {
     const rs = byDay.get(d) || [], people = rs.reduce((n, r) => n + r.party, 0);
     const cls = [d.slice(0, 7) !== RV.month ? 'out' : '', d === today ? 'today' : '', d === RV.day && !RV.upcoming ? 'on' : '', d < today ? 'past' : ''].join(' ');
     return `<button class="rvday ${cls}" data-act="rvDay" data-d="${d}" aria-pressed="${d === RV.day}" aria-label="${esc(rvDayLabel(d, true))}${rs.length ? `, ${rs.length} reservations` : ''}">
-      <span class="n">${Number(d.slice(8))}</span>
-      ${rs.length ? `<span class="rvbadge">${rs.length} · ${people} ppl</span>` : ''}
+      <span class="rvtop"><span class="n">${Number(d.slice(8))}</span>${rs.length > RV_CELL ? `<span class="rvmore">+${rs.length - RV_CELL} more</span>` : ''}</span>
+      ${rs.length ? `<span class="rvitems">${rs.slice(0, RV_CELL).map((r) => `<span class="rvitem"><span><b>${rvShort(r.time_min)}</b> <i>${r.party} ppl</i></span><span class="nm">${esc(r.name)}</span></span>`).join('')}</span>` : ''}
     </button>`;
   }).join('');
   const dayList = (byDay.get(RV.day) || []);
