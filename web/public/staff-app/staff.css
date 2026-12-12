@@ -724,8 +724,8 @@ label.btn{cursor:pointer}
 .wrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0}
 .wrow > b{width:80px}
 .fbrow{display:block;padding:12px 0}
-.fbstars{color:#e0a526;letter-spacing:1px;font-size:17px}
-.fbstars span{color:#d8d2c4}
+.fbface{font-size:20px;vertical-align:-3px;margin-right:4px}
+.fbchoices{margin-top:6px}
 .fbcomment{margin:6px 0 0;padding:8px 10px;background:var(--sunk);border-radius:8px;white-space:pre-wrap}
 .lrow.own{font-weight:600}
 .lrow.own .input{border-color:var(--navy);background:var(--accent-soft)}

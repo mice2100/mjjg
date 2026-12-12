@@ -17,6 +17,7 @@ categories.splice(traditional < 0 ? categories.length : traditional, 0, { name: 
 // N1 / N2 / N3 noodles: a heading "with one choice of", then each choice with its own price.
 const firstOfGroup = (item, items) => item.group && items.find((m) => m.group === item.group) === item;
 const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayName(m), price: m.price, category: m.category, gf: m.gf }));
+import { FEEDBACK_CHOICES, FEEDBACK_RATINGS } from '../lib/feedback.js';
 ---
 <Base title="Order Online" description={`Order Chinese food online from ${SITE.name} in Moose Jaw for pickup or delivery.`}>
   <main class="order-page">
@@ -170,15 +171,23 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
             <!-- Feedback (owner, 2026-12-11): shown once the order is confirmed; POST /api/orders/<id>/feedback -->
             <form class="feedback" data-feedback hidden>
               <p class="fb-q"><strong>How was ordering online?</strong></p>
-              <div class="stars" role="radiogroup" aria-label="Your rating">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button type="button" role="radio" aria-checked="false" aria-label={`${n} star${n > 1 ? 's' : ''}`} data-star={n}>★</button>
+              <div class="fb-rate" role="radiogroup" aria-label="How was ordering online?">
+                {FEEDBACK_RATINGS.map((r) => (
+                  <button type="button" role="radio" aria-checked="false" data-rate={r.rating}><span aria-hidden="true">{r.icon}</span>{r.label}</button>
                 ))}
               </div>
-              <label class="fb-label" for="fb-comment">Anything we can do better? <span class="muted">(optional)</span></label>
-              <textarea id="fb-comment" name="comment" rows="2" maxlength="1000" placeholder="Tell us about the website, the menu or the wait…"></textarea>
-              <p class="form-error" role="alert" data-feedback-error hidden></p>
-              <button type="submit" class="btn btn-primary" data-feedback-send disabled>Send feedback</button>
+              <div data-fb-more hidden>
+                <p class="fb-q"><strong>What could we do better?</strong> <span class="muted">Tap any</span></p>
+                <div class="fb-chips">
+                  {FEEDBACK_CHOICES.map((c) => (
+                    <button type="button" aria-pressed="false" data-choice={c}>{c}</button>
+                  ))}
+                </div>
+                <button type="button" class="fb-link" data-fb-comment-open>+ Add a comment</button>
+                <textarea id="fb-comment" name="comment" rows="2" maxlength="1000" aria-label="Comment" placeholder="Anything else?" hidden></textarea>
+                <p class="form-error" role="alert" data-feedback-error hidden></p>
+                <button type="submit" class="btn btn-primary" data-feedback-send>Send</button>
+              </div>
             </form>
             <p class="fb-thanks" data-feedback-thanks hidden>Thank you for your feedback!</p>
             <p>Questions? Call <a href={SITE.phoneHref}>{SITE.phone}</a>.</p>
@@ -351,10 +360,16 @@ const menuForClient = MENU.map((m) => ({ id: m.id, code: m.code, name: displayNa
   .done h2 { font-size: 26px; }
   .feedback { display: grid; gap: 8px; margin: 18px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--jade-50); }
   .feedback .fb-q { margin: 0; }
-  .stars { display: flex; gap: 4px; }
-  .stars button { font-size: 32px; line-height: 1; padding: 2px 4px; border: 0; background: none; color: #cfc6b4; cursor: pointer; }
-  .stars button.on { color: #e0a526; }
-  .fb-label { font-size: 14px; font-weight: 600; }
+  .fb-rate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fb-rate button { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .fb-rate button span { font-size: 28px; line-height: 1; }
+  .fb-rate button[aria-checked='true'] { border-color: var(--jade-800); background: var(--jade-100); }
+  .fb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .fb-chips button { padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .fb-chips button[aria-pressed='true'] { background: var(--jade-800); border-color: var(--jade-800); color: #fff; }
+  .fb-link { border: 0; background: none; padding: 0; color: var(--jade-800); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; justify-self: start; }
+  [data-fb-more] { display: grid; gap: 8px; }
+  [data-fb-more][hidden] { display: none; }
   .feedback textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font: inherit; }
   .fb-thanks { font-weight: 700; color: var(--jade-800); }
 

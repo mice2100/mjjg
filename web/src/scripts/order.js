@@ -566,7 +566,8 @@ function clearCart() {
   render();
 }
 
-// Feedback after the order (owner, 2026-12-11): stars and an optional comment, for the customer's own order.
+// Feedback after the order (owner, 2026-12-11): one tap for how it went, then tap choices for what
+// could be better (web/src/lib/feedback.js) and an optional comment. Only for the customer's own order.
 function setupFeedback(id, token) {
   const form = $('[data-feedback]'), thanks = $('[data-feedback-thanks]');
   if (!form) return;
@@ -574,19 +575,33 @@ function setupFeedback(id, token) {
   form.hidden = !(id && token);
   if (form.hidden) return;
   let rating = 0;
-  const stars = [...form.querySelectorAll('[data-star]')];
-  const paint = () => stars.forEach((b) => { const on = Number(b.dataset.star) <= rating; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(Number(b.dataset.star) === rating)); });
-  rating = 0; form.comment.value = ''; paint();
-  const send = $('[data-feedback-send]'), err = $('[data-feedback-error]');
-  send.disabled = true; err.hidden = true;
-  stars.forEach((b) => { b.onclick = () => { rating = Number(b.dataset.star); paint(); send.disabled = false; }; });
+  const rates = [...form.querySelectorAll('[data-rate]')], chips = [...form.querySelectorAll('[data-choice]')];
+  const more = $('[data-fb-more]'), send = $('[data-feedback-send]'), err = $('[data-feedback-error]');
+  const comment = form.comment, open = $('[data-fb-comment-open]');
+  rates.forEach((b) => b.setAttribute('aria-checked', 'false'));
+  chips.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  more.hidden = true; err.hidden = true; send.disabled = false;
+  comment.value = ''; comment.hidden = true; open.hidden = false;
+  rates.forEach((b) => { b.onclick = () => {
+    rating = Number(b.dataset.rate);
+    rates.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    more.hidden = false;
+  }; });
+  chips.forEach((b) => { b.onclick = () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', String(on));
+    // "All good" and the others do not go together.
+    if (on) chips.forEach((x) => { if (x !== b && (x.dataset.choice === 'All good' || b.dataset.choice === 'All good')) x.setAttribute('aria-pressed', 'false'); });
+  }; });
+  open.onclick = () => { open.hidden = true; comment.hidden = false; comment.focus(); };
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (!rating) return;
     send.disabled = true;
+    const choices = chips.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.choice);
     try {
       const res = await fetch(`/api/orders/${encodeURIComponent(id)}/feedback?t=${encodeURIComponent(token)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, comment: form.comment.value.trim() }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, choices, comment: comment.value.trim() }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not send it.');
       form.hidden = true;

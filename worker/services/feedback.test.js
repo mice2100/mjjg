@@ -23,13 +23,16 @@ function fakeDb() {
 test('only the customer can rate their order; once per order, changed when sent again', async () => {
   const db = fakeDb();
   await assert.rejects(saveFeedback(db, 'WEB-1', 'wrong', { rating: 5 }), { status: 404 });
-  await assert.rejects(saveFeedback(db, 'WEB-1', 'tok', { rating: 6 }), { status: 400 });
-  await saveFeedback(db, 'WEB-1', 'tok', { rating: 3, comment: '  Slow page ' });
-  await saveFeedback(db, 'WEB-1', 'tok', { rating: 4, comment: 'Easy' });
-  await saveFeedback(db, 'WEB-2', 'tok2', { rating: 5 });
+  await assert.rejects(saveFeedback(db, 'WEB-1', 'tok', { rating: 4 }), { status: 400 }); // only Great 5, OK 3, Not good 1
+  await assert.rejects(saveFeedback(db, 'WEB-1', 'tok', { rating: 5, choices: ['Free food'] }), { status: 400 });
+  await saveFeedback(db, 'WEB-1', 'tok', { rating: 1, comment: '  Slow page ' });
+  await saveFeedback(db, 'WEB-1', 'tok', { rating: 3, choices: ['Wait time', 'Prices', 'Wait time'], comment: 'Easy' });
+  await saveFeedback(db, 'WEB-2', 'tok2', { rating: 5, choices: ['All good'] });
   const list = await listFeedback(db);
   assert.equal(list.feedback.length, 2);
   const one = list.feedback.find((f) => f.order_id === 'WEB-1');
-  assert.deepEqual([one.rating, one.comment, one.customer_name, one.delivery_type], [4, 'Easy', 'Kim', 'pickup']);
-  assert.equal(list.average_90d, 4.5);
+  assert.deepEqual([one.rating, one.choices, one.comment, one.customer_name], [3, ['Wait time', 'Prices'], 'Easy', 'Kim']);
+  assert.equal(list.average_90d, 4);
+  assert.deepEqual(list.ratings.map((r) => r.count), [1, 1, 0]);
+  assert.deepEqual(list.choices.map((c) => c.choice), ['All good', 'Wait time', 'Prices']);
 });

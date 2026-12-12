@@ -250,10 +250,15 @@ function feedbackCard() {
   const head = (sub) => `<div class="sechead"><div><h2>Customer feedback</h2><div class="muted">${sub}</div></div><button class="btn sm" data-act="fbReload">Refresh</button></div>`;
   if (!FB) { loadFeedback(); return head('Loading…'); }
   if (FB.error) return head(esc(FB.error));
-  const stars = (n) => `<span class="fbstars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<span>${'★'.repeat(5 - n)}</span></span>`;
-  const sub = FB.count_90d ? `Last 90 days: <b>${FB.average_90d} / 5</b> from ${FB.count_90d} ${FB.count_90d === 1 ? 'order' : 'orders'}. Website customers are asked after ordering.` : 'No feedback yet. Website customers are asked after ordering.';
-  const rows = FB.feedback.map((f) => `<div class="mrow fbrow"><div>${stars(f.rating)} <b>${esc(f.order_id)}</b> · ${esc(f.customer_name || '')} · ${f.delivery_type === 'delivery' ? 'Delivery' : 'Pickup'}${f.total_cents != null ? ` · ${$c(f.total_cents)}` : ''}
-      <div class="muted">${esc(new Date(f.created_at).toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' }))}</div>
+  const RATE = { 5: ['😀', 'Great'], 3: ['🙂', 'OK'], 1: ['🙁', 'Not good'] };
+  const face = (n) => { const [i, t] = RATE[n] || ['', `${n} / 5`]; return `<span class="fbface" aria-hidden="true">${i}</span><b>${esc(t)}</b>`; };
+  const sub = FB.count_90d
+    ? `Last 90 days, ${FB.count_90d} ${FB.count_90d === 1 ? 'answer' : 'answers'}: ${FB.ratings.map((r) => `${r.icon} ${esc(r.label)} <b>${r.count}</b>`).join(' · ')}. Website customers are asked after ordering.`
+    : 'No feedback yet. Website customers are asked after ordering.';
+  const top = FB.choices?.length ? `<div class="mcard"><h3>What could be better (last 90 days)</h3><div class="chips">${FB.choices.map((c) => `<span class="pill">${esc(c.choice)} <b>${c.count}</b></span>`).join('')}</div></div>` : '';
+  const rows = FB.feedback.map((f) => `<div class="mrow fbrow"><div>${face(f.rating)} · <b>${esc(f.order_id)}</b> · ${esc(f.customer_name || '')} · ${f.delivery_type === 'delivery' ? 'Delivery' : 'Pickup'}${f.total_cents != null ? ` · ${$c(f.total_cents)}` : ''}
+      <span class="muted"> · ${esc(new Date(f.created_at).toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' }))}</span>
+      ${f.choices.length ? `<div class="chips fbchoices">${f.choices.map((c) => `<span class="pill">${esc(c)}</span>`).join('')}</div>` : ''}
       ${f.comment ? `<p class="fbcomment">${esc(f.comment)}</p>` : ''}</div></div>`).join('');
-  return head(sub) + `<div class="mcard">${rows || '<p class="muted">Nothing here yet.</p>'}</div>`;
+  return head(sub) + top + `<div class="mcard">${rows || '<p class="muted">Nothing here yet.</p>'}</div>`;
 }
