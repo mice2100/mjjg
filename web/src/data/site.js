@@ -9,7 +9,6 @@ export const SITE = {
   tagline: 'Fresh, authentic Chinese cuisine in downtown Moose Jaw since 2019',
   phone: '(306) 694-5566',
   phoneHref: 'tel:+13066945566',
-  email: 'order@mjjadegarden.com',
   address: {
     street: '471 Main St N',
     city: 'Moose Jaw',
