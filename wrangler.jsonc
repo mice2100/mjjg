@@ -26,9 +26,14 @@
   ],
   // Paper menu pages (JPEG per page) uploaded on /jadmin/, shown at /menu/ (worker/routes/paperMenu.js).
   "kv_namespaces": [{ "binding": "PAPER_MENU", "id": "5e25a95a6b3b4f239ecedc31c65d0265" }],
-  // Test host during dual-run. wrangler creates the DNS record and certificate on deploy.
-  // workers_dev is off: Access cannot protect workers.dev, so w2 is the only public host.
-  "routes": [{ "pattern": "w2.mjjadegarden.com", "custom_domain": true }],
+  // The public site (since 2026-12-12) and w2, which stays for staff: Access, the tablets, the printer
+  // and the Clover webhook use it. wrangler creates the DNS records and certificates on deploy.
+  // workers_dev is off: Access cannot protect workers.dev.
+  "routes": [
+    { "pattern": "mjjadegarden.com", "custom_domain": true },
+    { "pattern": "www.mjjadegarden.com", "custom_domain": true },
+    { "pattern": "w2.mjjadegarden.com", "custom_domain": true }
+  ],
   "workers_dev": false,
   "preview_urls": false,
   "triggers": {
@@ -40,7 +45,7 @@
   "vars": {
     "ENVIRONMENT": "production",
     "PUBLIC_SITE_URL": "https://mjjadegarden.com",
-    "WC_STORE_URL": "https://www.mjjadegarden.com",
+    "WC_STORE_URL": "", // empty = WordPress import off: the domain is this Worker now
     "GOOGLE_CLIENT_ID": "",
     "APPLE_SERVICES_ID": "",
     "FACEBOOK_APP_ID": "",

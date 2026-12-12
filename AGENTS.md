@@ -19,7 +19,7 @@
 | Order API, customer accounts, coupons | `/api/*` | Website + staff app | Working, unit + e2e tested locally |
 | WooCommerce → D1 order import | cron (webhook optional) | Background | Working; all 1042 historic orders imported 2026-11-19; delete after cutover |
 
-**Current phase:** the old WordPress site still takes online orders. The Worker imports them into D1 so the kitchen sees **all** orders in one place. After the owner approves the new site, DNS for `mjjadegarden.com` moves to the Worker and WordPress is shut down (see §11).
+**Current phase:** live. Since 2026-12-12 `mjjadegarden.com` and `www` are this Worker, staff use `w2.mjjadegarden.com`, and WordPress takes no orders (its import is off; its 1064 orders are in D1). Still to do: cancel Hostinger and remove the WooCommerce code (§11).
 
 ---
 
@@ -351,7 +351,7 @@ Credentials: `.deploy.env` (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, opt
 
 1. **Now (dual-run):** the Worker runs on `w2.mjjadegarden.com`, with Clover live (real cards are charged). Staff use `/staff/` (kitchen) and `/pos/` (phone orders); managers use `/jadmin/`. WordPress keeps taking customer orders, which flow in through the cron (`WC_STORE_URL` is `https://www.mjjadegarden.com`; the apex was rate limited with 429 by Hostinger while proxied). Historic WooCommerce orders were imported once: everything before the import day is `completed`, because the old system never set statuses.
 2. **Owner review:** the owner checks the website copy, hours, menu prices, privacy policy and photos. Place real test orders.
-3. **Cutover** (do it on a Monday, closed; nothing in Clover, Access or the printer changes, because w2 stays):
+3. **Cutover (done 2026-12-12; the old DNS records are saved in `old-dns-records.txt` next to the repo folder)** (nothing in Clover, Access or the printer changes, because w2 stays):
    1. Turnstile widget "Jade Garden order form": add `mjjadegarden.com` (covers `www`) next to `w2.mjjadegarden.com`. Without it no one can order on the new address.
    2. Write down the DNS records of `mjjadegarden.com` and `www` (A / AAAA / CNAME, for a rollback). Stop WordPress taking orders and wait 2 minutes for the last import.
    3. `wrangler.jsonc`: add `{ "pattern": "mjjadegarden.com", "custom_domain": true }` and the same for `www` to `routes`, and set `WC_STORE_URL` to `""` (it would otherwise ask our own Worker for WordPress orders). `npm run deploy` replaces the old web DNS records by itself when its output is piped. **Never touch MX, SPF, DMARC or autodiscover / autoconfig** while the mailbox exists. It only received WordPress orders, so the owner cancels the Hostinger hosting and mailbox a week or two later (2026-12; the website no longer shows an email address). The **domain is registered at Webnames (webnames.ca), not Hostinger, and must keep renewing**.
