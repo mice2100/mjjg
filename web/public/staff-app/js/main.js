@@ -47,7 +47,7 @@ function renderModal() {
   const same = el.dataset.modal === U.modal, top = same ? [...el.querySelectorAll('.sbody')].map((b) => b.scrollTop) : [];
   el.dataset.modal = U.modal;
   el.hidden = false;
-  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, custom: customModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal, resv: resvModal }[U.modal]();
+  el.innerHTML = { item: itemModal, od: odModal, start: startModal, when: whenModal, custom: customModal, seat: seatModal, view: viewModal, pay: payModal, receipt: receiptModal, group: groupModal, combo: comboModal, choices: choicesModal, pin: pinModal, hours: hoursModal, resv: resvModal, wait: waitModal }[U.modal]();
   if (U.modal === 'start') drawAc();
   el.querySelectorAll('.sbody').forEach((b, i) => { if (top[i]) b.scrollTop = top[i]; });
   restoreFocus(focus);
@@ -85,6 +85,7 @@ const A = {
   ...GIFT_ACTS, // promo.js
   ...RESV_ACTS, // reservations.js
   webWait: ({ k, n }) => setWebWait(k, n), // hours.js
+  waitOpen: async () => { await loadHours(); U.modal = 'wait'; renderModal(); }, // another tablet may have changed it
   fbReload: () => { FB = null; render(); },
   giftOn: () => { U.draft.gift = true; touch(); render(); },
   giftOff: () => { U.draft.gift = false; touch(); render(); },
@@ -493,6 +494,7 @@ async function init() {
   if (!can.orders) return;
   await refresh({ full: true });
   setInterval(() => refresh(), POLL_MS);
+  if (ROLE === 'pos') setInterval(loadHours, 60000); // the Web wait button
   keepAwake();
   // Back from a sleeping screen or another app: fetch new orders, then check the 5-minute reminder at once.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { unlockAudio(); keepAwake(); refresh().then(tick); } });

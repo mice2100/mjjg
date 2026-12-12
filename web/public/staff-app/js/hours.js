@@ -11,8 +11,9 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 async function loadHours() {
   try {
     const r = await fetch('/api/order-times', { cache: 'no-store' });
-    if (r.ok) S.hours = (await r.json()).hours;
+    if (r.ok) { const t = await r.json(); S.hours = t.hours; S.webWait = t.wait; }
   } catch { /* keep what we have */ }
+  waitButton();
 }
 
 async function loadStoreHours() {
@@ -128,15 +129,46 @@ async function changeToday(close) {
 // ---------- website wait (owner, 2026-12-11) ----------
 // The shortest time the website offers: "45 minutes" for pickup, "60+ minutes" for delivery. Busy kitchen
 // (Skip and phone orders too): tap a longer wait; it applies to new website orders at once.
-function waitCard() {
-  const { settings } = S.sh, C = S.slots.WEB_WAIT_CHOICES;
+// Managers on /jadmin/, staff with the top bar's "Web wait" button on the POS (owner, 2026-12).
+function waitRows(wait) {
+  const C = S.slots.WEB_WAIT_CHOICES;
   const row = (type, name, cur) => `<div class="wrow"><b>${name}</b><div class="chips">${C[type].map((n) => `<button type="button" class="chip ${n === cur ? 'on' : ''}" data-act="webWait" data-k="${type}" data-n="${n}" aria-pressed="${n === cur}">${n}${type === 'delivery' ? '+' : ''} min</button>`).join('')}</div></div>`;
+  return row('pickup', 'Pickup', wait.pickup) + row('delivery', 'Delivery', wait.delivery);
+}
+
+function waitCard() {
+  const { settings } = S.sh;
   return `<div class="mcard lcard"><h3>Website wait</h3>
     <p class="muted">The shortest time website customers can choose. Busy? Tap a longer time; new website orders follow it at once. Orders already placed keep their time. The POS is not affected.</p>
-    ${row('pickup', 'Pickup', S.slots.webWait(settings, 'pickup'))}${row('delivery', 'Delivery', S.slots.webWait(settings, 'delivery'))}</div>`;
+    ${waitRows({ pickup: S.slots.webWait(settings, 'pickup'), delivery: S.slots.webWait(settings, 'delivery') })}</div>`;
+}
+
+// POS top bar: the wait website customers get now; orange while it is longer than usual, so nobody forgets it.
+function waitButton() {
+  const b = $('waitBtn'), w = S.webWait;
+  if (!b || ROLE !== 'pos') return;
+  b.hidden = !w || !S.slots;
+  if (b.hidden) return;
+  b.textContent = `Web wait: ${w.pickup} / ${w.delivery} min`;
+  b.classList.toggle('busy', w.pickup > S.slots.WEB_PICKUP_LEAD_MIN || w.delivery > S.slots.WEB_DELIVERY_LEAD_MIN);
+}
+
+function waitModal() {
+  return sheet('Website wait', 'Online orders',
+    `<div class="muted">The shortest time website customers can choose. Busy? Tap a longer time; new website orders follow it at once. Set it back when it is quiet. Orders already placed keep their time.</div>
+    ${waitRows(S.webWait)}`, '<span style="flex:1"></span><button class="btn accent" data-act="close">Done</button>');
 }
 
 async function setWebWait(type, n) {
+  if (ROLE === 'pos') {
+    try {
+      S.webWait = (await api('PUT', '/api/pos/web-wait', { type, minutes: Number(n) })).wait;
+      toast(`Website ${type}: ${n}${type === 'delivery' ? '+' : ''} minutes`);
+    } catch (e) { toast('Not changed: ' + e.message); }
+    waitButton();
+    if (U.modal === 'wait') renderModal();
+    return;
+  }
   try {
     const { settings } = await api('GET', '/api/admin/store-hours'); // fresh, so nothing else is undone
     await putHours({ ...settings, [type === 'delivery' ? 'web_delivery_min' : 'web_pickup_min']: Number(n) });

@@ -136,6 +136,14 @@ export async function reserveOrderTime(db, wanted, deliveryType, now = new Date(
   return slot.label;
 }
 
+/** POS staff change only the website wait, for 'pickup' or 'delivery' (owner, 2026-12); the other settings stay. */
+export async function setWebWait(db, body) {
+  const type = body?.type, n = body?.minutes;
+  if (!Object.hasOwn(WEB_WAIT_CHOICES, type) || !WEB_WAIT_CHOICES[type].includes(n)) throw new HttpError(400, 'Choose a website wait from the list.');
+  const settings = await saveStoreHours(db, { ...(await getStoreHours(db)), [`web_${type}_min`]: n });
+  return { pickup: webWait(settings, 'pickup'), delivery: webWait(settings, 'delivery') };
+}
+
 /** The website's wait in minutes right now for 'pickup' or 'delivery', kept on each website order. */
 export async function currentWebWait(db, deliveryType) {
   return webWait(await getStoreHours(db), deliveryType);

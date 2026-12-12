@@ -54,6 +54,7 @@ const ROUTES = [
   // Opening hours, closed dates, orders per half hour (services/storeHours.js).
   ['GET', '/api/admin/store-hours', storeHours.getStoreHoursRoute, { staff: 'admin' }],
   ['PUT', '/api/admin/store-hours', storeHours.putStoreHours, { staff: 'admin' }],
+  ['PUT', '/api/pos/web-wait', storeHours.putWebWait, { staff: 'pos' }], // only the website wait (owner, 2026-12)
   ['PUT', '/api/admin/gift-promo', staff.putGiftPromo, { staff: 'admin' }], // free gift promotion; read with GET /api/admin/menu
   // Paper menu (printed menu as page images) shown at /menu/ (routes/paperMenu.js).
   ['PUT', '/api/admin/paper-menu/:set/:i', paperMenu.putPaperMenuPage, { staff: 'admin' }],

@@ -404,6 +404,7 @@ textarea.input{resize:vertical;min-height:60px}
 .topright .clock{margin-left:0}
 .tbtn{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px}
 .tbtn.off{opacity:.7}
+.tbtn.busy{background:var(--hot);border-color:var(--hot)}
 .sync{font-size:12px;opacity:.85}
 .sync.bad{background:var(--danger);padding:3px 10px;border-radius:999px;opacity:1}
 .itemcol{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}

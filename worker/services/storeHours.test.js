@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { cleanStoreHours, countTodaySlots, reserveOrderTime, saveStoreHours } from './storeHours.js';
+import { cleanStoreHours, countTodaySlots, getStoreHours, reserveOrderTime, saveStoreHours, setWebWait } from './storeHours.js';
 import { DEFAULT_HOURS } from '../../web/src/lib/slots.js';
 
 const regina = (local) => new Date(`${local}:00-06:00`);
@@ -86,4 +86,16 @@ test('the website wait is one of the offered choices', () => {
   assert.equal(cleanStoreHours({ ...DEFAULT_HOURS, web_pickup_min: 30 }, '2026-12-07').web_pickup_min, 30);
   assert.equal(cleanStoreHours({ ...DEFAULT_HOURS, web_pickup_min: undefined }, '2026-12-07').web_pickup_min, 45);
   assert.throws(() => cleanStoreHours({ ...DEFAULT_HOURS, web_delivery_min: 50 }, '2026-12-07'), (e) => e.status === 400);
+});
+
+test('POS staff change only the website wait', async () => {
+  const db = fakeDb();
+  await saveStoreHours(db, { ...DEFAULT_HOURS, limit: 7, slot_limits: { all: { 1080: 3 } }, web_delivery_min: 90 });
+  assert.deepEqual(await setWebWait(db, { type: 'pickup', minutes: 60 }), { pickup: 60, delivery: 90 });
+  const now = await getStoreHours(db);
+  assert.deepEqual([now.limit, now.slot_limits, now.web_pickup_min, now.web_delivery_min], [7, { all: { 1080: 3 } }, 60, 90]);
+  for (const bad of [{ type: 'pickup', minutes: 5 }, { type: 'pickup', minutes: '60' }, { type: 'limit', minutes: 60 }, { type: 'constructor', minutes: 1 }, null]) {
+    await assert.rejects(setWebWait(db, bad), { status: 400 });
+  }
+  assert.equal((await getStoreHours(db)).web_pickup_min, 60);
 });
