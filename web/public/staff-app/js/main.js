@@ -282,15 +282,19 @@ const A = {
     else { U.view = 'register'; render(); openStart('pickup'); }
   },
   // kitchen
+  // Then the order's details open by themselves (owner, 2026-12), unless staff are busy in another window.
   received: async ({ id }) => {
+    let ok = false;
     try {
       const r = await api('PATCH', `${API}/orders/${encodeURIComponent(id)}`, { received: true });
       upsertOrder(r.order);
       toast(`${orderNo(r.order)} received`);
+      ok = true;
     } catch (e) { toast('Not saved: ' + e.message); }
     updateRinging();
     render();
-    if (U.modal === 'view') renderModal();
+    if (ok && (!U.modal || U.modal === 'view')) A.viewOrder({ id });
+    else if (U.modal === 'view') renderModal();
   },
   bump: ({ id, whole }) => bump(id, whole === '1', true),
   recall: ({ id, whole }) => bump(id, whole === '1', false),

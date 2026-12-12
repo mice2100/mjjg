@@ -103,7 +103,8 @@ export default {
     try {
       const url = new URL(request.url);
       if (STAFF_PAGE.test(url.pathname)) {
-        const to = staffRedirect(url);
+        // wrangler dev reports the first route (mjjadegarden.com) as its host, so production only.
+        const to = env.ENVIRONMENT === 'production' ? staffRedirect(url) : null;
         return to ? Response.redirect(to, 302) : env.ASSETS.fetch(request);
       }
       let pathMatched = false;
