@@ -453,7 +453,6 @@ textarea.input{resize:vertical;min-height:60px}
 .banner-pay{border-radius:10px;padding:10px 12px;font-weight:700;text-align:center}
 .banner-pay.ok{background:var(--ok-soft);color:var(--ok)}
 .banner-pay.due{background:var(--danger-soft);color:var(--danger)}
-.classic{font-size:13px}
 @media (max-width:600px){.startgrid{grid-template-columns:minmax(0,1fr)}}
 @media print{
   body *{visibility:hidden}
@@ -743,3 +742,23 @@ label.btn{cursor:pointer}
 .gfopt{display:inline-block;background:#CDEFD8;color:#075C2B;font-weight:800;padding:1px 7px;border-radius:5px}
 .ticket .gfline{font-size:15px}
 .tk-mods .gfopt{font-size:14px}
+
+/* Menu tab: three parts on top; availability shows one category at a time */
+.mparts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:640px;margin-bottom:16px;background:var(--sunk);padding:4px;border-radius:12px}
+.mparts button{border:0;background:transparent;border-radius:9px;min-height:44px;padding:8px;font-weight:600;font-size:15px;color:var(--muted)}
+.mparts button.on{background:var(--navy);color:var(--navy-ink)}
+.mavail{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+.mcats{display:flex;flex-direction:column;gap:2px}
+.mcats .cat{align-items:center;gap:8px;min-height:44px;padding:8px 12px}
+.mcats .cat span{white-space:nowrap}
+.mcats .cat em,.mcats .soldcat{font-style:normal;color:var(--danger)}
+.mavail .mcard h3{font-size:17px}
+.mavail .mname .nm{font-size:16px}
+.mavail .mname:hover .nm{text-decoration:none}
+.mavail .toggle{min-height:44px;min-width:110px;font-size:14px}
+.mrows{columns:2 380px;column-gap:28px}
+.mrows .mrow{break-inside:avoid}
+@media (max-width:760px){
+  .mavail{grid-template-columns:minmax(0,1fr);gap:12px}
+  .mcats{flex-direction:row;overflow-x:auto}
+}

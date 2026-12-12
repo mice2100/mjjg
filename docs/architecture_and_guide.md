@@ -71,6 +71,5 @@ Typing speed matters on a phone call, so search uses subsequence matching with s
 1. Deploy the Worker, then verify `/`, `/order/` and `/staff/` on the `workers.dev` URL.
 2. Run the old site and the new kitchen board side by side for a few days. Confirm every WordPress order appears as `WC-…` within a minute.
 3. Get owner sign-off on content (menu, prices, hours, photos, privacy policy).
-4. Cloudflare dashboard → Workers → `jadegarden` → **Domains & Routes** → add `mjjadegarden.com` and `www.mjjadegarden.com`. Cloudflare issues the certificates.
-5. Update the Access application and Turnstile widget hostnames to the real domain.
-6. Watch orders for a day, then remove the WooCommerce sync (AGENTS.md §11) and shut down WordPress hosting.
+4. Follow the cutover steps in AGENTS.md §11 (Turnstile hostname, `routes`, `WC_STORE_URL`). Staff pages stay on w2.
+5. Watch orders for a day, then remove the WooCommerce sync (AGENTS.md §11) and shut down WordPress hosting.

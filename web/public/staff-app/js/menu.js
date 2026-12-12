@@ -29,22 +29,40 @@ function combosSection() {
     <div class="mcard" style="max-width:760px">${combos}</div>`;
 }
 
+// One category at a time (owner, 2026-12), picked on the left like the Order screen. SOLD_CAT lists
+// every sold out dish first, only while there are some.
+const SOLD_CAT = '__sold';
 function dishesSection() {
-  const out = S.menu.filter((i) => S.sold.has(i.id)).length;
-  const cards = S.cats.map((c) => `<div class="mcard"><h3>${esc(c)}</h3>${S.menu.filter((i) => i.category === c).map((i) => {
+  const sold = S.menu.filter((i) => S.sold.has(i.id)), out = sold.length;
+  const cats = out ? [SOLD_CAT, ...S.cats] : S.cats;
+  const cur = cats.includes(U.mcat) ? U.mcat : S.cats[0];
+  const nav = cats.map((c) => {
+    const its = c === SOLD_CAT ? sold : S.menu.filter((i) => i.category === c);
+    const n = c === SOLD_CAT ? 0 : its.filter((i) => S.sold.has(i.id)).length;
+    return `<button class="cat ${c === cur ? 'on' : ''} ${c === SOLD_CAT ? 'soldcat' : ''}" data-act="mcat" data-c="${esc(c)}" ${c === cur ? 'aria-current="true"' : ''}>${c === SOLD_CAT ? 'Sold out' : esc(c)}<span>${n ? `<em>${n} out</em> ` : ''}${its.length}</span></button>`;
+  }).join('');
+  const rows = (cur === SOLD_CAT ? sold : S.menu.filter((i) => i.category === cur)).map((i) => {
     const so = S.sold.has(i.id), gs = groupsFor(i.id);
     return `<div class="mrow"><span class="mname">${i.code ? `<b class="tcode">${esc(i.code)}</b> ` : ''}<span class="nm">${esc(shortName(i.name))}</span>
       ${gs.length ? `<small>${gs.map((g) => esc(g.name)).join(', ')}</small>` : ''}</span>
       <span class="num">${$m(i.price)}</span>
       <button class="toggle ${so ? 'off' : ''}" data-act="sold" data-id="${i.id}" aria-pressed="${so}">${so ? 'Sold out' : 'Available'}</button></div>`;
-  }).join('')}</div>`).join('');
-  return `<div class="sechead"><div><h2>Menu & availability</h2><div class="muted">${out ? `${out} dish${out > 1 ? 'es' : ''} sold out: hidden from online ordering and greyed out here. Tap to restock.` : 'Everything is available. Tap a dish to mark it sold out (the website stops selling it too).'}</div></div>
-      <a class="classic muted" href="/staff/classic/">Old screen</a></div>
-    <div class="mgrid">${cards}</div>`;
+  }).join('');
+  return `<div class="sechead"><div><h2>Menu availability</h2><div class="muted">${out ? `${out} dish${out > 1 ? 'es' : ''} sold out: hidden from online ordering and greyed out here. Tap to restock.` : 'Everything is available. Tap a dish to mark it sold out (the website stops selling it too).'}</div></div></div>
+    <div class="mavail"><nav class="mcats" aria-label="Menu categories" data-keep="mcats">${nav}</nav>
+      <div class="mcard"><h3>${cur === SOLD_CAT ? 'Sold out' : esc(cur)}</h3><div class="mrows">${rows}</div></div></div>`;
 }
 
-// POS and kitchen: one page. The admin site shows one section at a time (viewAdmin).
-const viewMenu = () => [optionsSection(), combosSection(), dishesSection()].join('<div style="height:28px"></div>');
+// POS and kitchen: three parts, one at a time (owner, 2026-12). The admin site has the same three in its side menu.
+const MENU_PARTS = [
+  ['menu', 'Menu Availability', dishesSection],
+  ['combos', 'Combo Contents', combosSection],
+  ['options', 'Item Options', optionsSection],
+];
+function viewMenu() {
+  const cur = MENU_PARTS.find(([k]) => k === U.mpart) || MENU_PARTS[0];
+  return `<div class="mparts" role="group" aria-label="Menu sections">${MENU_PARTS.map(([k, name]) => `<button class="${k === cur[0] ? 'on' : ''}" data-act="mpart" data-k="${k}" aria-pressed="${k === cur[0]}">${name}</button>`).join('')}</div>${cur[2]()}`;
+}
 
 // ---------- admin site ----------
 const SECTIONS = [
@@ -52,9 +70,7 @@ const SECTIONS = [
   ['limits', 'Busy Times & Limits', () => limitsCard()],
   ['feedback', 'Customer Feedback', () => feedbackCard()],
   ['access', 'Store PIN & User Access', () => pinCard() + accessNote()],
-  ['options', 'Item Options', optionsSection],
-  ['menu', 'Menu', dishesSection],
-  ['combos', 'Combo Contents', combosSection],
+  ...MENU_PARTS,
   ['gift', 'Free Gift', () => giftSection()],
   ['paper', 'Paper Menu', () => paperMenuCard()],
   ['printer', 'Receipt Printer', () => printerSection()],

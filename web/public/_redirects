@@ -11,3 +11,20 @@
 /website/order.html       /order/  301
 /online-order             /order/  301
 /online-order/            /order/  301
+
+# Pages of the old WordPress site (search results, bookmarks, Google listing)
+/about                    /#about  301
+/about/                   /#about  301
+/contact                  /#visit  301
+/contact/                 /#visit  301
+/homepage-old/            /        301
+/shop                     /order/  301
+/shop/*                   /order/  301
+/cart                     /order/  301
+/cart/*                   /order/  301
+/checkout                 /order/  301
+/checkout/*               /order/  301
+/my-account               /order/  301
+/my-account/*             /order/  301
+/product/*                /order/  301
+/product-category/*       /order/  301

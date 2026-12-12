@@ -13,7 +13,7 @@
     "directory": "web/dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/staff/*", "/pos/*", "/jadmin/*"] // staff pages: worker/index.js sends the public domain to w2
   },
   "d1_databases": [
     {

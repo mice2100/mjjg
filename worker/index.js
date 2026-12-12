@@ -4,6 +4,7 @@
 
 import { HttpError, errorResponse } from './lib/http.js';
 import { requireStaff } from './auth/staff.js';
+import { STAFF_PAGE, staffRedirect } from './lib/staffHost.js';
 import * as pub from './routes/public.js';
 import * as account from './routes/account.js';
 import * as staff from './routes/staff.js';
@@ -101,6 +102,10 @@ export default {
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
+      if (STAFF_PAGE.test(url.pathname)) {
+        const to = staffRedirect(url);
+        return to ? Response.redirect(to, 302) : env.ASSETS.fetch(request);
+      }
       let pathMatched = false;
       for (const route of ROUTES) {
         const match = route.pattern.exec(url);

@@ -196,6 +196,8 @@ const A = {
     closeModal(); render();
   },
   // register
+  mpart: ({ k }) => { U.mpart = k; render(); $('main').scrollTop = 0; },
+  mcat: ({ c }) => { U.mcat = c; render(); $('main').scrollTop = 0; },
   ocat: ({ c }) => { U.ocat = c; render(); },
   regDayStep: ({ d }) => {
     if (d === '0') { setRegDay(todayKey()); return; }
