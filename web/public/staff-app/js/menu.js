@@ -49,7 +49,8 @@ const viewMenu = () => [optionsSection(), combosSection(), dishesSection()].join
 // ---------- admin site ----------
 const SECTIONS = [
   ['hours', 'Online Ordering Hours', () => hoursCard()],
-  ['limits', 'Orders per Time Slot', () => limitsCard()],
+  ['limits', 'Busy Times & Limits', () => limitsCard()],
+  ['feedback', 'Customer Feedback', () => feedbackCard()],
   ['access', 'Store PIN & User Access', () => pinCard() + accessNote()],
   ['options', 'Item Options', optionsSection],
   ['menu', 'Menu', dishesSection],

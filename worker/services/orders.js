@@ -11,7 +11,7 @@ import { wooView } from '../lib/wooView.js';
 import { shownSlot } from '../../web/src/lib/slots.js';
 import { findPaidOrders, isCloverConfigured } from './clover.js';
 import { loadComboMap, withComponents } from './combos.js';
-import { reserveOrderTime } from './storeHours.js';
+import { currentWebWait, reserveOrderTime } from './storeHours.js';
 
 const formatPhone = (digits) =>
   /^\d{10}$/.test(digits || '') ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : digits || '';
@@ -57,6 +57,8 @@ export async function createOrder(db, input, ctx) {
 
   // Website orders only during opening hours, and only while their half hour has room (409 otherwise).
   const timeSlot = source === 'Web' ? await reserveOrderTime(db, input.time_slot, deliveryType) : cleanText(input.delivery_time_slot, 60);
+  // The wait promised to a website order without a chosen time (set on /jadmin/), kept with the order.
+  const webWaitMin = source === 'Web' && !timeSlot ? await currentWebWait(db, deliveryType) : null;
 
   const quote = await buildQuote(db, {
     items: input.items,
@@ -99,8 +101,8 @@ export async function createOrder(db, input, ctx) {
         `INSERT INTO orders (id, source, status, delivery_type, customer_id, customer_name, customer_phone, customer_email,
            delivery_address, delivery_time_slot, customer_notes, items_json, subtotal_cents, discount_cents,
            delivery_fee_cents, tax_cents, tip_cents, tip_choice, total_cents, coupon_code, payment_status, public_token,
-           created_at, updated_at, delivery_note, delivery_place)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           created_at, updated_at, delivery_note, delivery_place, web_wait_min)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id, source, quote.delivery_type, customerId, name, phone, email || null,
@@ -112,7 +114,7 @@ export async function createOrder(db, input, ctx) {
         quote.tip_cents, source === 'Web' ? quote.tip_choice : null, quote.total_cents,
         quote.coupon?.code || null, paymentStatus, publicToken, at, at,
         quote.delivery_type === 'delivery' ? cleanText(input.delivery_note, 200) || null : null,
-        quote.delivery_place
+        quote.delivery_place, webWaitMin
       ),
   ];
   // Online orders join the customer's stats and saved addresses once paid (markOrderPaid).
@@ -136,7 +138,7 @@ export async function createOrder(db, input, ctx) {
 
   return {
     id, created_at: at, payment_status: paymentStatus, public_token: publicToken,
-    customer_name: name, customer_email: email, customer_phone: phone, time_slot: timeSlot, ...quote,
+    customer_name: name, customer_email: email, customer_phone: phone, time_slot: timeSlot, wait_min: webWaitMin, ...quote,
   };
 }
 
@@ -246,6 +248,7 @@ export async function getPublicOrderStatus(db, id, token) {
     total_cents: row.total_cents,
     tip_cents: row.tip_cents,
     time_slot: /^\d/.test(row.delivery_time_slot || '') ? row.delivery_time_slot : '', // '' = the shortest time (slots.js soonText)
+    wait_min: row.web_wait_min || null, // the wait promised when no time was chosen
   };
 }
 
@@ -286,7 +289,7 @@ export function toStaffOrder(row, payments = []) {
     customer_phone: formatPhone(row.customer_phone),
     customer_email: row.customer_email || '',
     delivery_address: row.delivery_address || '',
-    delivery_time_slot: shownSlot(row.delivery_time_slot, row.delivery_type, row.paid_at || row.created_at, row.source === 'Web'),
+    delivery_time_slot: shownSlot(row.delivery_time_slot, row.delivery_type, row.paid_at || row.created_at, row.source === 'Web', row.web_wait_min),
     customer_notes: row.customer_notes || '', // about the food, for the whole order
     delivery_note: row.delivery_note || '', // for the driver
     items: inSlipOrder(items.map((it, i) => ({

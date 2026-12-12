@@ -81,3 +81,9 @@ test('settings are checked before they are saved', () => {
   bad({ weekly: DEFAULT_HOURS.weekly.slice(1) });
   bad({ weekly: DEFAULT_HOURS.weekly.map((d) => ({ ...d, from: 1200, to: 660 })) });
 });
+
+test('the website wait is one of the offered choices', () => {
+  assert.equal(cleanStoreHours({ ...DEFAULT_HOURS, web_pickup_min: 30 }, '2026-12-07').web_pickup_min, 30);
+  assert.equal(cleanStoreHours({ ...DEFAULT_HOURS, web_pickup_min: undefined }, '2026-12-07').web_pickup_min, 45);
+  assert.throws(() => cleanStoreHours({ ...DEFAULT_HOURS, web_delivery_min: 50 }, '2026-12-07'), (e) => e.status === 400);
+});

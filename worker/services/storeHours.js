@@ -6,7 +6,7 @@
 
 import { HttpError } from '../lib/http.js';
 import { cleanText, nowIso } from '../lib/util.js';
-import { DEFAULT_HOURS, SLOT_MINUTES, localClock, orderSlot, orderTimes, slotLabel } from '../../web/src/lib/slots.js';
+import { DEFAULT_HOURS, SLOT_MINUTES, WEB_WAIT_CHOICES, localClock, orderSlot, orderTimes, slotLabel, webWait } from '../../web/src/lib/slots.js';
 
 const KEY = 'store_hours';
 const AWAITING_HOLD_MIN = 20; // an unpaid checkout keeps its place this long (a Clover page lasts 15 minutes)
@@ -60,7 +60,18 @@ export function cleanStoreHours(body, today = localClock(new Date()).ymd) {
     .sort((a, b) => a.from.localeCompare(b.from));
   const limit = body.limit == null || body.limit === '' ? null : Number(body.limit);
   if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 200)) throw new HttpError(400, 'Orders per half hour must be a number from 1 to 200, or empty for no limit.');
-  return { weekly, closures, limit, slot_limits: cleanSlotLimits(body.slot_limits, today) };
+  // Website wait (owner, 2026-12-11): one of the offered choices; missing = the default.
+  const wait = (key, list, fallback) => {
+    if (body[key] == null) return fallback;
+    const n = Number(body[key]);
+    if (!list.includes(n)) throw new HttpError(400, 'Choose a website wait from the list.');
+    return n;
+  };
+  return {
+    weekly, closures, limit, slot_limits: cleanSlotLimits(body.slot_limits, today),
+    web_pickup_min: wait('web_pickup_min', WEB_WAIT_CHOICES.pickup, DEFAULT_HOURS.web_pickup_min),
+    web_delivery_min: wait('web_delivery_min', WEB_WAIT_CHOICES.delivery, DEFAULT_HOURS.web_delivery_min),
+  };
 }
 
 export async function saveStoreHours(db, body) {
@@ -106,7 +117,7 @@ export async function currentOrderTimes(db, { now = new Date(), mine } = {}) {
 
 /**
  * Checks the time a website order asks for ('asap' or a slot's start minute) and returns the text to
- * store on the order ('' = the shortest time, 25 min for pickup and 45+ min for delivery). Throws 409 { slot_error: true } when the store is
+ * store on the order ('' = the shortest time: the website wait set on /jadmin/, `webWait`). Throws 409 { slot_error: true } when the store is
  * closed or that half hour is full; the customer then picks another time (we never move it silently).
  * Two customers pressing the button in the same instant can exceed the limit by one; that is accepted.
  */
@@ -123,6 +134,11 @@ export async function reserveOrderTime(db, wanted, deliveryType, now = new Date(
   const slot = usable.find((s) => s.start_min === Number(wanted));
   if (!slot) throw refuse(`That time is no longer available.${times.asap ? ' Please choose another time.' : next}`);
   return slot.label;
+}
+
+/** The website's wait in minutes right now for 'pickup' or 'delivery', kept on each website order. */
+export async function currentWebWait(db, deliveryType) {
+  return webWait(await getStoreHours(db), deliveryType);
 }
 
 /** For the admin screen: the settings plus today's half hours with their order counts. */

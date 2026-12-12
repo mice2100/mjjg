@@ -59,12 +59,22 @@ export function getSlotDays(now = new Date(), { days = 5 } = {}) {
 //              scope = a date (YYYY-MM-DD), a weekday ('0'–'6') or 'all'. 0 = no website orders in that half hour }
 
 export const DELIVERY_LEAD_MIN = 45; // POS: a chosen delivery time is never sooner than this
-export const WEB_DELIVERY_LEAD_MIN = 60; // website (owner, 2026-12-11)
+// Website wait (owner, 2026-12-11): set on /jadmin/ (Opening Hours → "Website wait"), saved with the hours as
+// web_pickup_min / web_delivery_min. These are the defaults and the choices offered there.
+export const WEB_PICKUP_LEAD_MIN = 45;
+export const WEB_DELIVERY_LEAD_MIN = 60;
+export const WEB_WAIT_CHOICES = { pickup: [20, 25, 30, 35, 40, 45, 60, 75, 90], delivery: [45, 60, 75, 90, 105, 120] };
+/** The website's shortest wait in minutes now, for 'pickup' or 'delivery'. */
+export const webWait = (settings, deliveryType) => (deliveryType === 'delivery'
+  ? settings?.web_delivery_min ?? WEB_DELIVERY_LEAD_MIN
+  : settings?.web_pickup_min ?? WEB_PICKUP_LEAD_MIN);
 
 export const DEFAULT_HOURS = {
   weekly: DOW.map((_, d) => ({ open: !CLOSED_WEEKDAYS.includes(d), from: OPEN_FROM_MIN, to: OPEN_TO_MIN })),
   closures: [],
   limit: null,
+  web_pickup_min: WEB_PICKUP_LEAD_MIN,
+  web_delivery_min: WEB_DELIVERY_LEAD_MIN,
   slot_limits: {},
 };
 
@@ -133,11 +143,11 @@ export function orderSlot(text, createdAt) {
 
 /** Nobody is promised "ASAP" (owner, 2026-12): an order without a chosen time is ready this long after it was placed. */
 // Pickup (owner, 2026-12): 15 min at the least on the POS (staff see that a small order is quick).
-// Website (owner, 2026-12-11): pickup 45 min, delivery 60 min.
+// Website: the wait set on /jadmin/ (webWait), stored on each order (orders.web_wait_min); older orders 45 / 60.
 export const PICKUP_LEAD_MIN = 15;
-export const WEB_PICKUP_LEAD_MIN = 45;
-export const leadMin = (deliveryType, web = false) => (deliveryType === 'delivery' ? (web ? WEB_DELIVERY_LEAD_MIN : DELIVERY_LEAD_MIN) : web ? WEB_PICKUP_LEAD_MIN : PICKUP_LEAD_MIN);
-export const soonText = (deliveryType, web = false) => `${leadMin(deliveryType, web)}${deliveryType === 'delivery' ? '+' : ''} min`;
+/** wait: the minutes stored on a website order, if any. */
+export const leadMin = (deliveryType, web = false, wait = null) => (wait > 0 ? wait : deliveryType === 'delivery' ? (web ? WEB_DELIVERY_LEAD_MIN : DELIVERY_LEAD_MIN) : web ? WEB_PICKUP_LEAD_MIN : PICKUP_LEAD_MIN);
+export const soonText = (deliveryType, web = false, wait = null) => `${leadMin(deliveryType, web, wait)}${deliveryType === 'delivery' ? '+' : ''} min`;
 /** Times counted in minutes: "3:28 PM (in 25 min)", "4:00 PM (in 45+ min)". */
 export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
 
@@ -145,10 +155,10 @@ export const isQuickTime = (text) => /\(in \d+\+? min\)/.test(text || '');
 export const WAITING = 'Waiting Outside';
 
 /** The time staff see and slips print. Orders stored without one ("ASAP", "Pick Up") get the clock time; web = a website order. */
-export function shownSlot(text, deliveryType, placedAt, web = false) {
+export function shownSlot(text, deliveryType, placedAt, web = false, wait = null) {
   if (deliveryType === 'dinein' || text === WAITING || /\d/.test(text || '')) return text || '';
-  const min = localClock(placedAt).min + leadMin(deliveryType, web);
-  return `${timeLabel(min % 1440)} (in ${soonText(deliveryType, web)})`;
+  const min = localClock(placedAt).min + leadMin(deliveryType, web, wait);
+  return `${timeLabel(min % 1440)} (in ${soonText(deliveryType, web, wait)})`;
 }
 
 /** A chosen time with its day, also for today: "Tue Dec 8 · 6:30 – 7:00 PM". */
@@ -177,14 +187,15 @@ export function orderTimes(settings, counts, now = new Date()) {
     const limit = limitAt(settings, ymd, start);
     return limit != null && (counts.get(start) || 0) >= limit;
   };
+  const pickupWait = webWait(settings, 'pickup'), deliveryWait = webWait(settings, 'delivery');
   if (hours && min >= hours.from && min < hours.to) {
     const current = Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES;
     const slots = [];
     for (let s = current + SLOT_MINUTES; s + SLOT_MINUTES <= hours.to; s += SLOT_MINUTES) {
-      if (s - min < WEB_PICKUP_LEAD_MIN) continue; // the website's shortest pickup time
-      slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= WEB_DELIVERY_LEAD_MIN });
+      if (s - min < pickupWait) continue; // the website's shortest pickup time
+      slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= deliveryWait });
     }
-    return { open: true, message: '', asap: !isFull(current), slots };
+    return { open: true, message: '', asap: !isFull(current), slots, wait: { pickup: pickupWait, delivery: deliveryWait } };
   }
   let message;
   if (hours && min < hours.from) message = `Online ordering opens today at ${timeLabel(hours.from)}.`;
@@ -199,5 +210,5 @@ export function orderTimes(settings, counts, now = new Date()) {
       break;
     }
   }
-  return { open: false, message, asap: false, slots: [] };
+  return { open: false, message, asap: false, slots: [], wait: { pickup: pickupWait, delivery: deliveryWait } };
 }

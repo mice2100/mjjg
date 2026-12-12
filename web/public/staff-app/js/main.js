@@ -84,6 +84,8 @@ function tapItem(id) {
 const A = {
   ...GIFT_ACTS, // promo.js
   ...RESV_ACTS, // reservations.js
+  webWait: ({ k, n }) => setWebWait(k, n), // hours.js
+  fbReload: () => { FB = null; render(); },
   giftOn: () => { U.draft.gift = true; touch(); render(); },
   giftOff: () => { U.draft.gift = false; touch(); render(); },
   close: closeModal,
@@ -334,7 +336,7 @@ const A = {
   limClear: () => { delete U.lim.slots[U.lim.scope]; U.lim.dirty = true; render(); },
   limUndo: () => { U.lim = null; render(); },
   limSave: saveLimits,
-  section: ({ k }) => { U.section = k; history.replaceState(null, '', '#' + k); render(); $('main').scrollTop = 0; },
+  section: ({ k }) => { if (k === 'feedback') FB = null; U.section = k; history.replaceState(null, '', '#' + k); render(); $('main').scrollTop = 0; },
   hoursCloseToday: () => changeToday(true),
   hoursOpenToday: () => changeToday(false),
   pinSignout: signoutTablets,

@@ -125,6 +125,26 @@ async function changeToday(close) {
   render();
 }
 
+// ---------- website wait (owner, 2026-12-11) ----------
+// The shortest time the website offers: "45 minutes" for pickup, "60+ minutes" for delivery. Busy kitchen
+// (Skip and phone orders too): tap a longer wait; it applies to new website orders at once.
+function waitCard() {
+  const { settings } = S.sh, C = S.slots.WEB_WAIT_CHOICES;
+  const row = (type, name, cur) => `<div class="wrow"><b>${name}</b><div class="chips">${C[type].map((n) => `<button type="button" class="chip ${n === cur ? 'on' : ''}" data-act="webWait" data-k="${type}" data-n="${n}" aria-pressed="${n === cur}">${n}${type === 'delivery' ? '+' : ''} min</button>`).join('')}</div></div>`;
+  return `<div class="mcard lcard"><h3>Website wait</h3>
+    <p class="muted">The shortest time website customers can choose. Busy? Tap a longer time; new website orders follow it at once. Orders already placed keep their time. The POS is not affected.</p>
+    ${row('pickup', 'Pickup', S.slots.webWait(settings, 'pickup'))}${row('delivery', 'Delivery', S.slots.webWait(settings, 'delivery'))}</div>`;
+}
+
+async function setWebWait(type, n) {
+  try {
+    const { settings } = await api('GET', '/api/admin/store-hours'); // fresh, so nothing else is undone
+    await putHours({ ...settings, [type === 'delivery' ? 'web_delivery_min' : 'web_pickup_min']: Number(n) });
+    toast(`Website ${type}: ${n}${type === 'delivery' ? '+' : ''} minutes`);
+  } catch (e) { toast(e.message); }
+  render();
+}
+
 // ---------- orders per half hour ----------
 // U.lim holds what is typed until it is saved: { scope, limit: text, slots: { <scope>: { <minute>: text } } }.
 // Scopes: 'all' (every day), '0'–'6' (a weekday) or a date (today only). See limitAt in slots.js.
@@ -168,6 +188,7 @@ function limitsCard() {
   }).join('');
   return `${head()}
     ${L.err ? `<div class="callout" role="alert">${esc(L.err)}</div>` : ''}
+    ${waitCard()}
     <div class="mcard lcard"><h3>Usual number</h3>
       <label class="lrow"><span>Orders in every half hour<small class="muted">Leave empty for no limit</small></span><input id="lim-usual" class="input" inputmode="numeric" maxlength="3" autocomplete="off" data-input="limUsual" value="${esc(L.limit)}" placeholder="No limit"></label></div>
     <div class="mcard lcard"><h3>Change certain time slots</h3>
@@ -217,3 +238,22 @@ async function saveLimits() {
 
 // Keep the order counts on the admin page fresh.
 if (ROLE === 'admin') setInterval(async () => { if (!document.hidden && S.loaded && !U.modal) { await loadStoreHours(); if (!U.modal) render(); } }, 60000);
+
+// ---------- customer feedback (owner, 2026-12-11) ----------
+// What website customers said on the confirmation page (worker/services/feedback.js). Loaded when opened.
+let FB = null;
+async function loadFeedback() {
+  try { FB = await api('GET', '/api/admin/feedback'); } catch (e) { FB = { error: e.message }; }
+  if (U.section === 'feedback') render();
+}
+function feedbackCard() {
+  const head = (sub) => `<div class="sechead"><div><h2>Customer feedback</h2><div class="muted">${sub}</div></div><button class="btn sm" data-act="fbReload">Refresh</button></div>`;
+  if (!FB) { loadFeedback(); return head('Loading…'); }
+  if (FB.error) return head(esc(FB.error));
+  const stars = (n) => `<span class="fbstars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<span>${'★'.repeat(5 - n)}</span></span>`;
+  const sub = FB.count_90d ? `Last 90 days: <b>${FB.average_90d} / 5</b> from ${FB.count_90d} ${FB.count_90d === 1 ? 'order' : 'orders'}. Website customers are asked after ordering.` : 'No feedback yet. Website customers are asked after ordering.';
+  const rows = FB.feedback.map((f) => `<div class="mrow fbrow"><div>${stars(f.rating)} <b>${esc(f.order_id)}</b> · ${esc(f.customer_name || '')} · ${f.delivery_type === 'delivery' ? 'Delivery' : 'Pickup'}${f.total_cents != null ? ` · ${$c(f.total_cents)}` : ''}
+      <div class="muted">${esc(new Date(f.created_at).toLocaleString('en-CA', { timeZone: 'America/Regina', dateStyle: 'medium', timeStyle: 'short' }))}</div>
+      ${f.comment ? `<p class="fbcomment">${esc(f.comment)}</p>` : ''}</div></div>`).join('');
+  return head(sub) + `<div class="mcard">${rows || '<p class="muted">Nothing here yet.</p>'}</div>`;
+}

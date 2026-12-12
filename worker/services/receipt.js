@@ -42,7 +42,7 @@ const KIND = { delivery: 'DELIVERY', dinein: 'DINE-IN', pickup: 'PICK UP' };
 // On paper: "Online Order - 1018" (website and WordPress), "Order - 1017" (POS).
 const orderNo = (o) => (o.skip_no ? `Skip Order - ${o.skip_no}` : `${/^(WEB|WC)-/.test(o.id) ? 'Online Order' : 'Order'} - ${o.id.replace(/^[A-Z]+-/, '')}`);
 const paidText = (o) => (o.skip_no ? 'PAID ON SKIP' : o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID');
-const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at, o.source === 'Web'), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
+const slotText = (o) => plain(slotDateText(shownSlot(o.delivery_time_slot, o.delivery_type, o.created_at, o.source === 'Web', o.web_wait_min), o.created_at).replace(/\s*·\s*/, ', ').replace('(in ', '('));
 const typeText = (o) => `${KIND[o.delivery_type] || 'ORDER'}${o.table_id ? ` - TABLE ${o.table_id}` : ''}`;
 // Deliveries stay in town: the slips leave out the city, also in hotel names ("Best Western Plus Moose Jaw").
 const street = (a) => a.replace(/,\s*Moose Jaw(,?\s*(SK|Saskatchewan))?([\s,]+[A-Z]\d[A-Z] ?\d[A-Z]\d)?(,?\s*Canada)?\s*$/i, '').replace(/\s+Moose Jaw(?=,|$)/gi, '');

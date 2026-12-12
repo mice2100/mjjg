@@ -1,7 +1,7 @@
 // Store hours, closed dates and the half-hour limit (slots.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_HOURS, hoursOn, orderSlot, orderTimes, limitAt } from './slots.js';
+import { DEFAULT_HOURS, hoursOn, orderSlot, orderTimes, limitAt, shownSlot } from './slots.js';
 
 const regina = (local) => new Date(`${local}:00-06:00`); // Moose Jaw is UTC-6 all year
 const none = new Map();
@@ -69,4 +69,16 @@ test('every kind of order time lands in its half hour', () => {
   assert.deepEqual(on('17:00 - 17:30'), { ymd: '2026-12-08', min: 1020 });
   assert.deepEqual(on('Thu, Dec 10 · 17:00 - 17:30'), { ymd: '2026-12-10', min: 1020 });
   assert.deepEqual(on('Sat Jan 2 · 6:30 – 7:00 PM', regina('2026-12-30T12:00')), { ymd: '2027-01-02', min: 1110 });
+});
+
+test('the website wait set on /jadmin/ decides the first time offered', () => {
+  const s = { ...DEFAULT_HOURS, web_pickup_min: 25, web_delivery_min: 45 };
+  const t = orderTimes(s, new Map(), regina('2026-12-08T18:05'));
+  assert.deepEqual(t.wait, { pickup: 25, delivery: 45 });
+  assert.deepEqual(t.slots.map((x) => [x.label, x.delivery]), [['6:30 – 7:00 PM', false], ['7:00 – 7:30 PM', true], ['7:30 – 8:00 PM', true]]);
+  assert.equal(orderTimes(DEFAULT_HOURS, new Map(), regina('2026-12-08T18:05')).wait.pickup, 45, 'default');
+  // Each order keeps the wait it was given.
+  assert.equal(shownSlot('ASAP', 'pickup', regina('2026-12-08T12:00'), true, 30), '12:30 PM (in 30 min)');
+  assert.equal(shownSlot('ASAP', 'delivery', regina('2026-12-08T12:00'), true, 90), '1:30 PM (in 90+ min)');
+  assert.equal(shownSlot('ASAP', 'pickup', regina('2026-12-08T12:00'), true), '12:45 PM (in 45 min)');
 });

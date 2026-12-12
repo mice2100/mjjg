@@ -12,6 +12,7 @@ import * as paperMenu from './routes/paperMenu.js';
 import * as printer from './routes/printer.js';
 import * as storeHours from './routes/storeHours.js';
 import * as reservations from './routes/reservations.js';
+import * as feedback from './routes/feedback.js';
 import { postCloverWebhook, postWooWebhook } from './routes/webhooks.js';
 import { syncWooOrders } from './services/woocommerce.js';
 import { expireAbandonedCheckouts, reconcileCloverPayments } from './services/orders.js';
@@ -34,6 +35,7 @@ const ROUTES = [
   ['POST', '/api/quote', pub.postQuote],
   ['POST', '/api/orders', pub.postOrder],
   ['GET', '/api/orders/:id/status', pub.getOrderStatus],
+  ['POST', '/api/orders/:id/feedback', feedback.postFeedback], // the customer's own order (public token)
   ['GET', '/api/paper-menu', paperMenu.getPaperMenu],
   ['GET', '/api/paper-menu/:set/:i.jpg', paperMenu.getPaperMenuPage],
 
@@ -88,6 +90,7 @@ const ROUTES = [
     ['POST', 'reservations', reservations.postReservation, ['pos', 'admin']],
     ['PUT', 'reservations/:id', reservations.putReservation, ['pos', 'admin']],
     ['DELETE', 'reservations/:id', reservations.removeReservation, ['pos', 'admin']],
+    ['GET', 'feedback', feedback.getFeedback, ['admin']], // customer feedback (owner, 2026-12-11)
   ]),
 
   ['POST', '/api/webhooks/woocommerce', postWooWebhook],

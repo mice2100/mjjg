@@ -3,7 +3,7 @@
 import { getConfig, getCustomer, onCustomerChange, updateProfile } from './account.js';
 import { searchMenu, searchStreets, searchPlaces, fuzzyHighlight } from '../lib/search.js';
 import { hasUnit } from '../lib/address.js';
-import { WEB_DELIVERY_LEAD_MIN as DELIVERY_LEAD_MIN, WEB_PICKUP_LEAD_MIN as PICKUP_LEAD_MIN } from '../lib/slots.js';
+import { WEB_DELIVERY_LEAD_MIN, WEB_PICKUP_LEAD_MIN } from '../lib/slots.js';
 
 const STORAGE_KEY = 'jg_cart_v3'; // v3: lines with options; v2 (id → qty) is read once and converted
 const PENDING_KEY = 'jg_pending_payment'; // {id, t} while the customer is on the Clover page
@@ -21,7 +21,9 @@ let turnstileToken = '';
 let turnstileWidget = null;
 let placeLabel = 'Continue to payment'; // 'Place order' when online payment is off (local dev)
 
-let times = null; // /api/order-times: { open, message, asap, slots }; null until loaded (the server checks anyway)
+let times = null; // /api/order-times: { open, message, asap, slots, wait }; null until loaded (the server checks anyway)
+// The shortest wait now (set by the restaurant on /jadmin/), in minutes.
+const waitMin = (type) => times?.wait?.[type === 'delivery' ? 'delivery' : 'pickup'] ?? (type === 'delivery' ? WEB_DELIVERY_LEAD_MIN : WEB_PICKUP_LEAD_MIN);
 let timeChoice = 'asap'; // 'asap' or a slot's start minute, as text
 let timeMoved = false; // the chosen time filled up and another one was put in its place
 let lastAttempt = null; // {id, t} of this customer's unpaid order: it must not fill the half hour against them
@@ -397,7 +399,7 @@ function renderTimes() {
   const select = $('#f-time');
   select.hidden = !ok;
   select.replaceChildren(
-    ...(times.asap ? [new Option(delivery ? `${DELIVERY_LEAD_MIN}+ minutes` : `${PICKUP_LEAD_MIN} minutes`, 'asap')] : []),
+    ...(times.asap ? [new Option(delivery ? `${waitMin('delivery')}+ minutes` : `${waitMin('pickup')} minutes`, 'asap')] : []),
     ...times.slots
       .filter((s) => !delivery || s.delivery)
       .map((s) => Object.assign(new Option(s.full ? `${s.label} (full)` : s.label, String(s.start_min)), { disabled: s.full }))
@@ -564,16 +566,50 @@ function clearCart() {
   render();
 }
 
-function showDone(order, paidHow) {
+// Feedback after the order (owner, 2026-12-11): stars and an optional comment, for the customer's own order.
+function setupFeedback(id, token) {
+  const form = $('[data-feedback]'), thanks = $('[data-feedback-thanks]');
+  if (!form) return;
+  thanks.hidden = true;
+  form.hidden = !(id && token);
+  if (form.hidden) return;
+  let rating = 0;
+  const stars = [...form.querySelectorAll('[data-star]')];
+  const paint = () => stars.forEach((b) => { const on = Number(b.dataset.star) <= rating; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(Number(b.dataset.star) === rating)); });
+  rating = 0; form.comment.value = ''; paint();
+  const send = $('[data-feedback-send]'), err = $('[data-feedback-error]');
+  send.disabled = true; err.hidden = true;
+  stars.forEach((b) => { b.onclick = () => { rating = Number(b.dataset.star); paint(); send.disabled = false; }; });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!rating) return;
+    send.disabled = true;
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(id)}/feedback?t=${encodeURIComponent(token)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, comment: form.comment.value.trim() }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not send it.');
+      form.hidden = true;
+      thanks.hidden = false;
+    } catch (ex) {
+      err.textContent = `${ex.message} Please try again.`;
+      err.hidden = false;
+      send.disabled = false;
+    }
+  };
+}
+
+function showDone(order, paidHow, token = order.public_token) {
   $('[data-done-eyebrow]').textContent = 'Thank you!';
   $('[data-done-title]').innerHTML = 'Order <span data-order-id></span> received';
   $('[data-order-id]').textContent = order.id;
-  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? `today, ${order.time_slot}` : order.delivery_type === 'delivery' ? `in about ${DELIVERY_LEAD_MIN} minutes or a little more` : `in about ${PICKUP_LEAD_MIN} minutes`}.`;
+  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? `today, ${order.time_slot}` : order.delivery_type === 'delivery' ? `in about ${order.wait_min || waitMin('delivery')} minutes or a little more` : `in about ${order.wait_min || waitMin('pickup')} minutes`}.`;
   const paid =
     paidHow === 'online'
       ? `Total ${money(order.total_cents)}, paid online.`
       : `Total ${money(order.total_cents)}, paid at ${order.delivery_type === 'delivery' ? 'the door' : 'pickup'}.`;
   $('[data-done-text]').textContent = `${when} ${paid}`;
+  setupFeedback(order.id, token);
   clearCart();
   showStep('done');
   openCart();
@@ -603,7 +639,7 @@ async function confirmPayment(id, token) {
       const data = await res.json();
       if (res.ok && data.order.payment_status === 'paid') {
         setPending(null);
-        showDone(data.order, 'online');
+        showDone(data.order, 'online', token);
         return;
       }
       if (res.status === 404) break;
