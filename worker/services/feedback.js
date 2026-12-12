@@ -1,5 +1,5 @@
 // Customer feedback (owner, 2026-12-11): after a website order the confirmation page asks
-// "How was ordering online?" with tap choices (web/src/lib/feedback.js) and an optional comment. Only the customer's own browser can
+// "How easy was our website to use?" with tap choices (web/src/lib/feedback.js) and an optional comment. Only the customer's own browser can
 // send it (the order's public token). One per order; sending again changes it. Managers read it on /jadmin/.
 import { HttpError } from '../lib/http.js';
 import { cleanText, nowIso } from '../lib/util.js';

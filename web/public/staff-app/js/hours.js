@@ -250,7 +250,7 @@ function feedbackCard() {
   const head = (sub) => `<div class="sechead"><div><h2>Customer feedback</h2><div class="muted">${sub}</div></div><button class="btn sm" data-act="fbReload">Refresh</button></div>`;
   if (!FB) { loadFeedback(); return head('Loading…'); }
   if (FB.error) return head(esc(FB.error));
-  const RATE = { 5: ['😀', 'Great'], 3: ['🙂', 'OK'], 1: ['🙁', 'Not good'] };
+  const RATE = { 5: ['😀', 'Easy'], 3: ['🙂', 'OK'], 1: ['🙁', 'Hard'] };
   const face = (n) => { const [i, t] = RATE[n] || ['', `${n} / 5`]; return `<span class="fbface" aria-hidden="true">${i}</span><b>${esc(t)}</b>`; };
   const sub = FB.count_90d
     ? `Last 90 days, ${FB.count_90d} ${FB.count_90d === 1 ? 'answer' : 'answers'}: ${FB.ratings.map((r) => `${r.icon} ${esc(r.label)} <b>${r.count}</b>`).join(' · ')}. Website customers are asked after ordering.`

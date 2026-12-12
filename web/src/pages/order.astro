@@ -170,14 +170,14 @@ import { FEEDBACK_CHOICES, FEEDBACK_RATINGS } from '../lib/feedback.js';
             <p data-done-text></p>
             <!-- Feedback (owner, 2026-12-11): shown once the order is confirmed; POST /api/orders/<id>/feedback -->
             <form class="feedback" data-feedback hidden>
-              <p class="fb-q"><strong>How was ordering online?</strong></p>
-              <div class="fb-rate" role="radiogroup" aria-label="How was ordering online?">
+              <p class="fb-q"><strong>How easy was our website to use?</strong></p>
+              <div class="fb-rate" role="radiogroup" aria-label="How easy was our website to use?">
                 {FEEDBACK_RATINGS.map((r) => (
                   <button type="button" role="radio" aria-checked="false" data-rate={r.rating}><span aria-hidden="true">{r.icon}</span>{r.label}</button>
                 ))}
               </div>
               <div data-fb-more hidden>
-                <p class="fb-q"><strong>What could we do better?</strong> <span class="muted">Tap any</span></p>
+                <p class="fb-q"><strong>What could be easier?</strong> <span class="muted">Tap any</span></p>
                 <div class="fb-chips">
                   {FEEDBACK_CHOICES.map((c) => (
                     <button type="button" aria-pressed="false" data-choice={c}>{c}</button>
