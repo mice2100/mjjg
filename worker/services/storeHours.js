@@ -84,7 +84,8 @@ export async function saveStoreHours(db, body) {
 }
 
 /**
- * Today's pickup and delivery orders per half hour: Map(start minute -> orders).
+ * Pickup and delivery orders per half hour: Map(start minute -> orders) for today, and
+ * Map('YYYY-MM-DD|start minute' -> orders) for later days (orders placed ahead).
  * mine: { id, token } leaves out the customer's own unpaid order, so trying again keeps the same time.
  */
 export async function countTodaySlots(db, now = new Date(), mine = {}) {
@@ -104,7 +105,8 @@ export async function countTodaySlots(db, now = new Date(), mine = {}) {
   const counts = new Map();
   for (const row of results) {
     const slot = orderSlot(row.delivery_time_slot, row.created_at);
-    if (slot.ymd === ymd) counts.set(slot.min, (counts.get(slot.min) || 0) + 1);
+    const key = slot.ymd === ymd ? slot.min : slot.ymd > ymd ? `${slot.ymd}|${slot.min}` : null;
+    if (key != null) counts.set(key, (counts.get(key) || 0) + 1);
   }
   return counts;
 }
@@ -116,14 +118,21 @@ export async function currentOrderTimes(db, { now = new Date(), mine } = {}) {
 }
 
 /**
- * Checks the time a website order asks for ('asap' or a slot's start minute) and returns the text to
- * store on the order ('' = the shortest time: the website wait set on /jadmin/, `webWait`). Throws 409 { slot_error: true } when the store is
+ * Checks the time a website order asks for ('asap' or a slot's start minute; day: 'YYYY-MM-DD' for a later day,
+ * empty for today) and returns the text to store on the order ('' = the shortest time: the website wait set on /jadmin/, `webWait`). Throws 409 { slot_error: true } when the store is
  * closed or that half hour is full; the customer then picks another time (we never move it silently).
  * Two customers pressing the button in the same instant can exceed the limit by one; that is accepted.
  */
-export async function reserveOrderTime(db, wanted, deliveryType, now = new Date()) {
+export async function reserveOrderTime(db, wanted, deliveryType, now = new Date(), day = '') {
   const { times } = await currentOrderTimes(db, { now });
   const refuse = (message) => new HttpError(409, message, { slot_error: true });
+  if (day && day !== localClock(now).ymd) { // ordered ahead for another day (owner, 2026-12-16)
+    const later = times.days.find((d) => d.ymd === day);
+    const slot = later?.slots.find((s) => s.start_min === Number(wanted));
+    if (!later) throw refuse('We are not taking orders for that day. Please choose another day.');
+    if (!slot || slot.full) throw refuse('That time is no longer available. Please choose another time.');
+    return slot.value;
+  }
   if (!times.open) throw refuse(times.message);
   const usable = times.slots.filter((s) => !s.full && (deliveryType !== 'delivery' || s.delivery));
   const next = usable.length ? ` The next open time is ${usable[0].label}.` : ' There are no open times left today.';

@@ -174,19 +174,34 @@ export function isPreOrder(text, createdAt) {
   return slot.ymd > placed.ymd || (slot.ymd === placed.ymd && slot.min - placed.min >= 60);
 }
 
+/** Website customers may also order for one of the next open days, up to this many days ahead (owner, 2026-12-16). */
+export const WEB_DAYS_AHEAD = 7;
+
 /**
- * What the website may offer right now. counts: Map(slot start minute -> orders) for today.
- * { open, message, asap, slots: [{ start_min, label, full, delivery }] }: ASAP fills the current half hour;
- * the slots are the later half hours of today (delivery: far enough ahead for a delivery).
- * Orders are taken only during opening hours, and only for the same day.
+ * What the website may offer right now. counts: Map(slot start minute -> orders) for today, and
+ * Map('YYYY-MM-DD|minute' -> orders) for later days (countTodaySlots in worker/services/storeHours.js).
+ * { open, message, asap, slots: [{ start_min, label, full, delivery }], days }: ASAP fills the current half hour;
+ * the slots are the later half hours of today (delivery: far enough ahead for a delivery). Today's orders are taken
+ * only during opening hours. days: the next open days, [{ ymd, label, slots: [{ start_min, label, full, delivery, value }] }],
+ * whole days, also when today is closed; `value` is the text stored on the order ("Wed Dec 17 · 6:30 – 7:00 PM").
  */
 export function orderTimes(settings, counts, now = new Date()) {
   const { ymd, min } = localClock(now);
   const hours = hoursOn(settings, ymd);
-  const isFull = (start) => {
-    const limit = limitAt(settings, ymd, start);
-    return limit != null && (counts.get(start) || 0) >= limit;
+  const isFull = (start, day = ymd) => {
+    const limit = limitAt(settings, day, start);
+    return limit != null && ((day === ymd ? counts.get(start) : counts.get(`${day}|${start}`)) || 0) >= limit;
   };
+  const days = [];
+  for (let i = 1; i <= WEB_DAYS_AHEAD; i++) {
+    const day = addDays(ymd, i), h = hoursOn(settings, day);
+    if (!h) continue;
+    const slots = [];
+    for (let s = Math.ceil(h.from / SLOT_MINUTES) * SLOT_MINUTES; s + SLOT_MINUTES <= h.to; s += SLOT_MINUTES) {
+      slots.push({ start_min: s, label: slotLabel(s), full: isFull(s, day), delivery: true, value: `${dayName(day)} · ${slotLabel(s)}` });
+    }
+    if (slots.length) days.push({ ymd: day, label: i === 1 ? `Tomorrow, ${dayName(day)}` : dayName(day), slots });
+  }
   const pickupWait = webWait(settings, 'pickup'), deliveryWait = webWait(settings, 'delivery');
   if (hours && min >= hours.from && min < hours.to) {
     const current = Math.floor(min / SLOT_MINUTES) * SLOT_MINUTES;
@@ -195,7 +210,7 @@ export function orderTimes(settings, counts, now = new Date()) {
       if (s - min < pickupWait) continue; // the website's shortest pickup time
       slots.push({ start_min: s, label: slotLabel(s), full: isFull(s), delivery: s - min >= deliveryWait });
     }
-    return { open: true, message: '', asap: !isFull(current), slots, wait: { pickup: pickupWait, delivery: deliveryWait } };
+    return { open: true, message: '', asap: !isFull(current), slots, days, wait: { pickup: pickupWait, delivery: deliveryWait } };
   }
   let message;
   if (hours && min < hours.from) message = `Online ordering opens today at ${timeLabel(hours.from)}.`;
@@ -210,5 +225,5 @@ export function orderTimes(settings, counts, now = new Date()) {
       break;
     }
   }
-  return { open: false, message, asap: false, slots: [], wait: { pickup: pickupWait, delivery: deliveryWait } };
+  return { open: false, message, asap: false, slots: [], days, wait: { pickup: pickupWait, delivery: deliveryWait } };
 }

@@ -99,3 +99,16 @@ test('POS staff change only the website wait', async () => {
   }
   assert.equal((await getStoreHours(db)).web_pickup_min, 60);
 });
+
+test('website customers can order ahead for the next open days, also when today is closed', async () => {
+  const db = fakeDb(), now = regina('2026-12-08T20:30'); // Tuesday, after hours
+  await saveStoreHours(db, { ...DEFAULT_HOURS, limit: 1 });
+  await assert.rejects(reserveOrderTime(db, 'asap', 'pickup', now), /closed for today/);
+  assert.equal(await reserveOrderTime(db, 660, 'delivery', now, '2026-12-09'), 'Wed Dec 9 · 11:00 – 11:30 AM');
+  db.add('Wed Dec 9 · 11:00 – 11:30 AM', now);
+  await assert.rejects(reserveOrderTime(db, 660, 'pickup', now, '2026-12-09'), /no longer available/);
+  assert.equal(await reserveOrderTime(db, 690, 'pickup', now, '2026-12-09'), 'Wed Dec 9 · 11:30 AM – 12:00 PM');
+  await assert.rejects(reserveOrderTime(db, 660, 'pickup', now, '2026-12-14'), /not taking orders for that day/); // Monday
+  await assert.rejects(reserveOrderTime(db, 660, 'pickup', now, '2026-12-16'), /not taking orders for that day/); // 8 days ahead
+  assert.equal(await reserveOrderTime(db, 1185, 'pickup', now, '2026-12-09').catch((e) => e.status), 409); // not a half hour
+});

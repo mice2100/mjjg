@@ -56,7 +56,7 @@ export async function createOrder(db, input, ctx) {
   }
 
   // Website orders only during opening hours, and only while their half hour has room (409 otherwise).
-  const timeSlot = source === 'Web' ? await reserveOrderTime(db, input.time_slot, deliveryType) : cleanText(input.delivery_time_slot, 60);
+  const timeSlot = source === 'Web' ? await reserveOrderTime(db, input.time_slot, deliveryType, new Date(), typeof input.time_day === 'string' ? input.time_day : '') : cleanText(input.delivery_time_slot, 60);
   // The wait promised to a website order without a chosen time (set on /jadmin/), kept with the order.
   const webWaitMin = source === 'Web' && !timeSlot ? await currentWebWait(db, deliveryType) : null;
 
@@ -247,7 +247,7 @@ export async function getPublicOrderStatus(db, id, token) {
     delivery_type: row.delivery_type,
     total_cents: row.total_cents,
     tip_cents: row.tip_cents,
-    time_slot: /^\d/.test(row.delivery_time_slot || '') ? row.delivery_time_slot : '', // '' = the shortest time (slots.js soonText)
+    time_slot: /\d/.test(row.delivery_time_slot || '') ? row.delivery_time_slot : '', // '' = the shortest time (slots.js soonText); a later day reads "Wed Dec 17 · 6:30 – 7:00 PM"
     wait_min: row.web_wait_min || null, // the wait promised when no time was chosen
   };
 }

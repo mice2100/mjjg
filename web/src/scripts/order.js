@@ -25,6 +25,7 @@ let times = null; // /api/order-times: { open, message, asap, slots, wait }; nul
 // The shortest wait now (set by the restaurant on /jadmin/), in minutes.
 const waitMin = (type) => times?.wait?.[type === 'delivery' ? 'delivery' : 'pickup'] ?? (type === 'delivery' ? WEB_DELIVERY_LEAD_MIN : WEB_PICKUP_LEAD_MIN);
 let timeChoice = 'asap'; // 'asap' or a slot's start minute, as text
+let dayChoice = ''; // '' = today, or 'YYYY-MM-DD' of a later day (owner, 2026-12-16)
 let timeMoved = false; // the chosen time filled up and another one was put in its place
 let lastAttempt = null; // {id, t} of this customer's unpaid order: it must not fill the half hour against them
 
@@ -374,43 +375,66 @@ async function loadTimes() {
 
 // Times the customer may choose now: later half hours with room, far enough ahead for a delivery.
 const openSlots = () => times.slots.filter((s) => !s.full && (state.delivery_type !== 'delivery' || s.delivery));
-const canOrder = () => !times || (times.open && (times.asap || openSlots().length > 0));
+const todayOk = () => times.open && (times.asap || openSlots().length > 0);
+// Later days the customer may order ahead for, with at least one half hour left.
+const laterDays = () => (times.days || []).filter((d) => d.slots.some((s) => !s.full));
+const canOrder = () => !times || todayOk() || laterDays().length > 0;
 
 function renderTimes() {
   if (!times) return;
   const delivery = state.delivery_type === 'delivery';
   const free = times.open ? openSlots() : [];
-  const ok = canOrder();
-  const closed = ok ? '' : times.open ? `All ${delivery ? 'delivery' : 'pickup'} times for today are full. Please call us at (306) 694-5566.` : times.message;
+  const ok = canOrder(), today = todayOk(), later = laterDays();
+  const todayText = times.open ? `All ${delivery ? 'delivery' : 'pickup'} times for today are full.` : times.message;
+  const closed = ok ? '' : `${todayText} Please call us at (306) 694-5566.`;
+  const notice = today ? '' : ok ? `${todayText} You can order ahead for another day.` : closed;
   for (const el of [$('[data-store-notice]'), $('[data-closed-note]')]) {
-    el.textContent = closed;
-    el.hidden = !closed;
+    el.textContent = notice;
+    el.hidden = !notice;
   }
   $('[data-to-checkout]').disabled = itemCount() === 0 || !ok;
   if (!placing) $('[data-place-order]').disabled = !ok;
   $('[data-time-label]').textContent = delivery ? 'Delivery time' : 'Pickup time';
   $('[data-time-field]').hidden = false;
 
-  const allowed = [...(times.asap ? ['asap'] : []), ...free.map((s) => String(s.start_min))];
+  // Day: today while it has a time left, then the next open days.
+  const dayIds = [...(today ? [''] : []), ...later.map((d) => d.ymd)];
+  if (!dayIds.includes(dayChoice)) {
+    if (dayChoice && ok) timeMoved = true;
+    dayChoice = dayIds[0] || '';
+  }
+  const daySelect = $('#f-day');
+  daySelect.hidden = !ok;
+  daySelect.replaceChildren(
+    ...(today ? [new Option('Today', '')] : []),
+    ...(times.days || []).map((d) => Object.assign(new Option(`${d.label.replace(/^Tomorrow, .*/, 'Tomorrow')}${later.includes(d) ? '' : ' (full)'}`, d.ymd), { disabled: !later.includes(d) }))
+  );
+  daySelect.value = dayChoice;
+  const ahead = (times.days || []).find((d) => d.ymd === dayChoice);
+
+  const allowed = ahead ? ahead.slots.filter((s) => !s.full).map((s) => String(s.start_min)) : [...(times.asap ? ['asap'] : []), ...free.map((s) => String(s.start_min))];
   if (!allowed.includes(timeChoice)) {
-    if (timeChoice !== 'asap' && ok) timeMoved = true; // say so until the customer picks again
+    if (timeChoice !== 'asap' && ok && !ahead) timeMoved = true; // say so until the customer picks again
     timeChoice = allowed[0] || 'asap';
   }
   const select = $('#f-time');
   select.hidden = !ok;
+  const option = (s) => Object.assign(new Option(s.full ? `${s.label} (full)` : s.label, String(s.start_min)), { disabled: s.full });
   select.replaceChildren(
-    ...(times.asap ? [new Option(delivery ? `${waitMin('delivery')}+ minutes` : `${waitMin('pickup')} minutes`, 'asap')] : []),
-    ...times.slots
-      .filter((s) => !delivery || s.delivery)
-      .map((s) => Object.assign(new Option(s.full ? `${s.label} (full)` : s.label, String(s.start_min)), { disabled: s.full }))
+    ...(ahead ? ahead.slots.map(option) : [
+      ...(times.asap ? [new Option(delivery ? `${waitMin('delivery')}+ minutes` : `${waitMin('pickup')} minutes`, 'asap')] : []),
+      ...times.slots.filter((s) => !delivery || s.delivery).map(option),
+    ])
   );
   select.value = timeChoice;
   const note = $('[data-time-note]');
   const first = free[0];
   note.textContent = '';
   if (closed) note.textContent = closed;
+  else if (ahead) note.textContent = `Ordered ahead for ${ahead.label.replace(/^Tomorrow, /, 'tomorrow, ')}. We start cooking in time for the half hour you choose.`;
   else if (timeMoved) note.textContent = 'The time you chose is no longer available. Please check the new time.';
-  else if (!times.asap && first) note.textContent = `We are very busy right now. The earliest ${delivery ? 'delivery' : 'pickup'} time is ${first.label}.`;
+  else if (!times.asap && first && !ahead) note.textContent = `We are very busy right now. The earliest ${delivery ? 'delivery' : 'pickup'} time is ${first.label}.`;
+  note.classList.toggle('ahead', Boolean(ahead) && !closed && !timeMoved);
   note.hidden = !note.textContent;
 }
 
@@ -500,6 +524,7 @@ async function placeOrder(event) {
     customer_notes: form.customer_notes.value.trim(),
     delivery_note: state.delivery_type === 'delivery' ? form.delivery_note.value.trim() : '',
     time_slot: timeChoice,
+    time_day: dayChoice,
     tip: state.tip,
     marketing_opt_in: form.marketing_opt_in.checked,
     turnstile_token: turnstileToken,
@@ -561,6 +586,7 @@ function setPending(value) {
 function clearCart() {
   state = { lines: [], delivery_type: state.delivery_type, coupon_code: '', tip: 'none', want_gift: false };
   timeChoice = 'asap';
+  dayChoice = '';
   timeMoved = false;
   save();
   render();
@@ -618,7 +644,7 @@ function showDone(order, paidHow, token = order.public_token) {
   $('[data-done-eyebrow]').textContent = 'Thank you!';
   $('[data-done-title]').innerHTML = 'Order <span data-order-id></span> received';
   $('[data-order-id]').textContent = order.id;
-  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? `today, ${order.time_slot}` : order.delivery_type === 'delivery' ? `in about ${order.wait_min || waitMin('delivery')} minutes or a little more` : `in about ${order.wait_min || waitMin('pickup')} minutes`}.`;
+  const when = `${order.delivery_type === 'delivery' ? 'We’ll deliver to you' : 'We’ll have it ready for pickup'} ${order.time_slot ? (order.time_slot.includes('·') ? `on ${order.time_slot.replace(' · ', ', ')}` : `today, ${order.time_slot}`) : order.delivery_type === 'delivery' ? `in about ${order.wait_min || waitMin('delivery')} minutes or a little more` : `in about ${order.wait_min || waitMin('pickup')} minutes`}.`;
   const paid =
     paidHow === 'online'
       ? `Total ${money(order.total_cents)}, paid online.`
@@ -940,6 +966,7 @@ export function initOrderPage() {
   for (const name of ['customer_email', 'customer_phone']) checkout[name].addEventListener('change', () => state.coupon_code && requestQuote());
 
   $('#f-time').addEventListener('change', (e) => { timeChoice = e.target.value; timeMoved = false; renderTimes(); });
+  $('#f-day').addEventListener('change', (e) => { dayChoice = e.target.value; timeChoice = 'asap'; timeMoved = false; renderTimes(); });
   setInterval(() => { if (!document.hidden && !placing) loadTimes(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !placing) loadTimes(); });
 
