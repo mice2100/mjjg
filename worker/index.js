@@ -63,6 +63,8 @@ const ROUTES = [
 
   // Receipt printer: it polls its secret address itself (services/printer.js); set up on the admin site.
   ['POST', '/api/print/:token', printer.postPrinter],
+  ['GET', '/api/print/:token', printer.getPrinterJob], // Star CloudPRNT
+  ['DELETE', '/api/print/:token', printer.deletePrinterJob],
   ['GET', '/api/admin/printer', printer.getPrinter, { staff: 'admin' }],
   ['PUT', '/api/admin/printer', printer.putPrinter, { staff: 'admin' }],
   ['DELETE', '/api/admin/printer', printer.deletePrinter, { staff: 'admin' }],

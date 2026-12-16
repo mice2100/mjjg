@@ -1,14 +1,21 @@
-// Direct printing on the restaurant's Epson TM-T88VI (Server Direct Print). The printer itself asks
-// POST /api/print/<token> every few seconds, so nothing has to reach into the restaurant's network.
+// Direct printing on the restaurant's receipt printer. The printer itself asks /api/print/<token> every
+// few seconds, so nothing has to reach into the restaurant's network. Two kinds, told apart by what they send:
+// Epson TM-T88VI (Server Direct Print, form-encoded POST):
 //   printer → ConnectionType=GetRequest                → we answer with the queued slips, or nothing
 //   printer → ConnectionType=SetResponse&ResponseFile= → result per slip (printed, out of paper, ...)
-// Settings: sync_state 'printer' {hash, auto_tickets, auto_customer} (only a hash of the token is kept)
-// and 'printer_seen' {at}. Queue: print_jobs (migration 0018).
+// Star TSP143III (CloudPRNT, 2026-12), one slip at a time, drawn as a PNG (raster.js):
+//   POST {statusCode, printingInProgress, ...} → {jobReady, mediaTypes, jobToken}
+//   GET  ?type=image/png&token=JG-<job>-<try>   → the picture
+//   DELETE ?code=200%20OK&token=…                → printed or not
+// Settings: sync_state 'printer' {hash, auto_tickets, auto_customer} (only a hash of the token is kept),
+// 'printer_seen' {at, kind, problem} and, for the Star, 'printer_page' {job, page, pages} (a dine-in kitchen
+// slip and its bar slip are two pictures). Queue: print_jobs (migration 0018).
 
 import { HttpError } from '../lib/http.js';
 import { withPayments } from './orders.js';
 import { toTicket } from './staffOrders.js';
 import { receiptXml, testXml, ticketXml } from './receipt.js';
+import { pagePng, xmlToPages } from './raster.js';
 
 const SEEN_EVERY_MS = 60 * 1000; // how often a poll is written down
 const ONLINE_MS = 3 * 60 * 1000;
@@ -22,7 +29,8 @@ const KEEP_MS = 14 * 24 * 3600 * 1000;
 // Problems staff can fix: keep trying. Anything else is tried MAX_LOST times.
 const PROBLEMS = { EPTR_REC_EMPTY: 'Out of paper', EPTR_COVER_OPEN: 'Cover open', EPTR_CUTTER: 'Cutter jammed', EPTR_MECHANICAL: 'Printer error',
   EPTR_AUTOMATICAL: 'Cooling down', EX_BADPORT: 'Printer busy', EX_TIMEOUT: 'Printer busy', EX_SPOOLER: 'Printer busy', DeviceNotFound: 'Printer busy', PrintSystemError: 'Printer busy' };
-export const problemText = (code) => (code ? PROBLEMS[code] || 'Could not print' : '');
+// Star status codes are "<number> <text>": the text is shown.
+export const problemText = (code) => (!code ? '' : PROBLEMS[code] || (/^\d{3} ./.test(code) ? code.slice(4) : 'Could not print'));
 
 const iso = (ms) => new Date(ms).toISOString();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -68,10 +76,10 @@ export async function printerStatus(db, now = Date.now()) {
   const get = (k) => results.find((r) => r.key === k);
   const cfg = JSON.parse(get('printer')?.value || 'null');
   if (!cfg?.hash) return { on: false };
-  const seen = JSON.parse(get('printer_seen')?.value || 'null')?.at || null;
+  const last = JSON.parse(get('printer_seen')?.value || 'null'), seen = last?.at || null;
   const waiting = get('waiting');
-  return { on: true, online: Boolean(seen) && now - Date.parse(seen) < ONLINE_MS, seen_at: seen, waiting: Number(waiting?.n || 0),
-    problem: problemText(waiting?.value), auto_tickets: cfg.auto_tickets !== false, auto_customer: cfg.auto_customer !== false };
+  return { on: true, online: Boolean(seen) && now - Date.parse(seen) < ONLINE_MS, seen_at: seen, kind: last?.kind || null, waiting: Number(waiting?.n || 0),
+    problem: last?.problem || problemText(waiting?.value), auto_tickets: cfg.auto_tickets !== false, auto_customer: cfg.auto_customer !== false };
 }
 
 // ---------- queue ----------
@@ -144,12 +152,14 @@ async function slipXml(db, job) {
   return ticket ? ticketXml(toTicket(ticket), order, { again }) : null;
 }
 
-async function nextSlips(db, now) {
-  // Too old, or sent several times without an answer: stop. (No rows are touched when nothing waits.)
-  await db.prepare(
+// Too old, or sent several times without an answer: stop. (No rows are touched when nothing waits.)
+const expireJobs = (db, now) => db.prepare(
     `UPDATE print_jobs SET status = 'failed', error = COALESCE(error, 'No answer')
      WHERE status IN ('queued', 'sent') AND next_at <= ? AND (created_at <= ? OR (error IS NULL AND attempts >= ?))`
   ).bind(iso(now), iso(now - EXPIRE_MS), MAX_LOST).run();
+
+async function nextSlips(db, now) {
+  await expireJobs(db, now);
   const { results } = await db.prepare(
     `UPDATE print_jobs SET status = 'sent', attempts = attempts + 1, next_at = ?
      WHERE id IN (SELECT id FROM print_jobs WHERE status IN ('queued', 'sent') AND next_at <= ? ORDER BY id LIMIT ${BATCH}) RETURNING *`
@@ -186,15 +196,86 @@ async function saveResults(db, file, now) {
   }
 }
 
-/** Handles one request of the printer; returns the XML to answer with ('' = nothing to print). */
-export async function printerRequest(db, token, form, now = Date.now()) {
-  if (!(await checkToken(db, token))) throw new HttpError(404, 'Not found');
+// Written down once a minute, or at once when the printer's own problem changes.
+async function markSeen(db, kind, problem, now) {
   const seen = await readState(db, 'printer_seen');
-  if (!seen?.at || now - Date.parse(seen.at) >= SEEN_EVERY_MS) {
-    await writeState(db, 'printer_seen', { at: iso(now) }, now);
+  if (!seen?.at || now - Date.parse(seen.at) >= SEEN_EVERY_MS || seen.kind !== kind || (seen.problem || '') !== problem) {
+    await writeState(db, 'printer_seen', { at: iso(now), kind, ...(problem ? { problem } : {}) }, now);
     await db.prepare('DELETE FROM print_jobs WHERE created_at < ?').bind(iso(now - KEEP_MS)).run();
   }
+}
+
+/** Handles one request of the Epson; returns the XML to answer with ('' = nothing to print). */
+export async function printerRequest(db, token, form, now = Date.now()) {
+  if (!(await checkToken(db, token))) throw new HttpError(404, 'Not found');
+  await markSeen(db, 'epson', '', now);
   const type = form.get('ConnectionType');
   if (type === 'SetResponse') { await saveResults(db, form.get('ResponseFile'), now); return ''; }
   return type === 'GetRequest' ? nextSlips(db, now) : '';
+}
+
+// ---------- Star CloudPRNT ----------
+const STAR_TYPE = 'image/png';
+const jobOf = (token) => Number((/^JG-(\d+)-\d+$/.exec(token || '') || [])[1]) || null;
+// "200 OK", "211 Paper low" are fine; 4xx / 5xx are problems.
+const starOk = (code) => /^2/.test(String(code || '').trim());
+
+/** The Star's poll: {statusCode, printingInProgress, ...} → {jobReady, mediaTypes, jobToken}. */
+export async function starPoll(db, token, body, now = Date.now()) {
+  if (!(await checkToken(db, token))) throw new HttpError(404, 'Not found');
+  let status = String(body?.statusCode || '200 OK');
+  try { status = decodeURIComponent(status).trim(); } catch { /* keep as sent */ }
+  await markSeen(db, 'star', starOk(status) ? '' : problemText(status), now);
+  await expireJobs(db, now);
+  if (body?.printingInProgress || !starOk(status)) return { jobReady: false };
+  const job = await db.prepare(
+    `UPDATE print_jobs SET status = 'sent', attempts = attempts + 1, next_at = ?
+     WHERE id = (SELECT id FROM print_jobs WHERE status IN ('queued', 'sent') AND next_at <= ? ORDER BY id LIMIT 1) RETURNING id, attempts`
+  ).bind(iso(now + RESULT_WAIT_MS), iso(now)).first();
+  return job ? { jobReady: true, mediaTypes: [STAR_TYPE], jobToken: `JG-${job.id}-${job.attempts}` } : { jobReady: false };
+}
+
+/** The Star fetches the slip: PNG bytes, or null (nothing to print: it then reports an error). */
+export async function starJob(db, token, query, now = Date.now()) {
+  if (!(await checkToken(db, token))) throw new HttpError(404, 'Not found');
+  const id = jobOf(query.get('token'));
+  const job = await db.prepare(id
+    ? "SELECT * FROM print_jobs WHERE id = ? AND status = 'sent'"
+    : "SELECT * FROM print_jobs WHERE status = 'sent' AND ? IS NULL ORDER BY next_at DESC LIMIT 1").bind(id).first();
+  if (!job) return null;
+  let pages = null;
+  try { const xml = await slipXml(db, job); pages = xml && xmlToPages(xml); } catch (err) { console.error(`Slip ${job.id}:`, err.message); }
+  if (!pages?.length) {
+    await db.prepare("UPDATE print_jobs SET status = 'failed', error = 'Nothing to print' WHERE id = ?").bind(job.id).run();
+    return null;
+  }
+  const at = await readState(db, 'printer_page');
+  const page = at?.job === job.id ? Math.min(at.page, pages.length - 1) : 0;
+  await writeState(db, 'printer_page', { job: job.id, page, pages: pages.length }, now);
+  if (job.error) await db.prepare('UPDATE print_jobs SET error = NULL WHERE id = ?').bind(job.id).run();
+  return pagePng(pages[page]);
+}
+
+/** The Star says how the slip went (DELETE, or GET with "delete"). */
+export async function starDone(db, token, query, now = Date.now()) {
+  if (!(await checkToken(db, token))) throw new HttpError(404, 'Not found');
+  const code = String(query.get('code') || '').trim();
+  let id = jobOf(query.get('token'));
+  const at = await readState(db, 'printer_page');
+  id ??= at?.job ?? null;
+  if (!id) return;
+  if (!starOk(code)) {
+    console.error(`Slip ${id} not printed: ${code}`);
+    const fixable = /paper|cover|busy|offline|cutter/i.test(code);
+    await db.prepare("UPDATE print_jobs SET status = ?, error = ?, next_at = ? WHERE id = ? AND status = 'sent'")
+      .bind(fixable ? 'queued' : 'failed', code.slice(0, 60) || 'Unknown', iso(now + RETRY_MS), id).run();
+    return;
+  }
+  if (at?.job === id && at.page + 1 < at.pages) { // the next picture of the same slip (bar slip), not marked as a duplicate
+    await writeState(db, 'printer_page', { ...at, page: at.page + 1 }, now);
+    await db.prepare("UPDATE print_jobs SET status = 'queued', attempts = 0, next_at = ? WHERE id = ?").bind(iso(now), id).run();
+    return;
+  }
+  await db.prepare("UPDATE print_jobs SET status = 'done', error = NULL, done_at = ? WHERE id = ?").bind(iso(now), id).run();
+  if (at?.job === id) await db.prepare('DELETE FROM sync_state WHERE key = ?').bind('printer_page').run();
 }

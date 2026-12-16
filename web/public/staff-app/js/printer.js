@@ -34,12 +34,13 @@ function printerSection() {
   if (!p) return '<div class="sechead"><div><h2>Receipt Printer</h2><div class="muted">Could not load the printer status.</div></div></div>';
   const state = !p.on ? 'Not set up' : p.online ? (p.problem || 'Connected') : p.seen_at ? `Not connected since ${fmtDate(p.seen_at)} ${fmtTime(p.seen_at)}` : 'Waiting for the printer to call in';
   const sw = (k, label, sub) => `<label class="mrow hrow"><span><b>${label}</b><br><span class="muted">${sub}</span></span><input type="checkbox" class="pr-sw" data-printer="${k}" ${p[k] ? 'checked' : ''}></label>`;
-  return `<div class="sechead"><div><h2>Receipt Printer</h2><div class="muted">Epson TM-T88VI. Orders print by themselves, from any tablet.</div></div>
+  return `<div class="sechead"><div><h2>Receipt Printer</h2><div class="muted">${p.kind === 'epson' ? 'Epson TM-T88VI' : p.kind === 'star' ? 'Star TSP143III (CloudPRNT)' : 'Star TSP143III or Epson TM-T88VI'}. Orders print by themselves, from any tablet.</div></div>
       <div class="row">${p.on ? '<button class="btn sm" data-act="printerTest">Print a test</button>' : ''}<button class="btn sm ${p.on ? '' : 'primary'}" data-act="printerAddress">${p.on ? 'New printer address' : 'Get printer address'}</button></div></div>
     <div class="mcard" style="max-width:760px">
       <div class="mrow hrow"><span>Status</span><b>${esc(state)}</b></div>
       ${p.on ? `<div class="mrow hrow"><span>Slips waiting</span><b>${p.waiting}</b></div>` : ''}
-      ${U.printerUrl ? `<div class="callout" style="display:block"><b>Printer address</b> (shown only now; keep it private)<br><code style="word-break:break-all;user-select:all">${esc(U.printerUrl)}</code><br><button class="btn sm" data-act="printerCopy" style="margin-top:8px">Copy</button></div>` : ''}
+      ${U.printerUrl ? `<div class="callout" style="display:block"><b>Printer address</b> (shown only now; keep it private)<br><code style="word-break:break-all;user-select:all">${esc(U.printerUrl)}</code><br><button class="btn sm" data-act="printerCopy" style="margin-top:8px">Copy</button>
+        <p class="muted" style="margin:10px 0 0"><b>Star:</b> open the printer's IP address in a browser on the restaurant Wi-Fi, sign in, go to CloudPRNT, turn it on, paste this address as the Server URL, polling 5 seconds, then Save and restart the printer.</p></div>` : ''}
     </div>
     ${p.on ? `<div class="mcard" style="max-width:760px"><h3>Print automatically</h3>
       ${sw('auto_tickets', 'Kitchen ticket', 'No dish prices. Pickup and delivery end with the total. Changes sent later are not printed.')}

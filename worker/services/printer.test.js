@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { autoPrintReceived, autoPrintTickets, disconnectPrinter, newPrinterToken, parseResults, printerRequest, printerStatus, queuePrint, savePrinterSettings } from './printer.js';
+import { autoPrintReceived, autoPrintTickets, disconnectPrinter, newPrinterToken, parseResults, printerRequest, printerStatus, queuePrint, savePrinterSettings, starDone, starJob, starPoll } from './printer.js';
+import { xmlToPages } from './raster.js';
 import { plain, receiptXml, ticketXml, wrap } from './receipt.js';
 
 function fakeDb() {
@@ -215,4 +216,36 @@ test('ordered ahead: marked, with the day', () => {
 test('text is reduced to what the printer has', () => {
   assert.equal(plain('Café × 2 – “ok”\n\u0007 炒饭'), 'Cafe x 2 - "ok" ? ?');
   assert.deepEqual(wrap('abcdefgh ij', 4), ['abcd', 'efgh', 'ij']);
+});
+
+test('Star CloudPRNT: one slip at a time as a PNG, then its result', async () => {
+  const db = fakeDb(), order = { id: 'WEB-1', source: 'Web', delivery_type: 'pickup' };
+  const token = await newPrinterToken(db);
+  await assert.rejects(starPoll(db, 'b'.repeat(48), {}), (e) => e.status === 404);
+  assert.deepEqual(await starPoll(db, token, { statusCode: '200%20OK' }), { jobReady: false });
+  assert.equal((await printerStatus(db)).kind, 'star');
+  await autoPrintReceived(db, order);
+  const poll = await starPoll(db, token, { statusCode: '200%20OK', printingInProgress: false });
+  assert.deepEqual(poll, { jobReady: true, mediaTypes: ['image/png'], jobToken: 'JG-1-1' });
+  assert.deepEqual(await starPoll(db, token, { statusCode: '200 OK', printingInProgress: true }), { jobReady: false });
+  const png = await starJob(db, token, new URLSearchParams({ token: 'JG-1-1', type: 'image/png' }));
+  assert.deepEqual([...png.slice(1, 4)].map((c) => String.fromCharCode(c)).join(''), 'PNG');
+  assert.equal(new DataView(png.buffer).getUint32(16), 576);
+  await starDone(db, token, new URLSearchParams({ code: '200 OK', token: 'JG-1-1' }));
+  assert.deepEqual(db.jobs().map((j) => j.status), ['done', 'queued']);
+  // Out of paper: kept, shown, and tried again later.
+  assert.equal((await starPoll(db, token, { statusCode: '200 OK' })).jobToken, 'JG-2-1');
+  await starDone(db, token, new URLSearchParams({ code: '410 Out of paper', token: 'JG-2-1' }));
+  assert.equal(db.jobs()[1].status, 'queued');
+  assert.equal((await starPoll(db, token, { statusCode: '410%20Paper%20Empty' })).jobReady, false);
+  assert.equal((await printerStatus(db)).problem, 'Paper Empty');
+  assert.equal((await starPoll(db, token, { statusCode: '200 OK' }, Date.now() + 20000)).jobToken, 'JG-2-2');
+});
+
+test('Star: a dine-in kitchen slip and its bar slip are two pictures, both printed', async () => {
+  const o = { ...ORDER, delivery_type: 'dinein', table_id: 'W1' };
+  const t = { kind: 'NEW', voids: [], note: '', created_at: ORDER.created_at, items: [{ qty: 1, name: 'A1. Egg Roll', mods: [], note: '' }, { qty: 1, custom: 'drink', name: 'Coke', mods: [], note: '' }] };
+  const pages = xmlToPages(ticketXml(t, o));
+  assert.equal(pages.length, 2);
+  assert.ok(pages.every((p) => p.rows.length > 100 && p.rows.every((r) => r.length === 576)));
 });
