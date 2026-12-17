@@ -277,7 +277,9 @@ export function ticketXml(t, o, { again = false } = {}) {
 
 function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: withNotes = true }) {
   // Double size of the printer's small font (owner, 2026-12): 28 characters a line, so a drink and its ALC tag fit on one.
+  // Food dishes and the time are larger still (owner, 2026-12-17): double size of the normal font, 21 characters a line.
   const big = { em: true, w: 2, h: 2, small: true }, mid = { em: true, h: 2, small: true };
+  const large = { em: true, w: 2, h: 2 }, tall = { em: true, h: 2 };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.head([[orderNo(o), { em: true }], ...(o.skip_no ? [] : [[typeText(o), { em: true }]])], customer(o)).gap(8); // Skip: always picked up, no PICK UP line (owner, 2026-12)
   s.line(stamp(t.created_at));
@@ -297,7 +299,7 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
     if (it.note) s.indent(`** ${it.note}`, sub);
   };
-  food.forEach((it, i) => { if (i) s.gap(10); dish(it, big, mid); });
+  food.forEach((it, i) => { if (i) s.gap(10); dish(it, bar ? big : large, bar ? mid : tall); });
   // Takeout: drinks and utensils below a line, in smaller type.
   const utensils = o.utensils || [];
   if (below.length || utensils.length) {
@@ -313,15 +315,24 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
     s.gap(10).rule().row('Subtotal', money(o.subtotal));
     if (away) s.row('Delivery', money(o.delivery_fee));
     if (away || o.tip > 0) s.row('Tip', money(o.tip));
-    s.row('TOTAL', money(o.total), mid);
+    s.row('TOTAL', money(o.total), tall);
   }
   // The time comes last, above PAID (owner, 2026-12).
   if (o.delivery_type !== 'dinein') {
     s.gap(10).rule();
     if (o.delivery_time_slot === WAITING) s.gap(6).line('WAITING OUTSIDE', { ...big, align: 'center', rev: true }).gap(6);
-    else s.line(`${away ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { ...mid, align: 'center' });
+    else slipTime(s, `${away ? 'Deliver' : 'Pick up'}:`, slotText(o), { ...mid, align: 'center' }, { ...large, align: 'center' });
     if (!o.skip_no && (o.payment_status === 'paid' || o.balance <= 0)) s.line(o.payment_status === 'paid' ? 'PAID ONLINE' : 'PAID', { ...mid, align: 'center' });
   }
+}
+
+// The time on the kitchen slip in large type (owner, 2026-12-17), the label above it:
+// "Deliver:" / "Fri Dec 18" / "11:00 - 11:30 AM", and for the first free time "Pick up (25 min):" / "5:10 PM".
+function slipTime(s, label, text, small, large) {
+  const soon = /^(.*?)\s*\((\d+\+? min)\)$/.exec(text), dated = /^(\w{3} \w{3} \d{1,2}), (.+)$/.exec(text);
+  if (soon) s.line(`${label.slice(0, -1)} (${soon[2]}):`, small).line(soon[1], large);
+  else if (dated) s.line(label, small).line(dated[1], large).line(dated[2], large);
+  else s.line(label, small).line(text, large);
 }
 
 export function testXml(at = new Date().toISOString()) {

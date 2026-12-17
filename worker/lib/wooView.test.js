@@ -54,7 +54,7 @@ test('a WordPress delivery on the kitchen slip', () => {
     return [...x.matchAll(/<text>([^<]*)<\/text>/g)].map((m) => m[1]).join('').replace(/&#10;/g, '\n').split('\n');
   };
   const t = paper(row);
-  for (const l of ['12 Main Street, 12B', 'Note: Side door', ' PRE-ORDER ', 'Deliver: Sun Dec 6, 5:00 - 5:30 PM', '1x CK LM or SH', '1x DIN 2', '  - S/S PK']) assert.ok(t.includes(l), `${l}\n${t.join('\n')}`);
+  for (const l of ['12 Main Street, 12B', 'Note: Side door', ' PRE-ORDER ', 'Deliver:', 'Sun Dec 6', '5:00 - 5:30 PM', '1x CK LM or SH', '1x DIN 2', '  - S/S PK']) assert.ok(t.includes(l), `${l}\n${t.join('\n')}`);
   assert.equal(paper({ ...row, customer_notes: 'No egg' }).filter((l) => l === '** No egg **').length, 2);
 });
 
