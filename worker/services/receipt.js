@@ -173,6 +173,16 @@ class Slip {
   done() { return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${this.out.join('')}<feed line="1"/><cut type="feed"/></epos-print>`; }
 }
 
+// Dish sizes, largest first (owner, 2026-12-17: as large as possible, but every dish on one line).
+// Characters a line: 10, 14, 18, 21, 28, 42, 56.
+const DISH_SIZES = [{ w: 4, h: 4 }, { w: 3, h: 3 }, { w: 3, h: 3, small: true }, { w: 2, h: 2 }, { w: 2, h: 2, small: true }, { h: 2 }, { h: 2, small: true }]
+  .map((x) => ({ em: true, ...x }));
+// Characters of a dish line as Slip.dish prints it: "2x  GF  NAME  $9.95".
+const dishChars = (qty, gf, name, price = '', liquor = false) =>
+  `${qty}x `.length + (gf ? 5 : liquor ? 6 : 0) + plain(name).trim().length + (price ? plain(price).length + 1 : 0);
+/** The largest dish size where every one of these dish lines fits on one line (the smallest when none does). */
+export const dishSize = (chars) => DISH_SIZES.find((st) => colsOf(st) >= Math.max(0, ...chars)) || DISH_SIZES.at(-1);
+
 const discLabel = (d) => (d.t === 'pct' ? (d.v >= 100 ? 'Comp' : `${d.v}% off`) : `${money(d.v / 100)} off`);
 
 /** o: toStaffOrder shape (dollars). copy 'merchant' also lists what is in a set dinner. */
@@ -189,9 +199,13 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   // The pickup or delivery time stands at the end, above PAID and "Thank you!" (owner, 2026-12).
   const time = () => s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { align: 'center', em: true, h: 2, small: true });
   // A note for the whole order stands above the first dish and again below the last one, on both slips.
-  // Dishes two sizes larger than the rest (owner, 2026-12-17): double size of the small font, 28 characters a line with the price.
-  const dishStyle = { em: true, w: 2, h: 2, small: true }, sub = { h: 2 };
-  const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { ...dishStyle, align: 'center' }).gap(6);
+  // Dishes as large as they fit on one line with the price (dishSize); notes in the double-size small font.
+  const dishName = (it) => (copy === 'merchant' && kitchenName(it.id, it.name)) || shortName(it.name);
+  const priceOf = (it) => (!prices ? '' : it.free ? 'FREE' : money(it.price * it.qty));
+  const dishStyle = dishSize([...o.items.map((it) => dishChars(it.qty, isGf(it), dishName(it), priceOf(it), it.liquor)),
+    ...(o.utensils || []).map((u) => dishChars(u.qty, false, u.name))]);
+  const noteStyle = { em: true, w: 2, h: 2, small: true }, sub = { h: 2 };
+  const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { ...noteStyle, align: 'center' }).gap(6);
   s.rule('=');
   note();
   // Dine-in: drinks and alcohol (marked) below a line (owner, 2026-12).
@@ -199,11 +213,11 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   for (const [i, it] of o.items.entries()) {
     if (i === otherAt && i) s.gap(6).rule();
     const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
-    s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), dishStyle, it.liquor);
+    s.dish(it.qty, isGf(it), short || full, priceOf(it), dishStyle, it.liquor);
     if (short) s.indent(full, sub);
     for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price && prices ? ` +${money(m.price)}` : ''}`, sub);
     if (copy === 'merchant') for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`, sub);
-    if (it.note) s.indent(`* ${it.note}`, dishStyle);
+    if (it.note) s.indent(`* ${it.note}`, noteStyle);
     if (it.disc && prices) s.row(`  ${discLabel(it.disc)}`, `-${money(it.disc_amount)}`);
   }
   for (const u of o.utensils || []) s.dish(u.qty, false, u.name, '', dishStyle);
@@ -279,10 +293,10 @@ export function ticketXml(t, o, { again = false } = {}) {
 
 function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: withNotes = true }) {
   // Double size of the printer's small font (owner, 2026-12): 28 characters a line, so a drink and its ALC tag fit on one.
-  // Food dishes are larger still (owner, 2026-12-17): triple size of the normal font, 14 characters a line; their
-  // options in the double-size small font; notes and the time double size of the normal font (21 characters a line).
+  // Food dishes as large as they all fit on one line (dishSize; owner, 2026-12-17); their options in the double-size
+  // small font; notes and the time double size of the normal font (21 characters a line).
   const big = { em: true, w: 2, h: 2, small: true }, mid = { em: true, h: 2, small: true };
-  const huge = { em: true, w: 3, h: 3 }, large = { em: true, w: 2, h: 2 }, tall = { em: true, h: 2 };
+  const huge = dishSize(food.map((it) => dishChars(it.qty, isGf(it), slipDish(it), '', it.liquor))), large = { em: true, w: 2, h: 2 }, tall = { em: true, h: 2 };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.head([[orderNo(o), { em: true }], ...(o.skip_no ? [] : [[typeText(o), { em: true }]])], customer(o)).gap(8); // Skip: always picked up, no PICK UP line (owner, 2026-12)
   s.line(stamp(t.created_at));
