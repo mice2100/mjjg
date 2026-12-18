@@ -55,7 +55,7 @@ const nameAndPhone = (o, oneLine) => {
 const customer = (o, oneLine = false) => (o.delivery_type === 'dinein' ? [] : [
   ...nameAndPhone(o, oneLine),
   ...(o.delivery_type === 'delivery' && o.delivery_address ? [[street(o.delivery_address), { em: true, h: 2, small: true }]] : []),
-  ...(o.delivery_type === 'delivery' && o.delivery_note ? [[`Note: ${o.delivery_note}`, { small: true }]] : []),
+  ...(o.delivery_type === 'delivery' && o.delivery_note ? [[`Note: ${o.delivery_note}`, { em: true }]] : []),
 ]);
 
 /** Splits text into lines of at most `width` characters, at spaces where possible. */
@@ -189,7 +189,9 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   // The pickup or delivery time stands at the end, above PAID and "Thank you!" (owner, 2026-12).
   const time = () => s.line(`${o.delivery_type === 'delivery' ? 'Deliver' : 'Pick up'}: ${slotText(o)}`, { align: 'center', em: true, h: 2, small: true });
   // A note for the whole order stands above the first dish and again below the last one, on both slips.
-  const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { align: 'center', em: true }).gap(6);
+  // Dishes two sizes larger than the rest (owner, 2026-12-17): double size of the small font, 28 characters a line with the price.
+  const dishStyle = { em: true, w: 2, h: 2, small: true }, sub = { h: 2 };
+  const note = () => o.customer_notes && s.gap(6).line(`** ${o.customer_notes} **`, { ...dishStyle, align: 'center' }).gap(6);
   s.rule('=');
   note();
   // Dine-in: drinks and alcohol (marked) below a line (owner, 2026-12).
@@ -197,14 +199,14 @@ export function receiptXml(o, copy, { again = false, at = new Date().toISOString
   for (const [i, it] of o.items.entries()) {
     if (i === otherAt && i) s.gap(6).rule();
     const short = copy === 'merchant' ? kitchenName(it.id, it.name) : '', full = shortName(it.name); // customers read full names
-    s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), { em: true }, it.liquor);
-    if (short) s.indent(full);
-    for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price && prices ? ` +${money(m.price)}` : ''}`);
-    if (copy === 'merchant') for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`);
-    if (it.note) s.indent(`* ${it.note}`);
+    s.dish(it.qty, isGf(it), short || full, !prices ? '' : it.free ? 'FREE' : money(it.price * it.qty), dishStyle, it.liquor);
+    if (short) s.indent(full, sub);
+    for (const m of it.mods || []) if (!gfText(m.n)) s.indent(`- ${m.n}${m.price && prices ? ` +${money(m.price)}` : ''}`, sub);
+    if (copy === 'merchant') for (const c of it.components || []) s.indent(`- ${c.qty * it.qty}x ${shortName(c.name)}`, sub);
+    if (it.note) s.indent(`* ${it.note}`, dishStyle);
     if (it.disc && prices) s.row(`  ${discLabel(it.disc)}`, `-${money(it.disc_amount)}`);
   }
-  for (const u of o.utensils || []) s.dish(u.qty, false, u.name, '', { em: true });
+  for (const u of o.utensils || []) s.dish(u.qty, false, u.name, '', dishStyle);
   note();
   s.rule();
   if (!prices) {
@@ -277,9 +279,10 @@ export function ticketXml(t, o, { again = false } = {}) {
 
 function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: withNotes = true }) {
   // Double size of the printer's small font (owner, 2026-12): 28 characters a line, so a drink and its ALC tag fit on one.
-  // Food dishes and the time are larger still (owner, 2026-12-17): double size of the normal font, 21 characters a line.
+  // Food dishes are larger still (owner, 2026-12-17): triple size of the normal font, 14 characters a line; their
+  // options in the double-size small font; notes and the time double size of the normal font (21 characters a line).
   const big = { em: true, w: 2, h: 2, small: true }, mid = { em: true, h: 2, small: true };
-  const large = { em: true, w: 2, h: 2 }, tall = { em: true, h: 2 };
+  const huge = { em: true, w: 3, h: 3 }, large = { em: true, w: 2, h: 2 }, tall = { em: true, h: 2 };
   if (again) s.line('POSSIBLE DUPLICATE', { align: 'center', rev: true });
   s.head([[orderNo(o), { em: true }], ...(o.skip_no ? [] : [[typeText(o), { em: true }]])], customer(o)).gap(8); // Skip: always picked up, no PICK UP line (owner, 2026-12)
   s.line(stamp(t.created_at));
@@ -289,17 +292,17 @@ function kitchenSlip(s, t, o, { food, below = [], again, bar = false, notes: wit
   } else if (isPreOrder(o.delivery_time_slot, o.created_at)) s.gap(6).line('PRE-ORDER', { ...big, align: 'center', rev: true }).gap(6);
   s.rule('=');
   const notes = withNotes ? [o.customer_notes, t.note].filter(Boolean) : []; // about the food: not for the bar
-  const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...mid, align: 'center' }));
+  const note = () => notes.forEach((n) => s.line(`** ${n} **`, { ...(bar ? mid : large), align: 'center' }));
   if (notes.length) { note(); s.rule(); }
-  const dish = (it, main, sub) => {
+  const dish = (it, main, sub, noteStyle = sub) => {
     // Ordered from the Chinese menu: the Chinese name large, the English one small below (owner, 2026-12).
     if (it.zh && s.zhDish(it.qty, isGf(it), zhName(it.id))) s.indent(slipDish(it), { em: true }, 5);
     else s.dish(it.qty, isGf(it), slipDish(it), '', main, it.liquor);
     for (const m of it.mods || []) if (!gfText(m)) s.indent(`- ${KITCHEN_MOD[m] || m}`, sub);
     if (o.source === 'WooCommerce' && missingChoice(it)) s.indent(`?? ASK: ${missingChoice(it)}`, mid);
-    if (it.note) s.indent(`** ${it.note}`, sub);
+    if (it.note) s.indent(`** ${it.note}`, noteStyle);
   };
-  food.forEach((it, i) => { if (i) s.gap(10); dish(it, bar ? big : large, bar ? mid : tall); });
+  food.forEach((it, i) => { if (i) s.gap(10); bar ? dish(it, big, mid) : dish(it, huge, big, large); });
   // Takeout: drinks and utensils below a line, in smaller type.
   const utensils = o.utensils || [];
   if (below.length || utensils.length) {

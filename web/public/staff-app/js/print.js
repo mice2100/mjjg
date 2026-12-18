@@ -58,7 +58,7 @@ function thermalHtml(o, mm, copy = 'customer') {
       ${short(it) ? `<div class="sub">${esc(shortName(it.name))}</div>` : ''}
       ${(it.mods || []).filter((m) => !gfText(m.n)).map((m) => `<div class="sub">- ${esc(m.n)}${m.price && prices ? ' +' + money(m.price) : ''}</div>`).join('')}
       ${merchant ? (it.components || []).map((c) => `<div class="sub">- ${c.qty * it.qty}&times; ${esc(shortName(c.name))}</div>`).join('') : ''}
-      ${it.note ? `<div class="sub">* ${esc(it.note)}</div>` : ''}
+      ${it.note ? `<div class="sub big">* ${esc(it.note)}</div>` : ''}
       ${it.disc && prices ? row(`&nbsp;&nbsp;${discLabel(it.disc)}`, '-' + money(it.disc_amount)) : ''}
     </div>`).join('') + (o.utensils || []).map((u) => `<div class="item">${row(`<b>${u.qty} &times; ${esc(u.name)}</b>`, '')}</div>`).join('');
   const itemDisc = o.items.reduce((s, it) => s + cents(it.disc_amount), 0);
@@ -96,12 +96,13 @@ function thermalHtml(o, mm, copy = 'customer') {
     .row { display: flex; justify-content: space-between; gap: 8px; }
     .row .l { flex: 1; word-break: break-word; }
     .row .r { white-space: nowrap; text-align: right; }
-    .item { margin: 4px 0; font-size: ${mm === 58 ? 12 : 14}px; }
-    .item .l b { font: 800 ${mm === 58 ? 12 : 14}px/1.35 Arial, Helvetica, sans-serif; } /* narrow: "GF Gluten Free Combo" fits one line on 80 mm */
-    .sub { padding-left: 14px; font-size: ${mm === 58 ? 11 : 12}px; }
+    .item { margin: 6px 0; font-size: ${mm === 58 ? 15 : 18}px; } /* two sizes larger than the rest (owner, 2026-12-17) */
+    .item .l b { font: 800 ${mm === 58 ? 15 : 18}px/1.35 Arial, Helvetica, sans-serif; } /* narrow: "GF Gluten Free Combo" fits one line on 80 mm */
+    .sub { padding-left: 14px; font-size: ${mm === 58 ? 13 : 15}px; }
+    .sub.big { font-weight: 700; font-size: ${mm === 58 ? 15 : 18}px; }
     .gf { display: inline-block; border: 2px solid #000; padding: 0 4px; font: 800 ${mm === 58 ? 11 : 13}px/1.2 Arial, sans-serif; }
     .grand { font: 800 ${mm === 58 ? 15 : 18}px/1.3 Arial, Helvetica, sans-serif; margin-top: 3px; }
-    .note { padding: 0 5px; margin: 5px 0; font-weight: 700; text-align: center; }
+    .note { padding: 0 5px; margin: 5px 0; font-weight: 800; font-size: ${mm === 58 ? 15 : 18}px; text-align: center; }
     .pay { text-align: center; font: 800 ${mm === 58 ? 14 : 17}px Arial, sans-serif; border: 2px solid #000; padding: 4px; margin-top: 6px; }
     .foot { margin-top: 8px; font-size: ${mm === 58 ? 10 : 11}px; }
   </style></head><body>
@@ -110,7 +111,7 @@ function thermalHtml(o, mm, copy = 'customer') {
     <hr>
     <div class="head"><div class="no">${o.skip_no ? `<b class="skipno">${esc(paperNo(o))}</b>` : esc(paperNo(o)) + '<br>'}${o.skip_no ? '' : o.delivery_type === 'dinein' ? `<b>${kind}${o.table_id ? ' · TABLE ' + esc(o.table_id) : ''}</b>` : kind}</div>
       ${o.delivery_type !== 'dinein' ? `<div class="who">${[`<span class="when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</span>`, [esc(o.customer_name || ''), o.customer_phone ? `<b>${esc(o.customer_phone)}</b>` : ''].filter(Boolean).join('&nbsp; '), o.delivery_type === 'delivery' ? `<b class="to">${esc(streetOnly(o.delivery_address || ''))}</b>` : '',
-        o.delivery_type === 'delivery' && o.delivery_note ? `<small>Note: ${esc(o.delivery_note)}</small>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
+        o.delivery_type === 'delivery' && o.delivery_note ? `<b>Note: ${esc(o.delivery_note)}</b>` : ''].filter(Boolean).join('<br>')}</div>` : `<div class="who when">${fmtDate(o.created_at)} ${fmtTime(o.created_at)}</div>`}</div>
     ${o.delivery_type !== 'dinein' && S.slots.isPreOrder(o.delivery_time_slot, o.created_at) ? '<hr><div class="c"><span class="tag">PRE-ORDER</span></div>' : ''}
     <hr class="solid">
     ${note}${items}${note}

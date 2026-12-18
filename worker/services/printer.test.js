@@ -132,9 +132,10 @@ const ORDER = { id: 'ORD-1', status: 'pending', delivery_type: 'pickup', deliver
 test('receipt: lines fit the paper, GF once, contents only on the merchant copy', () => {
   const c = paper(receiptXml(ORDER, 'customer')), m = paper(receiptXml(ORDER, 'merchant'));
   assert.ok([...c, ...m].every((l) => l.length <= 42));
-  const dish = c.find((l) => l.includes('Gluten Free Combo'));
-  assert.match(dish, /^1x  GF  Gluten Free Combo +\$14\.95$/);
-  assert.equal(dish.length, 42);
+  const at = c.findIndex((l) => l.startsWith('1x  GF  Gluten Free')), dish = c[at];
+  assert.match(dish, /^1x  GF  Gluten Free +\$14\.95$/); // dishes in the double-size small font: 28 characters
+  assert.equal(dish.length, 28);
+  assert.equal(c[at + 1], '   Combo');
   assert.ok(!c.includes('  - Gluten free') && c.includes('  - Hot'));
   assert.ok(!c.includes('  - 2x Rice') && m.includes('  - 2x Rice'));
   assert.ok(!c.some((l) => /PAID/.test(l)) && c.some((l) => l.endsWith('Zoe (306) 555-1234')));
@@ -147,7 +148,7 @@ test('kitchen slip: short names, no dish prices, no set-dinner contents, the ord
     { qty: 2, name: 'Sweet and Sour Boneless Pork Deluxe', mods: ['Gluten free', 'Hot'], components: [], note: 'no onion' }] }, o));
   assert.ok(!t.some((l) => /SpR|PRE-ORDER/.test(l)) && !t.some((l) => /\$/.test(l) && !/^(Subtotal|Tip|TOTAL) /.test(l)));
   assert.ok(t.includes('1x DIN 2') && t.includes('  - S/S PK') && t.includes('  ** no onion') && t.some((l) => /^2x  GF  /.test(l)));
-  assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 21));
+  assert.ok(t.filter((l) => /^2x|^   \w/.test(l)).every((l) => l.length <= 14));
   const at = t.flatMap((l, i) => (l === '** No extra MSG **' ? [i] : []));
   assert.ok(at.length === 2 && at[0] < t.indexOf('1x DIN 2') && at[1] > t.indexOf('  ** no onion'));
   assert.equal(t[0], 'Order - 1Zoe'); // same line, the name is moved to the right edge
